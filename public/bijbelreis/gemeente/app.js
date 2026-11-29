@@ -1244,7 +1244,8 @@
       "Verwijderen kan altijd met het nummer en de code die je na het insturen krijgt (Prikbord → Mijn inzendingen). Of mail de beheerder via de kerk.",
       "Om misbruik te voorkomen tellen we kort hoe vaak er vanaf een adres iets wordt ingestuurd. Daarvoor bewaren we geen IP-adres, maar een onleesbare code die elke dag verandert.",
     ])]));
-    w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
+    // Alleen zolang de omgeving niet openbaar is, of voor wie al een code gebruikt (om hem te kunnen weghalen).
+    if (!(staat.start && staat.start.openbaar) || code()) w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
     w.appendChild(blok("Gemaakt door", [el("p", { tekst: "Bijbelreis is gemaakt door Denckh. De omgeving ‘Reis met ons mee’ is ontwikkeld voor de Sionkerk in Houten." })]));
     f.appendChild(w);
     return f;

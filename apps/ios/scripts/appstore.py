@@ -174,8 +174,10 @@ def voorbereiden(app, s):
     vid = versie_klaar(app, s)
     if not vid:
         return None
-    kop("Versie: automatische vrijgave na goedkeuring, auteursrecht")
-    api(f"/v1/appStoreVersions/{vid}", "PATCH", {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"releaseType": "AFTER_APPROVAL", "copyright": META["copyright"]}}})
+    kop(f"Versie: nummer {VERSIE} (gelijk aan de build), automatische vrijgave na goedkeuring, auteursrecht")
+    api(f"/v1/appStoreVersions/{vid}", "PATCH", {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"versionString": VERSIE, "releaseType": "AFTER_APPROVAL", "copyright": META["copyright"]}}})
+
+    beschikbaarheid(app, s)
 
     kop("App: verklaring inhoud van derden (Bijbelteksten HSV met bronvermelding, foto's van Wikimedia met licentie)")
     api(f"/v1/apps/{app['id']}", "PATCH", {"data": {"type": "apps", "id": app["id"], "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}}})
@@ -187,6 +189,8 @@ def voorbereiden(app, s):
         loc = next((l for l in locs.get("data", []) if l["attributes"].get("locale") == TAAL), None)
         attrs = {"name": META["naam"], "subtitle": META["ondertitel"], "privacyPolicyUrl": META["privacyUrl"]}
         if loc:
+            # Bestaande naam en ondertitel (door Martijn in App Store Connect gekozen) niet overschrijven.
+            attrs = {k: v for k, v in attrs.items() if not loc["attributes"].get(k)} or {"privacyPolicyUrl": META["privacyUrl"]}
             api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
         else:
             api("/v1/appInfoLocalizations", "POST", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": TAAL, **attrs}, "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
@@ -227,6 +231,24 @@ def voorbereiden(app, s):
         st, _ = api(f"/v1/appStoreVersions/{vid}/relationships/build", "PATCH", {"data": {"type": "builds", "id": b["id"]}})
         print(f"Build {b['nummer']} gekoppeld (HTTP {st}).")
     return vid
+
+
+def beschikbaarheid(app, s):
+    """Gratis app beschikbaar in alle landen, ook in nieuwe landen (alleen als er nog niets is ingesteld)."""
+    if s.get("beschikbaarheid", {}).get("ingesteld"):
+        return
+    kop("Beschikbaarheid: alle landen (er was nog niets ingesteld)")
+    landen, url = [], "/v1/territories?limit=200"
+    while url:
+        st, j = api(url)
+        landen += [t["id"] for t in j.get("data", [])]
+        url = (j.get("links") or {}).get("next")
+    if not landen:
+        print("::warning::Geen landenlijst ontvangen.")
+        return
+    inc = [{"type": "territoryAvailabilities", "id": "${" + t + "}", "attributes": {"available": True}, "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in landen]
+    st, j = api("/v2/appAvailabilities", "POST", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}, "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}}, "included": inc})
+    print(f"Beschikbaarheid in {len(landen)} landen: HTTP {st}.")
 
 
 def schermafbeeldingen(loc_id):
