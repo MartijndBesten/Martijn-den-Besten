@@ -64,13 +64,13 @@
     var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Preken" })]);
     var info = data.instellingen.openbaar ? melding("ok", "De omgeving is openbaar. Alleen gepubliceerde preken zijn zichtbaar voor bezoekers.") : melding("let", "De omgeving is nog niet openbaar (voorvertoning). Alleen jij ziet de inhoud, ingelogd. Zet hem open onder Instellingen.");
     k.appendChild(info);
-    var t = el("table", { klas: "bh-tabel" }, [el("thead", {}, [el("tr", {}, ["Datum", "Dienst", "Titel", "Status", "Zichtbaar", ""].map(function (x) { return el("th", { tekst: x }); }))])]);
+    var t = el("table", { klas: "bh-tabel bh-lijst" }, [el("thead", {}, [el("tr", {}, ["Datum", "Dienst", "Titel", "Status", "Zichtbaar", ""].map(function (x) { return el("th", { tekst: x }); }))])]);
     var tb = el("tbody");
     data.preken.forEach(function (p) {
       tb.appendChild(el("tr", {}, [
-        el("td", { tekst: K.lang(p.datum) }), el("td", { tekst: p.dienst }), el("td", { tekst: p.titel || "(nog geen titel)" }), el("td", {}, [statusChip(p.status), p.heeft_publicatie && p.status !== "gepubliceerd" && p.status !== "ingepland" && p.status !== "ingetrokken" ? el("div", { klas: "hint", tekst: "Gepubliceerde versie blijft staan tot de wijziging is goedgekeurd." }) : null]),
-        el("td", { tekst: p.zichtbaar ? "ja" : p.status === "ingepland" ? "vanaf " + tijd(p.publiceer_op) : "nee" }),
-        el("td", {}, [el("a", { href: "#preek/" + p.id, klas: "knop knop-klein", tekst: "Openen" })]),
+        el("td", { klas: "c-datum", tekst: K.lang(p.datum) }), el("td", { klas: "c-dienst", tekst: p.dienst }), el("td", { klas: "c-titel", tekst: p.titel || "(nog geen titel)" }), el("td", { klas: "c-status" }, [statusChip(p.status), p.heeft_publicatie && p.status !== "gepubliceerd" && p.status !== "ingepland" && p.status !== "ingetrokken" ? el("div", { klas: "hint", tekst: "Gepubliceerde versie blijft staan tot de wijziging is goedgekeurd." }) : null]),
+        el("td", { klas: "c-zicht", "data-label": "Zichtbaar voor bezoekers: ", tekst: p.zichtbaar ? "ja" : p.status === "ingepland" ? "vanaf " + tijd(p.publiceer_op) : "nee" }),
+        el("td", { klas: "c-actie" }, [el("a", { href: "#preek/" + p.id, klas: "knop knop-klein", tekst: "Openen" })]),
       ]));
     });
     t.appendChild(tb);

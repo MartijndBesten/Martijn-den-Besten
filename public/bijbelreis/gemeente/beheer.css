@@ -49,3 +49,26 @@ body.beheer { background: #f3f1ec; }
 .voortgang { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin: 8px 0; }
 .voortgang i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 300ms; }
 .inlog { max-width: 420px; margin: 60px auto; }
+
+/* Telefoon en tablet: de beheer-tabs blijven zichtbaar (het beheer heeft geen menuknop), en geen enkele tabel maakt de
+   pagina breder dan het scherm. De prekenlijst wordt op smalle schermen een rij kaartjes. */
+.beheer .nav { display: flex; }
+.beheer .nav.wrap { margin-left: auto; margin-right: auto; }
+.bh-kaart { min-width: 0; overflow-x: auto; }
+.inhoud { min-width: 0; }
+@media (max-width: 640px) {
+  .bh-kaart { padding: 16px; }
+  .bh-lijst thead { display: none; }
+  .bh-lijst, .bh-lijst tbody { display: block; }
+  .bh-lijst tr { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "titel titel actie" "datum dienst actie" "status status status" "zicht zicht zicht"; gap: 4px 8px; padding: 14px 0; border-bottom: 1px solid var(--lijn); align-items: start; }
+  .bh-lijst td { display: block; padding: 0; border: 0; }
+  .bh-lijst .c-titel { grid-area: titel; font-weight: 700; font-size: 1.02rem; }
+  .bh-lijst .c-datum { grid-area: datum; color: var(--inkt-3); font-size: 0.9rem; }
+  .bh-lijst .c-dienst { grid-area: dienst; color: var(--inkt-3); font-size: 0.9rem; }
+  .bh-lijst .c-dienst::before { content: "· "; }
+  .bh-lijst .c-status { grid-area: status; margin-top: 4px; }
+  .bh-lijst .c-status .hint { font-size: 0.85rem; color: var(--inkt-3); margin-top: 4px; }
+  .bh-lijst .c-zicht { grid-area: zicht; font-size: 0.9rem; }
+  .bh-lijst .c-zicht::before { content: attr(data-label); color: var(--inkt-3); }
+  .bh-lijst .c-actie { grid-area: actie; align-self: center; }
+}
