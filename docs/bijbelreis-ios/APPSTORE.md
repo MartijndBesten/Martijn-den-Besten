@@ -403,3 +403,57 @@ gegevens uit de app zelf, terug vegen sluit de laag), de digibordstand van de le
 verschijnt alleen waar WebKit dat toestaat), de nieuwe knoppen per les (Presentatie en Boekje gaan via de ouderpoort
 naar bijbelreis.nl, net als afdrukken per les), en de aangescherpte verantwoording (alleen tekst). De beschrijving
 (§3) en de reviewernotitie (§7) noemen De wereld in die tijd en het digibord nu ook.
+
+## 12. Gemeenteomgeving ‘Reis met ons mee’ (Sionkerk): wat verandert bij een openbare release
+
+Bijgewerkt 29-11-2026. Sinds PR #111/#112 zit de gemeentepagina in de app (`/sionkerk` → `gemeente/index.html#/…`).
+Daarmee kloppen enkele uitspraken in §5 en §7 **niet meer voor een build met de gemeentepagina**: de app doet dan wél
+verzoeken naar `https://bijbelreis.nl/api/g/…` (inhoud ophalen) en ouders kunnen een ingekleurde plaat **insturen**
+(gebruikersinhoud). TestFlight intern mag zo; **vóór een openbare indiening** moet het volgende rond zijn.
+Niets hiervan is ingediend; de beslissingen staan als vraag 6 in de projectmap (workbench, `VRAGEN.md`).
+
+**Voorwaarde:** de gemeenteomgeving staat op **openbaar** (beheer → Instellingen), of de reviewer krijgt de
+voorvertoningscode in de notities. Advies: pas indienen als de omgeving openbaar is; een reviewer die alleen ‘Binnenkort’
+ziet, keurt makkelijk af op 2.1 (onvolledige app).
+
+**Privacylabel (§5) — voorgestelde antwoorden** (technische vaststelling, geen juridisch advies; de verklaring is van Martijn):
+
+| Categorie | Antwoord | Waarom |
+|---|---|---|
+| Gebruikersinhoud → **Foto's of video's** | Verzameld · **niet** gekoppeld aan identiteit · **niet** voor tracking · doel: **App-functionaliteit** | Een ingestuurde tekening wordt bewaard (na moderatie getoond, bewaartermijn instelbaar, standaard 365 dagen); EXIF wordt server-side verwijderd; geen naam, e-mail of account |
+| Gebruikersinhoud → Overige | Verzameld · niet gekoppeld · App-functionaliteit — **alleen** als het vrije onderschrift blijft | Het optionele onderschrift bij een inzending; anders ‘niet verzameld’ |
+| Identificatoren, Gebruiksgegevens, Diagnose | Niet verzameld | Geen account, geen analytics; de begrenzing gebruikt een HMAC van IP + dag die niet als identiteit wordt bewaard |
+
+`PrivacyInfo.xcprivacy` blijft: geen tracking. Controleer of de collected-data-types daar ook ‘Photos or Videos’
+moeten noemen (Apple vraagt consistentie met het label) — dat is een kleine wijziging in `apps/ios`, te doen samen met de
+indiening.
+
+**Gebruikersinhoud, App Review Guideline 1.2** (stand 29-11-2026; getest met unit- en lokale browsertests, synthetische tekening):
+
+- [x] Filteren: alles wordt **vooraf** gemodereerd; niets is zichtbaar vóór goedkeuring in het beheer.
+- [x] Melden: elke getoonde plaat heeft ‘Meld deze tekening’; een melding haalt de plaat direct van het prikbord tot herbeoordeling.
+- [x] ‘Blokkeren’: er zijn geen accounts of profielen; inzendingen zijn naamloos en worden vooraf beoordeeld. In de
+  reviewer-notities uitleggen dat blokkeren daarom niet van toepassing is.
+- [x] Contact: Over deze site → contact; verwijderen van een eigen inzending met de verwijdercode.
+- [ ] Prikbord openbaar zetten (instelling ‘prikbord’), pas na akkoord Martijn (vraag 5).
+
+**Camera/foto's:** `NSCameraUsageDescription` en `NSPhotoLibraryUsageDescription` staan in `Info.plist` (Nederlands,
+uitleg ‘alleen om een ingekleurde kleurplaat in te sturen’). Getest in de webmap/emulatie; **niet** op een echte iPhone.
+
+**Aanvulling reviewer-notities (Engels, onder de tekst van §7 plakken):**
+
+```
+Update: the app now also contains "Reis met ons mee", a weekly Bible study page for one local church (Sionkerk, Houten), reachable from the atlas start screen. This page loads its weekly content from our own server (https://bijbelreis.nl/api/g/...); the rest of the app still works fully offline.
+
+User-generated content: parents can submit a photo of a coloured-in colouring page. There are no accounts and no names. Every submission is moderated by the church editor BEFORE it becomes visible; nothing is published automatically. Each published drawing has a "Meld deze tekening" (report this drawing) button that removes it immediately pending review. Because there are no user accounts, blocking users does not apply. Photo metadata (EXIF, location) is removed on the server. The camera/photo library is only used for this optional submission.
+```
+
+Als de omgeving bij indienen nog niet openbaar is, voeg toe: `Preview code for review: open https://bijbelreis.nl/sionkerk?voorbeeld=<CODE> once, or enter the code under "Ik heb een voorvertoningscode".`
+Maak daarvoor in het beheer een aparte code aan en trek die na de review in.
+
+**Schermafbeeldingen:** de huidige set (§9) toont alleen de atlas; dat mag. Wil je de gemeentepagina tonen, dan
+na openbaar zetten een extra beeld uit de simulator (workflow iOS-app) van de startpagina ‘Reis met ons mee’.
+
+**Volgorde bij openbaar maken:** 1 preek goedkeuren en publiceren → 2 omgeving openbaar → 3 vraag 6 beantwoorden →
+4 privacylabel + `PrivacyInfo.xcprivacy` aanpassen → 5 notities aanvullen → 6 nieuwe TestFlight-build controleren →
+7 indienen (Martijn).

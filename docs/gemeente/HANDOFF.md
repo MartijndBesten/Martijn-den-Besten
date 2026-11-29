@@ -1,19 +1,29 @@
 # HANDOFF — Bijbelreis × Sionkerk (‘Reis met ons mee’)
 
-**Stand:** 29 november 2026, 12:15. **Volgende actor:** Martijn (goedkeuren en openbaar zetten), daarna AI voor de volgende preek.
+**Stand:** 29 november 2026, 15:00. **Volgende actor:** Martijn (goedkeuren en openbaar zetten), daarna AI voor de volgende preek.
 Projectkennis, vragen en de (onbewerkte) bron: workbench `projects/bijbelreis-sionkerk/` (privé). Techniek: [README.md](README.md).
 
 ## Live
 
 | | |
 | --- | --- |
-| Site | https://bijbelreis.nl/sionkerk — **voorvertoning**: alleen zichtbaar voor de ingelogde beheerder; bezoekers zien ‘Binnenkort’ (noindex) |
+| Site | https://bijbelreis.nl/sionkerk — **voorvertoning**: zichtbaar voor de ingelogde beheerder en met een **voorvertoningscode** (alleen lezen; link aan Martijn gegeven, intrekken onder Beheer → Instellingen); bezoekers zien ‘Binnenkort’ (noindex) |
 | Beheer | https://bijbelreis.nl/sionkerk/beheer (beheersleutel: aan Martijn gegeven in de sessie; wijzig hem onder Instellingen) |
-| Worker | `bijbelreis`; versies op 29-11: `1e38db6a` (eerste, ccd710b) → `0be9ce15-8714-441f-b751-b4d96dd510ab` (13d6572) → `9ab0ffdc-b989-4366-9a49-86152125a277` (c8f8ae6) → `cbf3588f` (a4ea02d, actueel). Herstelpunt van vóór de gemeenteomgeving: `ef506a85-aaa6-4b76-a549-f933acfe887c` |
+| Worker | `bijbelreis`; versies op 29-11: `1e38db6a` (eerste, ccd710b) → `0be9ce15-8714-441f-b751-b4d96dd510ab` (13d6572) → `9ab0ffdc-b989-4366-9a49-86152125a277` (c8f8ae6) → `cbf3588f-3c97-43f9-aa43-f486dafc28b3` (a4ea02d) → `d0875590-e0ba-4bd5-b9ad-4ea2798b38bd` (495d0a6, PR #112, actueel). Herstelpunt van vóór de gemeenteomgeving: `ef506a85-aaa6-4b76-a549-f933acfe887c` |
 | Database | D1 `bijbelreis-gemeente`, id `998caa7c-0686-4a59-9c73-565b19bdc1ac`, EU-jurisdictie (EEUR); migratie 0001 toegepast |
 | Inhoud | Preek 29-11-2026 ochtend ‘Leven in het heden van Gods geduld’ (2 Petrus 3:3-13), status **Gecontroleerd**, met woensdagmoment 2-12 07:00 ‘Laat de gerechtigheid thuis zijn’ |
 | Instellingen | openbaar **uit**, prikbord **uit**, inzenden aan (alleen zichtbaar voor beheerder zolang niet openbaar), AI-kleurplaat **uit**, AI-dagbudget 8.000 |
-| iOS | Gemeentepagina in de app (webmap + adressen), camera/foto alleen voor kleurplaat insturen; CI-simulatortest draait op PR #111. Nog geen nieuwe TestFlight-build (zie onder) |
+| iOS | Gemeentepagina in de app (webmap + adressen), camera/foto alleen voor kleurplaat insturen; PR #111 samengevoegd (main 90d5859); run 46270201363: simulatortest (iPhone 17 Pro/Pro Max, iPad Pro 13") en upload geslaagd → TestFlight-build **70** in groep ‘Bijbelreis intern’. Menu/tieners van PR #112 volgen in de volgende build. Externe indiening bij Apple: Martijn (privacylabel, zie `docs/bijbelreis-ios/APPSTORE.md` §12) |
+
+## 29-11 middag: feedback Martijn verwerkt (PR #112, live als `d0875590`)
+
+- Taalregel: nergens ‘etappe(s)’ (zie README §Taal; AI-opdracht, automatische controle, test). Intro ‘De reis’ vervangen.
+- Mobiel: Menu-knop met alle onderdelen; jaarlijn staand op de telefoon, op de start alleen de komende weken.
+- Tieners visueel (kern, kleurtegels, gesprek, vraagkaarten, badge); overal eerst kort met ‘Lees meer’.
+- Voorvertoningscode (alleen lezen, web + app).
+- Live gecontroleerd (iPhone 15, tablet 820, desktop 1440): alle tien pagina's ingelogd; met alleen de code: inhoud
+  zichtbaar, tieners interactief, beheer blijft 401; anoniem ‘Binnenkort’; atlas ongewijzigd.
+- App: nieuwe TestFlight-build nodig om menu/tieners in de app te krijgen (webmap zit ín de app).
 
 ## Getest (29-11)
 
