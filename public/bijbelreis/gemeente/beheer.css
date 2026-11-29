@@ -86,3 +86,11 @@ body.beheer { background: #f3f1ec; }
 .pb-kandidaten img { width: 100%; border-radius: 8px; display: block; }
 .pb-kandidaten figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
 @media (max-width: 760px) { .pb-beheer-rij { grid-template-columns: 1fr; } }
+
+/* Controlelijst */
+.controlelijst { display: grid; gap: 10px; margin: 12px 0 18px; }
+.controlepunt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--lijn, #ddd); border-radius: 12px; background: #fff; cursor: pointer; }
+.controlepunt input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.controlepunt b { font-weight: 650; }
+#controle .acties select, #controle .acties input[type=text] { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--lijn-sterk, #bbb); padding: 0 10px; font: inherit; }
+#controle .acties input[type=text] { flex: 1 1 260px; }

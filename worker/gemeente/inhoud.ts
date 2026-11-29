@@ -260,9 +260,25 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
       }),
     },
     tijdlijn: { punten: tekstLijst(obj(o.tijdlijn).punten, 12, 40), toelichting: s(obj(o.tijdlijn).toelichting, 600) },
+    // Controlelijst van de redactie (vaste punten in het beheer): per punt afgevinkt, bij welke versie en wanneer.
+    controle: (() => {
+      const uit: Record<string, { ok: boolean; versie: number; tijd: number }> = {};
+      for (const [k, v] of Object.entries(obj(o.controle)).slice(0, 20)) {
+        if (!/^[a-z_]{2,30}$/.test(k)) continue;
+        const x = obj(v);
+        uit[k] = { ok: x.ok === true, versie: Number.isInteger(x.versie) ? (x.versie as number) : 0, tijd: Number.isInteger(x.tijd) ? (x.tijd as number) : 0 };
+      }
+      return uit;
+    })(),
   };
   return { inhoud, fouten };
 }
+
+/** Vaste controlepunten vóór goedkeuren (kwaliteitsronde 29-11-2026). Sleutels moeten gelijk zijn aan die in beheer.js. */
+export const CONTROLEPUNTEN = ["theologie", "verwijzingen", "predikant", "herkomst", "taal", "kinderen", "ouderen", "woensdag", "prentenboek", "kleurplaat"] as const;
+
+// Engelse woorden die in Nederlandse kerkelijke tekst niet thuishoren (taalregel); losse leenwoorden als ‘quiz’ mogen.
+const ENGELS = /\b(challenge|mindset|feedback|takeaway|reminder|journaling|highlights?|awesome|stuff|nice)\b/i;
 
 /** Inhoudelijke waarschuwingen voor de redactie (blokkeren niets). */
 export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""): string[] {
@@ -295,6 +311,37 @@ export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""
   const vermeden = new Set<string>();
   loopTeksten(inhoud, (t) => { for (const [re, , naam] of VERMEDEN) if (re.test(t)) vermeden.add(naam); re0(); return t; });
   if (vermeden.size) w.push("De tekst bevat een woord dat we binnen Bijbelreis bewust niet gebruiken (zie de taalregels in docs/gemeente/README.md). Kies gewone kerkelijke taal: ‘deze zondag’, ‘deze week’, ‘samen verder’.");
+  // Engelse woorden
+  const engels = new Set<string>();
+  // (niet in de Engelse opdrachten aan het beeldmodel)
+  const engelsIn = (x: unknown, sleutel = ""): void => {
+    if (sleutel === "prompt" || sleutel === "tekenstijl") return;
+    if (typeof x === "string") { const m = ENGELS.exec(x); if (m) engels.add(m[1].toLowerCase()); }
+    else if (Array.isArray(x)) x.forEach((y) => engelsIn(y, sleutel));
+    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) engelsIn(v, k);
+  };
+  engelsIn(inhoud);
+  if (engels.size) w.push(`Engels woord in de tekst: ${[...engels].map((x) => `‘${x}’`).join(", ")}. Gebruik een Nederlands woord.`);
+  // Prentenboek: elke bladzijde een gekozen plaat; voor 4–7 korte bladzijden (voorlezen).
+  const kinderen = (obj(obj(inhoud.groepen).kinderen)) as Record<string, { verhaal?: { tekst?: string; plaat?: { beeld_id?: number } }[] }>;
+  for (const [niveau, naam] of [["jong", "4–7"], ["oud", "8–11"]] as const) {
+    const verhaal = kinderen[niveau]?.verhaal ?? [];
+    const zonder = verhaal.map((b, n) => (b.plaat && !b.plaat.beeld_id ? n + 1 : 0)).filter(Boolean);
+    if (zonder.length) w.push(`Prentenboek ${naam}: nog geen gekozen plaat bij bladzijde ${zonder.join(", ")} (de site toont dan een eenvoudige tekening).`);
+    if (niveau === "jong") {
+      const lang = verhaal.map((b, n) => ((b.tekst ?? "").split(/\s+/).filter(Boolean).length > 45 ? n + 1 : 0)).filter(Boolean);
+      if (lang.length) w.push(`Prentenboek 4–7: bladzijde ${lang.join(", ")} heeft meer dan 45 woorden. Houd het kort om voor te lezen.`);
+    }
+  }
+  // Kleurplaatscènes zonder gekozen tekening
+  const scenes = (obj(inhoud.kleurplaat).scenes as { titel?: string; beeld_id?: number }[] | undefined) ?? [];
+  if (scenes.length && !scenes.some((x) => x.beeld_id)) w.push("Er is nog geen kleurplaat gekozen bij deze preek (Beheer → Kleurplaten bij de preek).");
+  // Volwassenen en verdieping mogen geen gelijke teksten hebben.
+  const g = obj(inhoud.groepen);
+  const tekstenVan = (x: unknown) => { const l: string[] = []; loopTeksten(x, (t) => { if (t.length >= 60) l.push(t.trim()); return t; }); return new Set(l); };
+  const vol = tekstenVan(g.volwassenen), ver = tekstenVan(g.verdieping);
+  const dubbel = [...vol].filter((t) => ver.has(t));
+  if (dubbel.length) w.push(`Volwassenen en Verdieping hebben ${dubbel.length === 1 ? "een gelijke tekst" : `${dubbel.length} gelijke teksten`} (‘${dubbel[0].slice(0, 50)}…’). Maak ze verschillend.`);
   return w;
 }
 

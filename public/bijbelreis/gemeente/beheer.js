@@ -51,7 +51,7 @@
       tabs.appendChild(b);
     });
   }
-  window.addEventListener("hashchange", function () { var h = location.hash.replace("#", ""); if (h && h !== tab) { tab = h; tekenTabs(); toon(); } });
+  window.addEventListener("hashchange", function () { var h = location.hash.replace("#", ""); if (h && h !== tab) { tab = h; if (!data) return; /* nog niet ingelogd: na het laden opent deze tab */ tekenTabs(); toon(); } });
   function toon() {
     leeg(main);
     if (tab.indexOf("preek/") === 0) return preek(+tab.split("/")[1]);
@@ -109,6 +109,7 @@
       if (j.waarschuwingen && j.waarschuwingen.length) kop.appendChild(melding("let", "Controleer vóór goedkeuring:", j.waarschuwingen));
       kop.appendChild(statusKnoppen(p));
       main.appendChild(kop);
+      if (p.inhoud && p.inhoud.thema) main.appendChild(controleKaart(p));
       main.appendChild(bronKaart(p));
       main.appendChild(generatieKaart(p));
       if (p.inhoud && p.inhoud.groepen && p.inhoud.groepen.kinderen) main.appendChild(prentenboekKaart(p));
@@ -120,6 +121,49 @@
     }, function (e) { leeg(main); main.appendChild(melding("fout", e.message)); });
   }
 
+  // Vaste controlelijst vóór goedkeuren (kwaliteitsronde 29-11-2026). Sleutels gelijk aan CONTROLEPUNTEN in worker/gemeente/inhoud.ts.
+  var CONTROLE = [
+    ["theologie", "Theologie", "De lijn van de preek klopt, Christus staat in het midden, geen uitspraak omgedraaid of afgezwakt (bij advent: vooral de wederkomst; oordeel en Gods geduld en genade)."],
+    ["verwijzingen", "Bijbelverwijzingen en citaten", "Alle verwijzingen kloppen; HSV-citaten letterlijk en met bronvermelding."],
+    ["predikant", "Niets verzonnen van de predikant", "Alleen uitspraken die echt in de preek staan, staan op naam van de predikant."],
+    ["herkomst", "Herkomst duidelijk", "Wat Bijbeltekst is, wat uit de preek komt, wat samenvatting is en wat verwerking, is uit elkaar gehouden."],
+    ["taal", "Taal", "Natuurlijk, kort Nederlands; geen AI-achtige zinnen, geen Engelse woorden, niets wat de taalregel vermijdt."],
+    ["kinderen", "Kinderen 4–7 en 8–11", "Past bij de leeftijd (4–7 vanuit een kleuter gezien, 8–11 met uitdaging); opdrachten en spelletjes passen bij de preek en werken."],
+    ["ouderen", "Tieners, volwassenen en verdieping", "Elk een eigen niveau; tieners niet kinderachtig; volwassenen en verdieping zonder dubbele teksten."],
+    ["woensdag", "Even stilstaan (woensdag)", "Kort, met Christus in het midden, zonder telefoon samen te doen."],
+    ["prentenboek", "Prentenboek en voorlezen", "Elke plaat bekeken (past bij de tekst, geen tekst in beeld, geen vreemde delen); voorlezen beluisterd (alleen verhaaltekst, goede uitspraak)."],
+    ["kleurplaat", "Kleurplaten", "Eén samenhangend tafereel, zwarte lijnen, geen tekst, genoeg ruimte om te kleuren, past bij de preek."],
+  ];
+  function openPunten(p) { var c = (p.inhoud && p.inhoud.controle) || {}; return CONTROLE.filter(function (x) { return !(c[x[0]] && c[x[0]].ok); }); }
+  function controleKaart(p) {
+    var c = (p.inhoud.controle = p.inhoud.controle || {});
+    var teller = el("p", { klas: "hint" }), lijst = el("div", { klas: "controlelijst" }), m = el("div");
+    function telOp() { var open = openPunten(p).length; teller.textContent = (CONTROLE.length - open) + " van de " + CONTROLE.length + " punten gecontroleerd." + (open ? " Nog open: " + openPunten(p).map(function (x) { return x[1]; }).join(", ") + "." : " Alles is nagekeken."); }
+    CONTROLE.forEach(function (x) {
+      var cb = el("input", { type: "checkbox" }); cb.checked = !!(c[x[0]] && c[x[0]].ok);
+      var info = el("span", { klas: "hint" });
+      function zetInfo() { var v = c[x[0]]; info.textContent = v && v.ok ? " · gecontroleerd " + new Date(v.tijd * 1000).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (v.versie && v.versie < p.versie ? " (daarna gewijzigd: versie " + v.versie + " → " + p.versie + ")" : "") : ""; }
+      zetInfo();
+      cb.addEventListener("change", function () {
+        post("/preek/" + p.id + "/controle", { punt: x[0], ok: cb.checked }).then(function (j) { c = p.inhoud.controle = j.controle; zetInfo(); telOp(); }, function (e) { cb.checked = !cb.checked; leeg(m); m.appendChild(melding("fout", e.message)); });
+      });
+      lijst.appendChild(el("label", { klas: "controlepunt" }, [cb, el("span", {}, [el("b", { tekst: x[1] }), info, el("br"), el("span", { klas: "hint", tekst: x[2] })])]));
+    });
+    telOp();
+    // Eén onderdeel opnieuw laten schrijven
+    var deel = el("select", { "aria-label": "Onderdeel" });
+    [["groepen.kinderen.jong", "Kinderen 4–7"], ["groepen.kinderen.oud", "Kinderen 8–11"], ["groepen.tieners", "Tieners"], ["groepen.volwassenen", "Volwassenen"], ["groepen.verdieping", "Verdieping"], ["woensdag", "Even stilstaan (woensdag)"], ["samenvatting", "Samenvatting"], ["kleurplaat", "Kleurplaat (woorden en scènes)"]].forEach(function (o) { deel.appendChild(el("option", { value: o[0], tekst: o[1] })); });
+    var aanwijzing = el("input", { type: "text", maxlength: "800", placeholder: "Wat moet er anders? Bijv. ‘korter en eenvoudiger’, ‘meer over Gods geduld’" });
+    var hm = el("div");
+    var knop = el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Schrijf dit onderdeel opnieuw", onclick: function () {
+      if (!confirm("Dit onderdeel wordt vervangen door een nieuwe tekst van het taalmodel (ongeveer 1.000–1.500 neurons). De vorige versie blijft bewaard onder Versies. Doorgaan?")) return;
+      leeg(hm); hm.appendChild(melding("let", "Bezig (ongeveer een halve minuut)…")); knop.disabled = true;
+      post("/preek/" + p.id + "/herschrijf", { deel: deel.value, aanwijzing: aanwijzing.value }).then(function (j) { leeg(hm); hm.appendChild(melding("ok", "Opnieuw geschreven. Controleer het onderdeel.", (j.fouten || []).concat(j.waarschuwingen || []))); setTimeout(function () { preekOpnieuw(p.id); }, 1500); }, function (e) { knop.disabled = false; leeg(hm); hm.appendChild(melding("fout", e.message)); });
+    } });
+    return el("section", { klas: "bh-kaart", id: "controle" }, [el("h2", { tekst: "Controlelijst" }), el("p", { klas: "hint", tekst: "Vink elk punt af als je het hebt nagekeken. Goedkeuren en publiceren blijft jouw beslissing; staat er nog iets open, dan vraagt het beheer eerst of je zeker bent." }), teller, lijst, m,
+      el("h3", { tekst: "Eén onderdeel opnieuw laten schrijven" }), el("div", { klas: "acties" }, [deel, aanwijzing, knop]), hm]);
+  }
+
   function statusKnoppen(p) {
     var m = el("div"), k = el("div", { klas: "acties" });
     function naar(status, extra, vraagTekst) {
@@ -127,6 +171,8 @@
         leeg(m);
         var body = Object.assign({ status: status }, extra ? extra() : {});
         if (body === null) return;
+        var open = openPunten(p);
+        if (["goedgekeurd", "gepubliceerd", "ingepland"].indexOf(status) >= 0 && open.length && !confirm("Nog niet afgevinkt in de controlelijst: " + open.map(function (x) { return x[1]; }).join(", ") + ".\n\nToch " + (status === "goedgekeurd" ? "goedkeuren" : "doorgaan") + "?")) return;
         post("/preek/" + p.id + "/status", body).then(function () { return ververs(); }).then(function () { preekOpnieuw(p.id); }, function (e) { m.appendChild(melding("fout", e.message)); });
       } });
     }

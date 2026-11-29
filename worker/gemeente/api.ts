@@ -16,7 +16,7 @@ import {
   vanB64, willekeurig, blobBytes, type GmEnv, type Instellingen, type Kerk,
 } from "./basis";
 import { schoonJpeg } from "./beeld";
-import { controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
+import { CONTROLEPUNTEN, controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
 import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
 import { zuiverCitaten } from "./hsv";
 
@@ -510,6 +510,59 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(door, nu, id).run();
       await log(db, kerk.slug, actie === "genereer" ? "inhoud gegenereerd" : "inhoud geïmporteerd", p.slug);
       return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...citaten, ...taal, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
+    }
+
+    // ---- controlelijst: een punt afvinken (geen nieuwe versie, status blijft) ----
+    if (actie === "controle" && methode === "POST") {
+      const body = await leesJson(request, 1000);
+      if (body instanceof Response) return body;
+      const punt = String(body.punt ?? "");
+      if (!(CONTROLEPUNTEN as readonly string[]).includes(punt)) return fout("Onbekend controlepunt.", 422);
+      const inhoud = parse(p.inhoud) as any;
+      inhoud.controle = { ...(inhoud.controle || {}), [punt]: { ok: body.ok === true, versie: p.versie, tijd: nu } };
+      await db.prepare("UPDATE gm_preek SET inhoud = ?1 WHERE id = ?2").bind(JSON.stringify(inhoud), id).run();
+      await log(db, kerk.slug, body.ok === true ? "gecontroleerd" : "controle teruggezet", `${p.slug} ${punt}`);
+      return json({ ok: true, controle: inhoud.controle });
+    }
+
+    // ---- één onderdeel opnieuw laten schrijven door het taalmodel (met aanwijzing van de redactie) ----
+    if (actie === "herschrijf" && methode === "POST") {
+      const body = await leesJson(request, 4000);
+      if (body instanceof Response) return body;
+      const DELEN: Record<string, string> = {
+        samenvatting: "kort en samenvatting", "groepen.kinderen.jong": "kinderen 4–7 (verhaal met storyboard, activiteiten)", "groepen.kinderen.oud": "kinderen 8–11 (verhaal met storyboard, activiteiten)",
+        "groepen.tieners": "tieners", "groepen.volwassenen": "volwassenen", "groepen.verdieping": "verdieping", woensdag: "het woensdagmoment ‘Even stilstaan’", kleurplaat: "de kleurplaat (kernwoorden en scènes)",
+      };
+      const deel = String(body.deel ?? "");
+      if (!DELEN[deel]) return fout("Kies een onderdeel.", 422);
+      if (!bron.tekst || bron.tekst.length < 400) return fout("Voeg eerst de transcriptie of aantekeningen toe.", 422);
+      const huidig = parse(p.inhoud) as any;
+      const pad = deel === "samenvatting" ? ["samenvatting"] : deel.split(".");
+      const lees = (o: any, ps: string[]) => ps.reduce((x, k) => (x && typeof x === "object" ? x[k] : undefined), o);
+      const aanwijzing = typeof body.aanwijzing === "string" ? body.aanwijzing.trim().slice(0, 800) : "";
+      const context = { thema: huidig.thema, kort: huidig.kort, kerntekst: huidig.kerntekst, schrift: huidig.schrift, samenvatting: huidig.samenvatting, huidig_onderdeel: lees(huidig, pad) };
+      const invoer = `${opdrachtVoorPreek(p, bron.tekst)}\n\nHUIDIGE UITWERKING (ter context)\n${JSON.stringify(context).slice(0, 30000)}\n\nOPDRACHT\nSchrijf ALLEEN het onderdeel ‘${DELEN[deel]}’ opnieuw, volgens alle regels. Antwoord met JSON in de vorm van het volledige schema, met alleen dit onderdeel ingevuld${deel === "samenvatting" ? " (kort en samenvatting)" : ""}.${aanwijzing ? `\nAanwijzing van de redactie: ${aanwijzing}` : ""}`;
+      let ruw: any;
+      try {
+        ruw = await genereer(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, OPDRACHT, invoer, nu);
+      } catch (e) {
+        if (e instanceof BudgetOp) return fout(e.message, 429);
+        return fout(`Opnieuw schrijven lukte niet: ${String((e as Error).message ?? e).slice(0, 200)}`, 502);
+      }
+      // Het model geeft het volledige schema of alleen het onderdeel terug.
+      const nieuwDeel = lees(ruw, pad) ?? (deel.startsWith("groepen.") ? lees(ruw, [pad[pad.length - 1]]) : undefined) ?? ruw;
+      if (!nieuwDeel || typeof nieuwDeel !== "object") return fout("Het antwoord bevatte dit onderdeel niet. Probeer het opnieuw.", 502);
+      const werk = JSON.parse(JSON.stringify(huidig));
+      if (deel === "samenvatting") { if (ruw.kort) werk.kort = ruw.kort; werk.samenvatting = nieuwDeel; }
+      else { let o = werk; for (const k of pad.slice(0, -1)) o = o[k] ??= {}; o[pad[pad.length - 1]] = nieuwDeel; }
+      const n = normaliseerInhoud(werk);
+      const inhoud = { ...n.inhoud, meta: huidig.meta } as Record<string, any>;
+      const citaten = zuiverCitaten(inhoud);
+      const taal = zuiverTaal(inhoud);
+      await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = 'gegenereerd', gewijzigd = ?2 WHERE id = ?3").bind(JSON.stringify(inhoud), nu, id).run();
+      await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(`opnieuw geschreven: ${DELEN[deel]} (workers-ai:${MODELLEN.generatie})`, nu, id).run();
+      await log(db, kerk.slug, "onderdeel opnieuw geschreven", `${p.slug} ${deel}`);
+      return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Opnieuw geschreven door een taalmodel: controleer dit onderdeel opnieuw.", ...citaten, ...taal, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
     }
 
     // ---- prentenboek: één plaat per bladzijde (opnieuw) laten tekenen, kandidaten bekijken en er één kiezen ----

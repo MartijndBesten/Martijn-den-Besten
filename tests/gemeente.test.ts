@@ -334,6 +334,56 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect(b.r.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
+  it("controlelijst: afvinken verandert versie en status niet; onbekend punt wordt geweigerd", async () => {
+    await inloggen();
+    const id = await preekKlaar({ thema: "Proef" });
+    const voor = (await vraag("GET", `beheer/preek/${id}`)).json!.preek;
+    expect((await vraag("POST", `beheer/preek/${id}/controle`, { punt: "onzin", ok: true })).status).toBe(422);
+    const c = await vraag("POST", `beheer/preek/${id}/controle`, { punt: "theologie", ok: true });
+    expect(c.status).toBe(200);
+    const na = (await vraag("GET", `beheer/preek/${id}`)).json!.preek;
+    expect(na.inhoud.controle.theologie).toMatchObject({ ok: true, versie: voor.versie });
+    expect(na.versie).toBe(voor.versie);
+    expect(na.status).toBe(voor.status);
+  });
+
+  it("herschrijft één onderdeel en laat de rest staan (status terug naar gegenereerd)", async () => {
+    let invoer = "";
+    env.AI = { run: async (_m: string, i: any) => { invoer = String(i.input); return { output_text: JSON.stringify({ groepen: { tieners: { intro: "Nieuwe intro voor tieners.", kern: "Nieuwe kern" } } }) }; } };
+    await inloggen();
+    const p = await vraag("POST", "beheer/preek", { datum: "2026-12-06", dienst: "ochtend", titel: "Proef", schrift: "Jesaja 40:1-11", bron: "De predikant sprak over troost. ".repeat(30) });
+    const id = p.json!.id as number;
+    await vraag("PUT", `beheer/preek/${id}`, { inhoud: { thema: "Troost", groepen: { tieners: { intro: "Oude intro", kern: "Oud" }, volwassenen: { punten: ["Blijft staan"] } } } });
+    expect((await vraag("POST", `beheer/preek/${id}/herschrijf`, { deel: "groepen.onbekend" })).status).toBe(422);
+    const h = await vraag("POST", `beheer/preek/${id}/herschrijf`, { deel: "groepen.tieners", aanwijzing: "Korter" });
+    expect(h.status).toBe(200);
+    expect(invoer).toMatch(/Schrijf ALLEEN het onderdeel ‘tieners’/);
+    expect(invoer).toMatch(/Aanwijzing van de redactie: Korter/);
+    const na = (await vraag("GET", `beheer/preek/${id}`)).json!.preek;
+    expect(na.inhoud.groepen.tieners.intro).toBe("Nieuwe intro voor tieners.");
+    expect(na.inhoud.groepen.volwassenen.punten).toEqual(["Blijft staan"]);
+    expect(na.inhoud.thema).toBe("Troost");
+    expect(na.status).toBe("gegenereerd");
+  });
+
+  it("automatische controles: Engels woord, plaat ontbreekt, te lange bladzijde, dubbele tekst volwassenen/verdieping", () => {
+    const dubbel = "Dit is een zin die zowel bij de volwassenen als bij de verdieping staat, en dat mag niet.";
+    const { inhoud } = normaliseerInhoud({
+      thema: "Proef", kerntekst: { tekst: "x", ref: "2 Petrus 3:9" },
+      groepen: {
+        kinderen: { jong: { titel: "x", verhaal: [{ tekst: "kort", plaat: { prompt: "a nice scene", beschrijving: "x" } }, { tekst: Array(50).fill("woord").join(" "), plaat: { beschrijving: "x", beeld_id: 3 } }] } },
+        tieners: { intro: "Een challenge voor deze week." },
+        volwassenen: { punten: [dubbel] }, verdieping: { gespreksvragen: [dubbel] },
+      },
+    });
+    const w = controleerInhoud(inhoud).join(" | ");
+    expect(w).toMatch(/Engels woord in de tekst: ‘challenge’/);
+    expect(w).not.toMatch(/‘nice’/); // Engelse beeldopdracht telt niet mee
+    expect(w).toMatch(/Prentenboek 4–7: nog geen gekozen plaat bij bladzijde 1/);
+    expect(w).toMatch(/bladzijde 2 heeft meer dan 45 woorden/);
+    expect(w).toMatch(/Volwassenen en Verdieping hebben een gelijke tekst/);
+  });
+
   it("bewaart een ingesproken opname per bladzijde en weigert onbekende formaten", async () => {
     await inloggen();
     const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [{ tekst: "Het is advent.", beeld: "kaars" }] } } } });
