@@ -18,7 +18,7 @@
     { "binding": "DB", "database_name": "martijndenbesten", "database_id": "d348e383-bcf1-4e08-b742-f85abe8fef2c" },
     // Gemeenteomgeving (bijbelreis.nl/sionkerk, docs/gemeente/README.md): eigen database in de EU-jurisdictie, los van
     // de webshopgegevens. Migraties: npx wrangler d1 migrations apply bijbelreis-gemeente --remote -c wrangler.bijbelreis.jsonc
-    { "binding": "GDB", "database_name": "bijbelreis-gemeente", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations-gemeente" }
+    { "binding": "GDB", "database_name": "bijbelreis-gemeente", "database_id": "998caa7c-0686-4a59-9c73-565b19bdc1ac", "migrations_dir": "migrations-gemeente" }
   ],
   // Workers AI voor de gemeenteomgeving (transcriptie, uitwerking, kleurplaat). Hard dagbudget in worker/gemeente/ai.ts,
   // binnen de 10.000 gratis neurons per dag van het account.
