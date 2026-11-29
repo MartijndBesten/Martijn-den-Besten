@@ -405,7 +405,7 @@ BR.niveaus.voegToe("a", {
       { t: "Jakob krijgt nog meer zonen, en een dochter: Dina.", stap: "genesis:jakob:3" },
       { t: "Als laatste denkt God ook aan Rachel. Zij krijgt een zoon: Jozef.", stap: "genesis:jakob:3" },
     ],
-    samen: "Weggelaten: Rachel en Lea gaven ook hun slavinnen Bilha en Zilpa aan Jakob, en ook zij kregen zonen (Genesis 30:3–13). De Bijbel vertelt eerlijk over de jaloezie tussen de zussen (30:1, 15). Dat Jakob meer vrouwen had, vertelt de Bijbel zoals het ging. Wijs Haran aan op de kaart: daar woont Laban. Vraag samen: wie gaf Rachel toch een zoon (30:22–24)?",
+    samen: "Weggelaten: Rachel en Lea gaven ook hun slavinnen Bilha en Zilpa aan Jakob, en ook zij kregen zonen (Genesis 30:3–13). De Bijbel vertelt eerlijk over de jaloezie tussen de zussen (30:1, 15). Dat Jakob meer vrouwen had, vertelt de Bijbel zoals het ging. Wijs Haran aan op de kaart: daar woont Laban. Vraag samen: wat had God in Bethel aan Jakob beloofd (28:15)? En doet God wat Hij belooft? Wie gaf Rachel toch een zoon (30:22–24)?",
     vragen: [
       { q: "Jakob praat bij een put met herders. Wie komt er met de schapen?", a: ["Rachel", "Lea"], why: "Genesis 29:9" },
       { q: "Hoe lang werkt Jakob eerst voor Rachel?", a: ["Zeven jaar", "Twee jaar"], why: "Genesis 29:20" },

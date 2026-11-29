@@ -544,7 +544,7 @@ BR.kernwoorden = BR.kernwoorden || {};
       stappen: ["genesis:jakob:1", "genesis:jakob:2", "genesis:jakob:3"],
       vorm: "stamboom",
       uitleg: "Bij een put in het veld bij Haran ontmoet Jakob Rachel, de dochter van zijn oom Laban. Hij rolt de steen van de put, geeft haar schapen water, kust haar en huilt. Jakob heeft Rachel lief en dient Laban zeven jaar om haar; die jaren zijn in zijn ogen ‘als enige dagen’. Maar na de bruiloft blijkt dat Laban hem Lea gegeven heeft, de oudste dochter. ‘Waarom hebt gij mij dan bedrogen?’ vraagt Jakob. Na een week krijgt hij ook Rachel, en daarvoor dient hij nog zeven jaar. Jakob heeft Rachel meer lief dan Lea. De HEERE ziet dat Lea ‘gehaat’ (minder bemind) wordt en geeft haar kinderen, maar Rachel blijft onvruchtbaar. Van Lea, Rachel en hun slavinnen Bilha en Zilpa krijgt Jakob elf zonen en een dochter, Dina. De laatste van die elf is Jozef: God denkt aan Rachel, en zij krijgt een zoon. Daarna werkt Jakob nog voor Laban. Zijn loon is het gespikkelde en gevlekte vee, en hij wordt heel rijk.",
-      betekenis: "Uit de zonen van Jakob komen de twaalf stammen van Israël (Genesis 49:28). God ziet Lea, die minder geliefd is (29:31), en Hij denkt ook aan Rachel (30:22).",
+      betekenis: "God doet wat Hij belooft. In Bethel beloofde Hij Jakob met hem te zijn en hem een groot nageslacht te geven (28:14–15). Bij Laban zie je dat gebeuren: Laban breekt zijn woord (29:25), maar God zorgt voor Jakob en geeft hem een grote familie. Uit de zonen van Jakob komen de twaalf stammen van Israël (49:28). God ziet Lea, die minder geliefd is (29:31), en Hij denkt ook aan Rachel (30:22).",
       wie: ["Jakob", "Laban", "Lea", "Rachel", "Bilha", "Zilpa"],
       ontdek: {
         soort: "stamboom",
