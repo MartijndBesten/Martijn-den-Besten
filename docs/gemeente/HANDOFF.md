@@ -9,7 +9,7 @@ Projectkennis, vragen en de (onbewerkte) bron: workbench `projects/bijbelreis-si
 | --- | --- |
 | Site | https://bijbelreis.nl/sionkerk — **voorvertoning**: alleen zichtbaar voor de ingelogde beheerder; bezoekers zien ‘Binnenkort’ (noindex) |
 | Beheer | https://bijbelreis.nl/sionkerk/beheer (beheersleutel: aan Martijn gegeven in de sessie; wijzig hem onder Instellingen) |
-| Worker | `bijbelreis`; versies op 29-11: `1e38db6a` (eerste, ccd710b) → `0be9ce15-8714-441f-b751-b4d96dd510ab` (13d6572) → `9ab0ffdc-b989-4366-9a49-86152125a277` (c8f8ae6) → a4ea02d (zie releases.md). Herstelpunt van vóór de gemeenteomgeving: `ef506a85-aaa6-4b76-a549-f933acfe887c` |
+| Worker | `bijbelreis`; versies op 29-11: `1e38db6a` (eerste, ccd710b) → `0be9ce15-8714-441f-b751-b4d96dd510ab` (13d6572) → `9ab0ffdc-b989-4366-9a49-86152125a277` (c8f8ae6) → `cbf3588f` (a4ea02d, actueel). Herstelpunt van vóór de gemeenteomgeving: `ef506a85-aaa6-4b76-a549-f933acfe887c` |
 | Database | D1 `bijbelreis-gemeente`, id `998caa7c-0686-4a59-9c73-565b19bdc1ac`, EU-jurisdictie (EEUR); migratie 0001 toegepast |
 | Inhoud | Preek 29-11-2026 ochtend ‘Leven in het heden van Gods geduld’ (2 Petrus 3:3-13), status **Gecontroleerd**, met woensdagmoment 2-12 07:00 ‘Laat de gerechtigheid thuis zijn’ |
 | Instellingen | openbaar **uit**, prikbord **uit**, inzenden aan (alleen zichtbaar voor beheerder zolang niet openbaar), AI-kleurplaat **uit**, AI-dagbudget 8.000 |
