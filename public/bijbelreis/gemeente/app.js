@@ -1032,6 +1032,7 @@
     opbouw.appendChild(links); opbouw.appendChild(rechts);
     w.appendChild(opbouw);
     var voorbeelden = blok("Klaar om te kleuren", [el("p", { tekst: "Goedgekeurde kleurplaten bij deze preek: tik er een aan om hem te openen." })]);
+    voorbeelden.hidden = true; // pas tonen als er iets in staat
     var vb = el("div", { klas: "kp-voorbeelden" });
     voorbeelden.appendChild(vb);
     w.appendChild(voorbeelden);
@@ -1067,6 +1068,7 @@
       sets.forEach(function (s, n) {
         var b = el("button", { type: "button", "aria-label": "Kleurplaat met " + s.join(", ") });
         b.innerHTML = paginaSvg(s, n + 3, onderschrift);
+        voorbeelden.hidden = false;
         b.addEventListener("click", function () { gekozen = s.slice(0, 4); variant = n + 3; ai = null; scene = null; [].forEach.call(woordenVak.querySelectorAll(".chip"), function () {}); s.forEach(function (x) { if (!woordenVak.querySelector('[data-w="' + x + '"]')) woordenVak.appendChild(woordKnop(x)); }); teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); });
         vb.appendChild(b);
       });
@@ -1075,6 +1077,7 @@
           var b = el("button", { type: "button", "aria-label": "Kleurplaat: " + k.titel }, [el("img", { src: beeld("/kleurplaat/" + k.id + ".jpg"), alt: "" })]);
           b.addEventListener("click", function () { zwartWit(beeld("/kleurplaat/" + k.id + ".jpg")).then(function (u) { ai = u; scene = null; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
           vb.appendChild(b);
+          voorbeelden.hidden = false;
         });
       }).catch(function () {});
     };

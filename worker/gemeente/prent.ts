@@ -28,7 +28,7 @@ export function prentOpdracht(plaat: Storyboard, tekenstijl: string): string {
 export const KLEURPLAAT_STIJL =
   "Black and white colouring page for children aged 4 to 10, like a page from a quality printed colouring book. Clean, smooth, " +
   "closed black outlines of even medium-thick weight on a pure white background. No colour, no grey, no shading, no hatching, " +
-  "no gradients, no large solid black areas. Large simple shapes with open white areas that are easy to colour, with a few small " +
+  "no gradients, no large solid black areas: a night sky stays white with outlined stars and moon. Large simple shapes with open white areas that are easy to colour, with a few small " +
   "details for older children. One coherent scene: every element belongs together naturally in one place, is drawn only once and " +
   "in proportion, and stands on the ground or floor; nothing floating, stacked or pasted on top of each other. Portrait page: the " +
   "scene fills the page with foreground, middle ground and background. Absolutely no text, no letters, no numbers, no frame, no " +
