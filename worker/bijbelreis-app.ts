@@ -106,7 +106,7 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
         if (!GEMEENTEN.includes(ga[1])) return new Response("Niet gevonden", { status: 404 });
         // De iOS-app (Capacitor, oorsprong capacitor://localhost) leest de openbare API; het beheer nooit vanuit de app.
         const app = request.headers.get("Origin") === "capacitor://localhost" && !ga[2].startsWith("beheer");
-        const cors = app ? { "Access-Control-Allow-Origin": "capacitor://localhost", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" } : null;
+        const cors = app ? { "Access-Control-Allow-Origin": "capacitor://localhost", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Voorbeeld", "Access-Control-Max-Age": "86400", Vary: "Origin" } : null;
         if (request.method === "OPTIONS") return new Response(null, { status: cors ? 204 : 405, headers: cors ?? { Allow: "GET, POST" } });
         try {
           const r = await behandelGemeente(request, env ?? {}, ga[1], ga[2], Math.floor(Date.now() / 1000));

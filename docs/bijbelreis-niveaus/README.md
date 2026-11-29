@@ -78,12 +78,12 @@ Alleen lokaal en zonder persoonsgegevens:
 
 | Onderdeel | Voorlezen | Zelf lezen | Verdiepen |
 | --- | --- | --- | --- |
-| Verhalen | per etappe uitklapbaar, groot, zonder zoeken | 150 met zoeken en filters | idem |
+| Verhalen | per deel uitklapbaar, groot, zonder zoeken | 150 met zoeken en filters | idem |
 | Verhaal | één korte stap per scherm; de kaart volgt; tip voor wie voorleest | eigen vertelling in onderdelen; tijdvak in plaats van jaartal; extra achter ‘Meer weten’ | bestaande vertelling, jaartal met grond, uitklapbare verdieping |
 | Reis | één zin per stap en ‘Lees samen: …’; geen jaartallen, weetjes of stappenlijst | volledig | volledig |
 | Kaart | alleen de plaatsen van het verhaal en de hoofdroute; eenvoudige pop-up | pop-up zonder bronvermelding, korter | volledig, met de bron van de ligging |
 | Wie is wie | de personen van het verhaal | personenkaart; 6 plekken in de reis, de rest uitklapbaar | volledig |
-| Tijdlijn | 16 etappes, alleen de huidige uitgeklapt | delen in volgorde, jaartal achter ‘Wanneer was dat?’ | jaartallen met grond |
+| Tijdlijn | 16 delen, alleen de huidige uitgeklapt | delen in volgorde, jaartal achter ‘Wanneer was dat?’ | jaartallen met grond |
 | Speurtocht | Samen speuren: 6 vragen met 2 antwoorden per boek of deel | kaart-, volgorde- en meerkeuzevragen uit de B-vertellingen | idem, plus verdiepende vragen |
 | Paspoort | twee getallen en de gelezen verhalen | volledig | volledig |
 

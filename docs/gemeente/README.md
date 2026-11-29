@@ -55,9 +55,23 @@ af met een verantwoording (en, als het zo is, dat AI is gebruikt).
 6. Terugdraaien: **Intrekken**, of een eerdere versie **Herstellen** (daarna opnieuw goedkeuren).
 
 Twee diensten op één zondag: maak twee preken met dezelfde datum (ochtend/middag). Ze verschijnen naast elkaar, met een
-keuze per groep, en als twee etappes op de reis.
+keuze per groep, en als twee stippen naast elkaar op de reis.
 
 Klaarzetten vanuit een bestand (ontwikkelaar): `GM_SLEUTEL=… node scripts/gemeente-vul.mjs <url> sionkerk inhoud.json bron.txt <datum> <dienst> "<schrift>"` (status hoogstens Gecontroleerd).
+
+## Taal (besluit Martijn, 29 november 2026)
+
+Geldt voor website, app, beheer en alle (automatisch) gegenereerde teksten:
+
+- **Nooit** het woord ‘etappe’ of ‘etappes’, ook niet als beeld voor de reis.
+- Natuurlijke, toegankelijke taal die past bij de kerkelijke omgeving: ‘deze zondag’, ‘deze week’, ‘samen verder’,
+  ‘reis met ons mee’. Geen marketingtaal of modewoorden.
+- **Korter in de eerste instantie**: eerst de kern in één of twee zinnen, met ‘Lees meer’ voor wie verder wil
+  (Verdieping blijft bewust uitgebreid).
+
+Borging: regel 12 in de AI-opdracht (`worker/gemeente/opdracht.ts`), automatische vervanging plus melding na genereren
+(`zuiverTaal` in `worker/gemeente/inhoud.ts`), een waarschuwing in het beheer bij handmatige tekst (`controleerInhoud`),
+en een test die de hele voorkant (`public/bijbelreis`) op het woord controleert (`tests/gemeente-voorkant.test.ts`).
 
 ## Prikbord en privacy
 

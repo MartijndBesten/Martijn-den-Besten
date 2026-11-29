@@ -28,11 +28,13 @@
             <span class="merk-kerk" id="kerkNaam">Sionkerk Houten</span>
           </a>
           <div class="kop-acties">
+            <button type="button" class="kop-knop menu-knop" id="menuKnop" aria-expanded="false" aria-controls="menuPaneel"><span class="menu-streepjes" aria-hidden="true"><i></i><i></i><i></i></span>Menu</button>
             <button type="button" class="kop-knop" id="tekstKnop" aria-haspopup="true" aria-expanded="false" aria-controls="tekstMenu"><span aria-hidden="true">Aa</span><span class="lang">Tekstgrootte</span></button>
           </div>
         </div>
         <nav class="nav" aria-label="Onderdelen" id="nav"></nav>
       </div>
+      <nav class="menupaneel" id="menuPaneel" aria-label="Menu" hidden></nav>
       <div class="tekstmenu" id="tekstMenu" role="group" aria-label="Tekstgrootte" hidden>
         <button type="button" data-tekst="1" aria-label="Normale tekst">A</button>
         <button type="button" data-tekst="2" aria-label="Grotere tekst" style="font-size:1.15em">A</button>

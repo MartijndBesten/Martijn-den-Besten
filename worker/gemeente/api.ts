@@ -15,7 +15,7 @@ import {
   vanB64, willekeurig, type GmEnv, type Instellingen, type Kerk,
 } from "./basis";
 import { schoonJpeg } from "./beeld";
-import { controleerInhoud, normaliseerInhoud } from "./inhoud";
+import { controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
 import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
 import { zuiverCitaten } from "./hsv";
 
@@ -93,12 +93,17 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
 
   const beheerder = await isBeheerder(request, env, kerk.slug, nu);
   const inst = kerk.instellingen;
-  const voorbeeld = beheerder; // de beheerder ziet ook concepten en het woensdagmoment vooraf
-  const open = inst.openbaar || beheerder;
+  // Voorvertoningscode: lezen (ook concepten en het woensdagmoment vooraf) zonder beheerrechten, bijvoorbeeld in de
+  // iOS-app of voor de predikant. Via de kop X-Voorbeeld (fetch) of ?v= (afbeeldingen).
+  const code = request.headers.get("X-Voorbeeld") || new URL(request.url).searchParams.get("v") || "";
+  const codeGoed = !!inst.voorbeeld_hash && code.length >= 12 && code.length <= 80 && (await sha256Hex(`voorbeeld|${kerk.slug}|${code}`)) === inst.voorbeeld_hash;
+  const lezer = beheerder || codeGoed;
+  const voorbeeld = lezer; // ziet ook concepten en het woensdagmoment vooraf
+  const open = inst.openbaar || lezer;
 
   // ---- openbaar ----
   if (rest === "start" && methode === "GET") {
-    const basisKerk = { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats, prikbord_open: inst.prikbord_open || beheerder, inzenden_open: inst.inzenden_open, ai_kleurplaat: inst.ai_kleurplaat };
+    const basisKerk = { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats, prikbord_open: inst.prikbord_open || lezer, inzenden_open: inst.inzenden_open, ai_kleurplaat: inst.ai_kleurplaat };
     if (!open) return json({ ok: true, binnenkort: true, kerk: basisKerk });
     const { results } = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst ASC LIMIT 200").bind(kerk.slug).all<PreekRij>();
     const preken = results
@@ -106,7 +111,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
       .map((p) => ({ ...kaart(p, parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud)), ...(voorbeeld ? { status: p.status, openbaar: zichtbaar(p, nu) } : {}) }));
     const series = (await db.prepare("SELECT id, naam, omschrijving, kleur FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
     const periodes = (await db.prepare("SELECT sleutel, naam, van, tot, kleur, omschrijving FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
-    return json({ ok: true, voorbeeld, openbaar: inst.openbaar, kerk: basisKerk, preken, series, periodes, nu });
+    return json({ ok: true, voorbeeld, beheerder, openbaar: inst.openbaar, kerk: basisKerk, preken, series, periodes, nu });
   }
 
   const pm = /^preek\/([a-z0-9-]{4,60})$/.exec(rest);
@@ -127,7 +132,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
   const km = /^kleurplaat\/(\d+)\.(jpg|png)$/.exec(rest);
   if (km && methode === "GET") {
     const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +km[1]).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
-    if (!r || (r.status !== "actief" && !beheerder) || !open) return new Response("Niet gevonden", { status: 404 });
+    if (!r || (r.status !== "actief" && !lezer) || !open) return new Response("Niet gevonden", { status: 404 });
     return new Response(r.beeld, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   }
 
@@ -156,7 +161,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
   }
 
   if (rest === "prikbord" && methode === "GET") {
-    if (!open || !(inst.prikbord_open || beheerder)) return json({ ok: true, open: false, tekeningen: [] });
+    if (!open || !(inst.prikbord_open || lezer)) return json({ ok: true, open: false, tekeningen: [] });
     const { results } = await db
       .prepare("SELECT i.id, i.breedte, i.hoogte, i.beoordeeld, p.slug AS preek, p.datum, p.titel FROM gm_inzending i LEFT JOIN gm_preek p ON p.id = i.preek_id WHERE i.kerk = ?1 AND i.status = 'goedgekeurd' ORDER BY i.beoordeeld DESC LIMIT 120")
       .bind(kerk.slug)
@@ -167,7 +172,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
   const im = /^prikbord\/(\d+)\.jpg$/.exec(rest);
   if (im && methode === "GET") {
     const r = await db.prepare("SELECT status, beeld FROM gm_inzending WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +im[1]).first<{ status: string; beeld: ArrayBuffer | null }>();
-    const mag = r?.beeld && (beheerder || (r.status === "goedgekeurd" && inst.prikbord_open && inst.openbaar));
+    const mag = r?.beeld && (beheerder || (r.status === "goedgekeurd" && ((inst.prikbord_open && inst.openbaar) || codeGoed)));
     if (!mag) return new Response("Niet gevonden", { status: 404, headers: { "Cache-Control": "no-store" } });
     return new Response(r!.beeld, { headers: { "Content-Type": "image/jpeg", "Cache-Control": beheerder ? "private, no-store" : "public, max-age=3600", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
   }
@@ -272,7 +277,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     const series = (await db.prepare("SELECT * FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
     const periodes = (await db.prepare("SELECT * FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
     return json({
-      ok: true, kerk: { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats }, instellingen: kerk.instellingen, preken, series, periodes, wachtrij: wachtrij?.n ?? 0,
+      ok: true, kerk: { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats }, instellingen: { ...kerk.instellingen, voorbeeld_hash: undefined, voorbeeldcode_actief: !!kerk.instellingen.voorbeeld_hash }, preken, series, periodes, wachtrij: wachtrij?.n ?? 0,
       ai: { vandaag: Math.round(await verbruikVandaag(db, kerk.slug, nu)), account_vandaag: Math.round(await verbruikVandaag(db, null, nu)), dagbudget: kerk.instellingen.ai_dagbudget, plafond: ACCOUNT_PLAFOND, gekoppeld: !!env.AI },
     });
   }
@@ -287,7 +292,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     if (Number.isFinite(Number(body.bewaar_dagen))) nieuw.bewaar_dagen = Math.max(7, Math.min(730, Math.round(Number(body.bewaar_dagen))));
     await db.prepare("UPDATE gm_kerk SET instellingen = ?1 WHERE slug = ?2").bind(JSON.stringify(nieuw), kerk.slug).run();
     await log(db, kerk.slug, "instellingen gewijzigd", JSON.stringify(nieuw));
-    return json({ ok: true, instellingen: nieuw });
+    return json({ ok: true, instellingen: { ...nieuw, voorbeeld_hash: undefined, voorbeeldcode_actief: !!nieuw.voorbeeld_hash } });
   }
 
   if (rest === "sleutel" && methode === "POST") {
@@ -306,6 +311,24 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
   }
 
   if (rest === "opdracht" && methode === "GET") return json({ ok: true, opdracht: OPDRACHT });
+
+  // Voorvertoningscode: één code tegelijk; alleen de hash wordt bewaard, de code wordt één keer getoond.
+  if (rest === "voorbeeldcode" && methode === "POST") {
+    const body = await leesJson(request, 500);
+    if (body instanceof Response) return body;
+    const nieuw = { ...kerk.instellingen };
+    if (body.intrekken === true) {
+      delete nieuw.voorbeeld_hash;
+      await db.prepare("UPDATE gm_kerk SET instellingen = ?1 WHERE slug = ?2").bind(JSON.stringify(nieuw), kerk.slug).run();
+      await log(db, kerk.slug, "voorvertoningscode ingetrokken");
+      return json({ ok: true });
+    }
+    const code = willekeurig(12).replace(/[^A-Za-z0-9]/g, "").slice(0, 14);
+    nieuw.voorbeeld_hash = await sha256Hex(`voorbeeld|${kerk.slug}|${code}`);
+    await db.prepare("UPDATE gm_kerk SET instellingen = ?1 WHERE slug = ?2").bind(JSON.stringify(nieuw), kerk.slug).run();
+    await log(db, kerk.slug, "voorvertoningscode gemaakt");
+    return json({ ok: true, code, link: `${new URL(request.url).origin}/${kerk.slug}?voorbeeld=${code}` });
+  }
 
   // ---- preken ----
   if (rest === "preek" && methode === "POST") {
@@ -462,6 +485,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       const inhoud = { ...n.inhoud, meta: { ...(n.inhoud.meta as object), gegenereerd_door: door, bron_soort: bron.soort ?? "" } } as Record<string, any>;
       // Bijbelcitaten van een taalmodel worden nooit overgenomen (worker/gemeente/hsv.ts).
       const citaten = zuiverCitaten(inhoud);
+      const taal = zuiverTaal(inhoud);
       // Het woensdagmoment verschijnt standaard woensdag 07:00 na de zondag (de redactie kan dit aanpassen).
       if (inhoud.woensdag && !inhoud.woensdag.vanaf) {
         const d = new Date(Date.parse(p.datum + "T12:00:00Z") + 3 * 86400000).toISOString().slice(0, 10);
@@ -472,7 +496,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = 'gegenereerd', gewijzigd = ?2 WHERE id = ?3").bind(JSON.stringify(inhoud), nu, id).run();
       await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(door, nu, id).run();
       await log(db, kerk.slug, actie === "genereer" ? "inhoud gegenereerd" : "inhoud geïmporteerd", p.slug);
-      return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...citaten, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
+      return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...citaten, ...taal, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
     }
 
     if (actie === "verwijder" && methode === "POST") {

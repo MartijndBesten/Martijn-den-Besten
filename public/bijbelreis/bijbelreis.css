@@ -342,7 +342,7 @@ input[type="search"] { font: inherit; font-size: 1rem; color: var(--fg); backgro
 .vlijst { display: flex; flex-direction: column; gap: 2px; }
 .vsectie { font-size: 1rem; margin: 18px 0 6px; display: flex; align-items: center; gap: 9px; padding-bottom: 6px; border-bottom: 2px solid var(--zand); }
 .vsectie .vs-t { flex: 1; min-width: 0; }
-/* Etappe-nummer: dezelfde stip als op het reisetiket. */
+/* Deelnummer: dezelfde stip als op het reisetiket. */
 .vs-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--zand); background: var(--wit); font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--fg-2); }
 .vs-n.half { border-color: var(--terra); }
 .vs-n.af { border-color: var(--terra-diep); background: var(--terra-diep); color: #fff; }
@@ -1277,7 +1277,7 @@ body[data-niveau="a"] .maptools .seg, body[data-niveau="a"] #legendBtn, body[dat
   .keuzekaart .nivopt small { display: none; }
   .keuzekaart .nivopt { min-height: 48px; align-items: center; }
 }
-/* Voorlezen: de 150 verhalen per etappe, uitklapbaar. */
+/* Voorlezen: de 150 verhalen per deel, uitklapbaar. */
 .samensectie > summary { cursor: pointer; list-style: none; margin: 10px 0 6px; }
 .samensectie > summary::-webkit-details-marker { display: none; }
 .samensectie > summary::after { content: "▾"; color: var(--fg-3); transition: transform 0.15s; }

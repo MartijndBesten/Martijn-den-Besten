@@ -260,5 +260,32 @@ export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""
       w.push(`Uitspraak ‘${u.tekst.slice(0, 60)}…’ staat als uitspraak van de predikant, maar is niet in de bron teruggevonden. Controleer de toeschrijving of maak er een samenvatting van.`);
   }
   if (i.woensdag.thema && !i.woensdag.vanaf) w.push("Het woensdagmoment heeft geen tijdstip van verschijnen.");
+  const vermeden = new Set<string>();
+  loopTeksten(inhoud, (t) => { for (const [re, , naam] of VERMEDEN) if (re.test(t)) vermeden.add(naam); re0(); return t; });
+  if (vermeden.size) w.push("De tekst bevat een woord dat we binnen Bijbelreis bewust niet gebruiken (zie de taalregels in docs/gemeente/README.md). Kies gewone kerkelijke taal: ‘deze zondag’, ‘deze week’, ‘samen verder’.");
   return w;
+}
+
+// Taalvoorkeur (besluit Martijn, 29-11-2026): nergens ‘etappe(s)’. Natuurlijke, kerkelijke taal.
+// [patroon, vervanging, naam]; de vervanging behoudt de hoofdletter.
+const VERMEDEN: [RegExp, string, string][] = [
+  [/\b([Ee])tappes\b/g, "stappen", "etappes"],
+  [/\b([Ee])tappe\b/g, "stap", "etappe"],
+];
+function re0() { for (const [re] of VERMEDEN) re.lastIndex = 0; }
+function loopTeksten(x: unknown, f: (t: string) => string): unknown {
+  if (typeof x === "string") return f(x);
+  if (Array.isArray(x)) { for (let n = 0; n < x.length; n++) x[n] = loopTeksten(x[n], f); return x; }
+  if (x && typeof x === "object") { for (const k of Object.keys(x)) (x as Record<string, unknown>)[k] = loopTeksten((x as Record<string, unknown>)[k], f); return x; }
+  return x;
+}
+/** Vervangt vermeden woorden in alle teksten van een (gegenereerde) uitwerking; geeft meldingen voor het beheer. */
+export function zuiverTaal(inhoud: Record<string, unknown>): string[] {
+  let aantal = 0;
+  loopTeksten(inhoud, (t) => {
+    let u = t;
+    for (const [re, door] of VERMEDEN) u = u.replace(re, (_m, h: string) => { aantal++; return (h === "E" ? door[0].toUpperCase() : door[0]) + door.slice(1); });
+    return u;
+  });
+  return aantal ? [`Taal: ${aantal} woord(en) die we binnen Bijbelreis niet gebruiken zijn vervangen door ‘stap’ of ‘stappen’. Lees die zinnen even na of ze natuurlijk lopen.`] : [];
 }

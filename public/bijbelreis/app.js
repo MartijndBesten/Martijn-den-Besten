@@ -1313,7 +1313,7 @@
     renderSeizoen();
     if (vOpen) return renderVerhaal(vOpen);
     const box = $("p-verhalen");
-    // Voorlezen: groot en zonder zoeken; per etappe van de reis uitklapbaar, de etappe waar je bent staat open.
+    // Voorlezen: groot en zonder zoeken; per deel van de reis uitklapbaar, het deel waar je bent staat open.
     if (niveau === "a") {
       const nuS = (huidigeGeschiedenis().g || G[0]).sectie;
       box.innerHTML = `<h2><em>Voorlezen</em></h2><p class="ref">Kies een geschiedenis om samen te lezen. Elk verhaal gaat in korte stukjes, met een paar vragen aan het eind.</p>${LESROUTES}
@@ -1799,7 +1799,7 @@
 
   // ---------- tijdlijn ----------
   // Jaartallen zijn reconstructies (zie tijdNoot per deel); Genesis 1–11 krijgt bewust geen jaartal.
-  // Voorlezen: alleen de volgorde, zonder jaartallen: de 16 etappes van de reis door de Bijbel.
+  // Voorlezen: alleen de volgorde, zonder jaartallen: de 16 delen van de reis door de Bijbel.
   function renderTijdSamen() {
     const g = (vOpen && GBYNR.get(vOpen)) || huidigeGeschiedenis().g;
     $("p-tijd").innerHTML = `<h2>Wat kwam <em>eerst</em>?</h2><p class="ref">De Bijbel vertelt de geschiedenissen in een volgorde. Zo loopt de reis, van boven naar beneden.</p><ol class="samentijd">${SECTIES.map(([naam, sk, hier]) => { const nu = g && g.sectie === sk; return `<li class="${nu ? "nu" : ""}"><span class="st-stip" aria-hidden="true"></span><details${nu ? " open" : ""}><summary><b>${esc(naam)}</b><span class="st-aantal">${hier.length} ${hier.length === 1 ? "geschiedenis" : "geschiedenissen"}${nu ? ' · <em>hier ben je nu</em>' : ""}</span></summary><div class="st-lijst">${hier.map((x) => `<button type="button" class="linkbtn" data-v="${x.nr}">${esc(x.t)}</button>`).join("")}</div></details></li>`; }).join("")}</ol>`;
