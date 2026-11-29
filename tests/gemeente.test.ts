@@ -209,3 +209,25 @@ describe("gemeente: AI-dagbudget", () => {
     expect((await vraag("POST", "kleurplaat/maak", { woorden: ["licht"] })).status).toBe(403);
   });
 });
+
+describe("gemeente: Bijbelcitaten van een taalmodel", () => {
+  it("vervangt een afwijkend geverifieerd vers en haalt onbekende citaten en aanvulopdrachten weg", async () => {
+    await inloggen();
+    const p = await vraag("POST", "beheer/preek", { datum: "2026-11-29", dienst: "ochtend", bron: "x".repeat(10) });
+    const ai = {
+      thema: "T",
+      kerntekst: { ref: "2 Petrus 3:13", tekst: "Maar wij, naar haar belofte, verwachten nieuwe hemelen en een nieuwe aarde, waarin gerechtigheid woont." },
+      groepen: { kinderen: { oud: { onthoudtekst: { ref: "1 Johannes 1:9", tekst: "Verzonnen tekst." }, activiteiten: [{ type: "aanvullen", titel: "A", ref: "2 Petrus 3:13", tekst: "Maar wij [verwachten], naar Zijn belofte" }] } } },
+      woensdag: { thema: "W", groepen: { kinderen: { kern: "k", tekst: { ref: "Efeze 4:25", tekst: "Fout" } } } },
+    };
+    const r = await vraag("POST", `beheer/preek/${p.json!.id}/importeer`, { json: JSON.stringify(ai) });
+    expect(r.status).toBe(200);
+    expect(r.json!.waarschuwingen.join(" ")).toMatch(/vervangen door de geverifieerde tekst/);
+    const d = (await vraag("GET", `beheer/preek/${p.json!.id}`)).json!.preek.inhoud;
+    expect(d.kerntekst.tekst).toBe("Maar wij verwachten, overeenkomstig Zijn belofte, nieuwe hemelen en een nieuwe aarde, waar gerechtigheid woont.");
+    expect(d.groepen.kinderen.oud.onthoudtekst.tekst).toBe("");
+    expect(d.groepen.kinderen.oud.activiteiten).toHaveLength(0);
+    expect(d.woensdag.groepen.kinderen.tekst.tekst).toMatch(/^Leg daarom de leugen af/);
+    expect(d.woensdag.vanaf).toBe("2026-12-02T07:00:00+01:00");
+  });
+});

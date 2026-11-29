@@ -17,6 +17,7 @@ import {
 import { schoonJpeg } from "./beeld";
 import { controleerInhoud, normaliseerInhoud } from "./inhoud";
 import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
+import { zuiverCitaten } from "./hsv";
 
 const SESSIE_GELDIG = 14 * 86400;
 const COOKIE = "gm_sessie";
@@ -458,12 +459,20 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
         door = "extern (geplakt)";
       }
       const n = normaliseerInhoud(ruw);
-      const inhoud = { ...n.inhoud, meta: { ...(n.inhoud.meta as object), gegenereerd_door: door, bron_soort: bron.soort ?? "" } };
+      const inhoud = { ...n.inhoud, meta: { ...(n.inhoud.meta as object), gegenereerd_door: door, bron_soort: bron.soort ?? "" } } as Record<string, any>;
+      // Bijbelcitaten van een taalmodel worden nooit overgenomen (worker/gemeente/hsv.ts).
+      const citaten = zuiverCitaten(inhoud);
+      // Het woensdagmoment verschijnt standaard woensdag 07:00 na de zondag (de redactie kan dit aanpassen).
+      if (inhoud.woensdag && !inhoud.woensdag.vanaf) {
+        const d = new Date(Date.parse(p.datum + "T12:00:00Z") + 3 * 86400000).toISOString().slice(0, 10);
+        inhoud.woensdag.datum = d;
+        inhoud.woensdag.vanaf = `${d}T07:00:00${Number(d.slice(5, 7)) >= 4 && Number(d.slice(5, 7)) <= 10 ? "+02:00" : "+01:00"}`;
+      }
       // Status 'gegenereerd'. Was er al een gepubliceerde versie, dan blijft die zichtbaar tot de nieuwe is goedgekeurd.
       await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = 'gegenereerd', gewijzigd = ?2 WHERE id = ?3").bind(JSON.stringify(inhoud), nu, id).run();
       await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(door, nu, id).run();
       await log(db, kerk.slug, actie === "genereer" ? "inhoud gegenereerd" : "inhoud geïmporteerd", p.slug);
-      return json({ ok: true, fouten: n.fouten, waarschuwingen: controleerInhoud(inhoud, bron.tekst ?? "") });
+      return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...citaten, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
     }
 
     if (actie === "verwijder" && methode === "POST") {
