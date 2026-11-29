@@ -363,7 +363,7 @@
     var kp = el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" })]);
     var twee = el("div", { klas: "tweeluik" });
     var kb = el("div", { klas: "tegel-beeld", "aria-hidden": "true" }); kb.innerHTML = GM.teken.svg(GM.teken.scene({ woorden: ["licht", "kerk", "familie", "sterren"], breedte: 800, hoogte: 450, modus: "lijn" }), 800, 450, "lijn");
-    twee.appendChild(el("a", { klas: "tegel", href: link("kleurplaat"), "data-nav": "kleurplaat" }, [kb, el("div", { klas: "tegel-tekst" }, [el("h3", { tekst: "Maak je eigen kleurplaat" }), el("p", { tekst: "Kies woorden uit de preek en maak een kleurplaat om te printen." })])]));
+    twee.appendChild(el("a", { klas: "tegel", href: link("kleurplaat"), "data-nav": "kleurplaat" }, [kb, el("div", { klas: "tegel-tekst" }, [el("h3", { tekst: "Kleurplaat bij de preek" }), el("p", { tekst: "Kies een kleurplaat of maak er zelf een, en print hem." })])]));
     if (staat.start.kerk.prikbord_open || staat.start.kerk.inzenden_open) {
       var pb = el("div", { klas: "tegel-beeld prikbord-tegel", "aria-hidden": "true" });
       [["regenboog", "ark", "duif"], ["kaarsen", "sterren"], ["familie", "huis", "zon"]].forEach(function (w, n) {
@@ -634,7 +634,7 @@
     if (d.onthoudtekst) w.appendChild(blok("Om te onthouden", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(d.onthoudtekst)], "onthoud"));
     var acts = activiteitenBlok(d.activiteiten, { niveau: niv, titel: "Spelletjes en opdrachten" });
     if (acts) w.appendChild(acts);
-    w.appendChild(blok("Kleurplaat", [el("p", { tekst: "Kies woorden uit het verhaal en maak je eigen kleurplaat. Daarna kun je hem printen." }), el("a", { klas: "knop", href: link("kleurplaat?preek=" + p.slug), "data-nav": "kleurplaat?preek=" + p.slug, tekst: "Maak een kleurplaat" })]));
+    w.appendChild(blok("Kleurplaat", [el("p", { tekst: "Kies een kleurplaat bij het verhaal, of maak er zelf een. Daarna kun je hem printen." }), el("a", { klas: "knop", href: link("kleurplaat?preek=" + p.slug), "data-nav": "kleurplaat?preek=" + p.slug, tekst: "Naar de kleurplaat" })]));
     var rij = el("div", { klas: "blok-rij" });
     if (d.thuis) rij.appendChild(blok("Thuis samen doen", [herkomst("verwerking", "Opdracht"), el("p", { tekst: d.thuis })]));
     if (d.gebed) rij.appendChild(blok("Samen bidden", [herkomst("verwerking", "Gebed"), el("p", { tekst: d.gebed, style: "font-size:1.15rem" })]));
@@ -962,20 +962,27 @@
     var params = new URLSearchParams(location.search || (location.hash.split("?")[1] || ""));
     var slug = params.get("preek") || ((dezeWeek()[0] || {}).slug);
     var f = document.createDocumentFragment();
-    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · Kleurplaat"]), el("h1", { tekst: "Maak je eigen kleurplaat" }), el("p", { tekst: "Kies hoogstens vier woorden uit de preek. Er verschijnt een eigen kleurplaat die je kunt printen of bewaren als PDF." })])]));
+    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · Kleurplaat"]), el("h1", { tekst: "Kleurplaat" }), el("p", { tekst: "Kies een kleurplaat bij de preek, of maak er zelf een met woorden uit de preek. Je kunt hem printen of bewaren als PDF." })])]));
     var w = el("div", { klas: "wrap inhoud" });
     var opbouw = el("div", { klas: "kp-opbouw" });
     var links = el("div"), rechts = el("div");
     var gekozen = (params.get("w") || "").split(",").filter(GM.teken.kent).slice(0, 4), variant = +(params.get("v") || 0), ai = null;
+    // Kleurplaatscènes bij de preek: in het beheer gekozen lijntekeningen (één samenhangend tafereel per scène).
+    var scene = params.get("kp") !== null && params.get("kp") !== "" ? +params.get("kp") : null;
+    var sceneVak = el("div", { klas: "kp-scenes", role: "group", "aria-label": "Kleurplaten bij de preek" });
+    var sceneKop = el("h2", { tekst: "1. Kies een kleurplaat" }), woordKop = el("h2", { tekst: "1. Kies je woorden" });
+    var sceneDeel = el("div", { hidden: true }, [sceneKop, sceneVak]);
     var onderschrift = "";
     var woordenVak = el("div", { klas: "kp-woorden", role: "group", "aria-label": "Woorden uit de preek" });
     var papier = el("div", { klas: "kp-papier print-doel" });
     var meld = el("p", { klas: "act-melding", role: "status", "aria-live": "polite" });
     function teken() {
-      [].forEach.call(woordenVak.children, function (b) { b.setAttribute("aria-pressed", String(gekozen.indexOf(b.getAttribute("data-w")) >= 0)); });
+      [].forEach.call(woordenVak.children, function (b) { b.setAttribute("aria-pressed", String(scene === null && gekozen.indexOf(b.getAttribute("data-w")) >= 0)); });
+      [].forEach.call(sceneVak.children, function (b) { b.setAttribute("aria-pressed", String(scene !== null && +b.getAttribute("data-n") === scene)); });
       papier.innerHTML = paginaSvg(gekozen, variant, onderschrift, ai);
     }
     function kies(woord) {
+      if (scene !== null) { scene = null; gekozen = []; } // van een getekende kleurplaat naar zelf samenstellen
       var i = gekozen.indexOf(woord);
       if (i >= 0) gekozen.splice(i, 1);
       else if (gekozen.length >= 4) { meld.textContent = "Je kunt hoogstens vier woorden kiezen. Haal er eerst één weg."; return; }
@@ -983,7 +990,8 @@
       ai = null; meld.textContent = ""; teken();
     }
     function woordKnop(woord) { return el("button", { type: "button", klas: "chip", "data-w": woord, "aria-pressed": "false", tekst: woord, onclick: function () { kies(woord); } }); }
-    links.appendChild(el("h2", { tekst: "1. Kies je woorden" }));
+    links.appendChild(sceneDeel);
+    links.appendChild(woordKop);
     links.appendChild(woordenVak);
     var zoekIn = el("input", { type: "text", id: "kpZoek", list: "kpLijst", autocomplete: "off", maxlength: "20", "aria-describedby": "kpZoekUitleg", placeholder: "Bijvoorbeeld: duif" });
     var dl = el("datalist", { id: "kpLijst" }); GM.teken.woorden.forEach(function (x) { dl.appendChild(el("option", { value: x })); });
@@ -992,14 +1000,15 @@
       var v = zoekIn.value.toLowerCase().trim();
       if (!GM.teken.kent(v)) { meld.textContent = "Dat woord kennen we (nog) niet. Kies een woord uit de lijst die verschijnt als je typt."; return; }
       if (!woordenVak.querySelector('[data-w="' + v + '"]')) woordenVak.appendChild(woordKnop(v));
-      zoekIn.value = ""; if (gekozen.indexOf(v) < 0) kies(v);
+      zoekIn.value = ""; if (scene !== null || gekozen.indexOf(v) < 0) kies(v);
     } })]));
     links.appendChild(el("p", { id: "kpZoekUitleg", klas: "klein", tekst: "Alleen woorden uit onze tekenset: zo past de plaat altijd bij de Bijbel en komt er niets vreemds op." }));
     links.appendChild(meld);
     var acties = el("div", { klas: "kp-acties" });
-    acties.appendChild(el("button", { type: "button", klas: "knop knop-zacht", tekst: "Andere variant", onclick: function () { variant++; ai = null; teken(); } }));
+    var variantKnop = el("button", { type: "button", klas: "knop knop-zacht", tekst: "Andere variant", onclick: function () { if (scene !== null) { scene = null; if (!gekozen.length) gekozen = standaard.slice(0, 3); } variant++; ai = null; teken(); } });
+    acties.appendChild(variantKnop);
     if (APP) {
-      var maakLink = function () { return "https://bijbelreis.nl/" + KERK + "/kleurplaat?w=" + encodeURIComponent(gekozen.join(",")) + "&v=" + variant + (slug ? "&preek=" + slug : ""); };
+      var maakLink = function () { return "https://bijbelreis.nl/" + KERK + "/kleurplaat?" + (scene !== null ? "kp=" + scene : "w=" + encodeURIComponent(gekozen.join(",")) + "&v=" + variant) + (slug ? "&preek=" + slug : ""); };
       var a = el("a", { klas: "knop", href: "#", target: "_blank", rel: "noopener", tekst: "Printen of bewaren (in Safari)" });
       a.addEventListener("click", function () { a.href = maakLink(); });
       acties.appendChild(a);
@@ -1007,7 +1016,7 @@
       acties.appendChild(el("button", { type: "button", klas: "knop", tekst: "Afdrukken", onclick: function () { document.body.classList.add("print-kleurplaat"); setTimeout(function () { window.print(); document.body.classList.remove("print-kleurplaat"); }, 50); } }));
       acties.appendChild(el("button", { type: "button", klas: "knop knop-rand", style: "color:var(--accent-tekst)", tekst: "Bewaar als PDF", onclick: function () {
         meld.textContent = "PDF wordt gemaakt…";
-        GM.pdf.svgNaarJpeg(paginaSvg(gekozen, variant, onderschrift, ai), 1654, 2339, 0.9).then(function (j) { GM.pdf.bewaar(GM.pdf.maak([j], "Kleurplaat"), "kleurplaat-" + (gekozen.join("-") || "reis") + ".pdf"); meld.textContent = "De PDF staat in je downloads."; }).catch(function () { meld.textContent = "Het maken van de PDF lukte niet. Gebruik Afdrukken."; });
+        GM.pdf.svgNaarJpeg(paginaSvg(gekozen, variant, onderschrift, ai), 1654, 2339, 0.9).then(function (j) { GM.pdf.bewaar(GM.pdf.maak([j], "Kleurplaat"), "kleurplaat-" + (scene !== null ? "preek-" + (scene + 1) : gekozen.join("-") || "reis") + ".pdf"); meld.textContent = "De PDF staat in je downloads."; }).catch(function () { meld.textContent = "Het maken van de PDF lukte niet. Gebruik Afdrukken."; });
       } }));
     }
     if (staat.start.kerk.ai_kleurplaat) {
@@ -1028,25 +1037,43 @@
     w.appendChild(voorbeelden);
     f.appendChild(w);
     // woorden uit de preek
+    var standaard = [];
+    function kiesScene(n, sc) {
+      meld.textContent = "De kleurplaat wordt klaargezet…";
+      return zwartWit(beeld("/kleurplaat/" + sc.beeld_id + ".jpg")).then(function (u) { scene = n; ai = u; meld.textContent = ""; teken(); }, function () { meld.textContent = "Deze kleurplaat kon niet worden geladen. Probeer het opnieuw of maak er zelf een."; });
+    }
     var start = function (p) {
-      var woorden = (p && p.inhoud.kleurplaat && p.inhoud.kleurplaat.woorden || ["licht", "sterren", "nieuwe aarde", "kerk", "regenboog", "familie", "hoop"]).filter(GM.teken.kent);
-      onderschrift = (p && p.inhoud.kleurplaat && p.inhoud.kleurplaat.onderschrift) || "";
+      var kp = (p && p.inhoud.kleurplaat) || {};
+      var woorden = (kp.woorden || ["licht", "sterren", "nieuwe aarde", "kerk", "regenboog", "familie", "hoop"]).filter(GM.teken.kent);
+      onderschrift = kp.onderschrift || "";
       gekozen.forEach(function (g) { if (woorden.indexOf(g) < 0) woorden.push(g); });
       woorden.forEach(function (x) { woordenVak.appendChild(woordKnop(x)); });
+      standaard = woorden;
+      var scenes = (kp.scenes || []).map(function (sc, n) { return { sc: sc, n: n }; }).filter(function (x) { return x.sc.beeld_id; });
+      if (scenes.length) {
+        sceneDeel.hidden = false;
+        woordKop.textContent = "Of maak er zelf een met woorden";
+        scenes.forEach(function (x) {
+          var b = el("button", { type: "button", klas: "kp-scene", "data-n": String(x.n), "aria-pressed": "false" }, [el("img", { src: beeld("/kleurplaat/" + x.sc.beeld_id + ".jpg"), alt: "", loading: "lazy", width: "864", height: "1088" }), el("span", { tekst: x.sc.titel || "Kleurplaat" })]);
+          b.addEventListener("click", function () { kiesScene(x.n, x.sc).then(function () { if (matchMedia("(max-width: 760px)").matches) papier.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
+          sceneVak.appendChild(b);
+        });
+      }
+      var eerste = scenes.filter(function (x) { return x.n === scene; })[0] || (!gekozen.length && scenes[0]);
       if (!gekozen.length) gekozen = woorden.slice(0, 3);
-      teken();
-      // Vaste combinaties uit de inhoud (sets) of de eerste woorden in groepjes.
-      var sets = (p && p.inhoud.kleurplaat && p.inhoud.kleurplaat.sets) || [woorden.slice(0, 3), woorden.slice(2, 5), [woorden[0], woorden[3], woorden[5]].filter(Boolean)];
+      if (eerste) { scene = eerste.n; teken(); kiesScene(eerste.n, eerste.sc); } else { scene = null; teken(); }
+      // Vaste combinaties uit de tekenset alleen als er (nog) geen getekende kleurplaten bij de preek zijn.
+      var sets = scenes.length ? [] : kp.sets || [woorden.slice(0, 3), woorden.slice(2, 5), [woorden[0], woorden[3], woorden[5]].filter(Boolean)];
       sets.forEach(function (s, n) {
         var b = el("button", { type: "button", "aria-label": "Kleurplaat met " + s.join(", ") });
         b.innerHTML = paginaSvg(s, n + 3, onderschrift);
-        b.addEventListener("click", function () { gekozen = s.slice(0, 4); variant = n + 3; ai = null; [].forEach.call(woordenVak.querySelectorAll(".chip"), function () {}); s.forEach(function (x) { if (!woordenVak.querySelector('[data-w="' + x + '"]')) woordenVak.appendChild(woordKnop(x)); }); teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); });
+        b.addEventListener("click", function () { gekozen = s.slice(0, 4); variant = n + 3; ai = null; scene = null; [].forEach.call(woordenVak.querySelectorAll(".chip"), function () {}); s.forEach(function (x) { if (!woordenVak.querySelector('[data-w="' + x + '"]')) woordenVak.appendChild(woordKnop(x)); }); teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); });
         vb.appendChild(b);
       });
       haal("/kleurplaten").then(function (j) {
         (j.kleurplaten || []).filter(function (k) { return !k.preek || k.preek === slug; }).forEach(function (k) {
           var b = el("button", { type: "button", "aria-label": "Kleurplaat: " + k.titel }, [el("img", { src: beeld("/kleurplaat/" + k.id + ".jpg"), alt: "" })]);
-          b.addEventListener("click", function () { zwartWit(beeld("/kleurplaat/" + k.id + ".jpg")).then(function (u) { ai = u; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
+          b.addEventListener("click", function () { zwartWit(beeld("/kleurplaat/" + k.id + ".jpg")).then(function (u) { ai = u; scene = null; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
           vb.appendChild(b);
         });
       }).catch(function () {});

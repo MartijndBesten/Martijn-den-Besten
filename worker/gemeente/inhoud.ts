@@ -246,9 +246,18 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
       groepen: { kinderen: woensdagGroep(wg.kinderen), tieners: woensdagGroep(wg.tieners), volwassenen: woensdagGroep(wg.volwassenen), verdieping: woensdagGroep(wg.verdieping) },
     },
     kleurplaat: {
-      woorden: [...new Set(tekstLijst(obj(o.kleurplaat).woorden, 12, 30))],
+      woorden: [...new Set(tekstLijst(obj(o.kleurplaat).woorden, 24, 30))],
       onderschrift: s(obj(o.kleurplaat).onderschrift, 160),
       sets: arr(obj(o.kleurplaat).sets, 6, (x) => { const l = tekstLijst(x, 4, 30); return l.length ? l : null; }),
+      // Kleurplaatscènes: één samenhangend tafereel per scène uit kernwoorden van de preek (storyboard + Engelse opdracht
+      // voor het beeldmodel). ‘beeld_id’ is de in het beheer gekozen lijntekening (gm_kleurplaat, soort 'prent').
+      scenes: arr(obj(o.kleurplaat).scenes, 6, (x) => {
+        const sc = obj(x);
+        const titel = s(sc.titel, 80), prompt = s(sc.prompt, 900);
+        if (!titel && !prompt) return null;
+        const id = Number(sc.beeld_id);
+        return { titel, woorden: tekstLijst(sc.woorden, 8, 30), beschrijving: s(sc.beschrijving, 400), prompt, ...(Number.isInteger(id) && id > 0 ? { beeld_id: id } : {}) };
+      }),
     },
     tijdlijn: { punten: tekstLijst(obj(o.tijdlijn).punten, 12, 40), toelichting: s(obj(o.tijdlijn).toelichting, 600) },
   };

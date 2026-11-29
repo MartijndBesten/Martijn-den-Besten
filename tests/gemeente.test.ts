@@ -303,6 +303,37 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: 99999 })).status).toBe(422);
   });
 
+  it("kleurplaatscène: staande lijntekening met vaste regels, kiezen zet hem in de inhoud (zichtbaar pas na publicatie)", async () => {
+    const vormen: string[] = [];
+    env.AI = {
+      run: async (_model: string, input: any) => {
+        const f = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
+        vormen.push(`${f.get("width")}x${f.get("height")}|${f.get("prompt")}`);
+        return { image: b64(jpegMetExif()) };
+      },
+    };
+    await inloggen();
+    const id = await preekKlaar({ thema: "Proef", kleurplaat: { woorden: ["ark", "regenboog"], scenes: [{ titel: "De ark", woorden: ["ark", "regenboog"], prompt: "Noah's ark on a mountain under a rainbow" }] } });
+    expect((await vraag("POST", `beheer/preek/${id}/kleurplaat`, { n: 5 })).status).toBe(422);
+    const t = await vraag("POST", `beheer/preek/${id}/kleurplaat`, { n: 0 });
+    expect(t.status).toBe(200);
+    const [maat, opdracht] = vormen[0].split("|");
+    expect(maat).toBe("864x1088");
+    expect(opdracht).toMatch(/^Noah's ark on a mountain under a rainbow\. /);
+    expect(opdracht).toMatch(/colouring page/i);
+    expect(opdracht).toMatch(/nothing floating, stacked or pasted on top of each other/);
+    expect(opdracht).toMatch(/no text, no letters/i);
+    expect(opdracht).toMatch(/Do not show God, Jesus Christ or angels/);
+    const k = await vraag("POST", `beheer/preek/${id}/plaatkies`, { kleurplaat: true, n: 0, id: t.json!.id });
+    expect(k.status).toBe(200);
+    const p = await vraag("GET", `beheer/preek/${id}`);
+    expect(p.json!.preek.inhoud.kleurplaat.scenes[0].beeld_id).toBe(t.json!.id);
+    // Een gekozen beeld krijgt CORS (de app zet het in een canvas om naar zuiver zwart-wit).
+    const b = await vraag("GET", `kleurplaat/${t.json!.id}.jpg`);
+    expect(b.status).toBe(200);
+    expect(b.r.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  });
+
   it("bewaart een ingesproken opname per bladzijde en weigert onbekende formaten", async () => {
     await inloggen();
     const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [{ tekst: "Het is advent.", beeld: "kaars" }] } } } });

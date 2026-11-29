@@ -24,7 +24,8 @@ VASTE UITGANGSPUNTEN
    - Volwassenen: overzichtelijke terugblik, de kern, persoonlijke toepassing. Verdieping: opbouw van de preek, Schriftverbanden, begrippen, achtergrond en heilsgeschiedenis. Dezelfde zinnen mogen niet op meerdere plekken terugkomen.
 15. PRENTENBOEK: geef per verhaaldeel een storyboard in "plaat": beschrijving (Nederlands: wat precies te zien is), personen (wie en welke voorwerpen), omgeving, sfeer (en het verband met de vorige en volgende bladzijde), alt (één korte zin) en prompt (Engels, voor het beeldmodel: één duidelijke scène die precies bij de tekst past). Nooit God, de Heere Jezus of engelen afbeelden; geen tekst of letters in de plaat; niets angstaanjagends voor jonge kinderen; Bijbelse taferelen in kleding en omgeving van die tijd; vrouwen en meisjes in een rok of jurk. Als dezelfde personen op meer bladzijden staan, beschrijf ze één keer in "tekenstijl" (Engels) en zet "referentie": true bij die bladzijden.
 16. VOORLEZEN: de verhaaltekst wordt voorgelezen door een computerstem. Schrijf zoals je hardop voorleest: geen haakjes, geen afkortingen, geen opsommingstekens, Bijbelverwijzingen voluit in de lopende tekst alleen als het nodig is.
-17. Controleer aan het eind of de samenvatting de kern van de preek precies zo weergeeft als de predikant (bijvoorbeeld: ‘uitstellen’ is niet ‘afstellen’, ‘geduld’ is niet ‘onverschilligheid’). Draai nooit een uitspraak om.
+17. KLEURPLAAT: geef in "kleurplaat.woorden" 10 tot 20 kernwoorden uit de preek en de Bijbeltekst (zelfstandige naamwoorden die je kunt tekenen). Geef in "kleurplaat.scenes" drie of vier scènes. Elke scène is één samenhangend tafereel uit de preek of de Bijbeltekst waarin alle dingen logisch bij elkaar horen (geen losse plaatjes naast of op elkaar): titel (Nederlands, kort), woorden (de kernwoorden die erin zitten), beschrijving (Nederlands: wat er te zien is) en prompt (Engels, voor een lijntekening: wie en wat, waar, wat ze doen). Dezelfde grenzen als bij het prentenboek.
+18. Controleer aan het eind of de samenvatting de kern van de preek precies zo weergeeft als de predikant (bijvoorbeeld: ‘uitstellen’ is niet ‘afstellen’, ‘geduld’ is niet ‘onverschilligheid’). Draai nooit een uitspraak om.
 
 ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze velden (laat een veld weg of leeg als het niet past):
 {
@@ -49,7 +50,7 @@ ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze 
   "verdieping": {"gespreksvragen": ["…"], "leesrooster": ["maandag: Psalm 90", "…"]}
  },
  "woensdag": {"thema": "…", "kernvraag": "…", "gezin": "korte opzet voor aan tafel", "groepen": {"kinderen": WOENSDAG, "tieners": WOENSDAG, "volwassenen": WOENSDAG, "verdieping": WOENSDAG}},
- "kleurplaat": {"woorden": ["licht", "sterren", "nieuwe aarde", "kerk", "regenboog", "familie", "hoop"], "onderschrift": "korte tekst of verwijzing"},
+ "kleurplaat": {"woorden": ["ark", "regenboog", "adventskrans", "brief", "zandloper", "nieuwe aarde", "rivier", "stad"], "onderschrift": "korte tekst of verwijzing", "scenes": [{"titel": "De ark en de regenboog", "woorden": ["ark", "regenboog", "dieren"], "beschrijving": "De ark op de berg na de vloed, de regenboog erboven, de dieren lopen naar buiten.", "prompt": "Noah's ark resting on a mountain after the flood, a big rainbow over it, pairs of animals walking down the ramp"}]},
  "tijdlijn": {"punten": ["schepping", "zondvloed", "geboorte", "kruis", "opstanding", "wederkomst", "nieuwe-aarde"], "toelichting": "…"}
 }
 WOENSDAG = {"kern": "één korte kernboodschap", "tekst": {"ref": "…", "tekst": "…"}, "vraag": "één vraag om over na te denken", "toepassing": "één praktische toepassing", "gebed": "kort gebed"}

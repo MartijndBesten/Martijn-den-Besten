@@ -100,6 +100,8 @@
     weegschaal: { laag: "klein", t: function () { return L("M50 20 L50 88 M18 30 L82 30 M18 30 L8 58 M18 30 L28 58 M82 30 L72 58 M82 30 L92 58") + C(50, 18, 4, "v-licht") + P("M4 58 Q18 72 32 58 Z", "v-licht") + P("M68 58 Q82 72 96 58 Z", "v-licht") + P("M34 94 L66 94 L60 86 L40 86 Z", "v-hout"); } },
     kribbe: { laag: "klein", t: function () { return L("M24 80 L14 98 M76 80 L86 98 M32 80 L40 98 M68 80 L60 98") + P("M14 56 L86 56 L76 80 L24 80 Z", "v-hout") + L("M22 56 L18 46 M30 56 L30 44 M40 56 L44 45 M52 56 L50 43 M62 56 L66 45 M72 56 L74 46 M80 56 L86 48") + L("M20 66 L80 66"); } },
     kompas: { laag: "groot", t: function () { return C(50, 54, 38, "v-wit") + C(50, 54, 31, "v-steen") + P("M50 26 L57 54 L50 82 L43 54 Z", "v-wit") + P("M50 26 L57 54 L43 54 Z", "v-rood") + C(50, 54, 4, "v-licht") + L("M50 12 L50 16 M88 54 L84 54 M12 54 L16 54 M50 96 L50 92"); } },
+    zandloper: { laag: "klein", t: function () { return R(24, 8, 52, 9, "v-hout", 3) + R(24, 91, 52, 9, "v-hout", 3) + L("M30 17 L30 91 M70 17 L70 91") + P("M33 17 L67 17 Q66 40 52 52 L52 56 Q66 68 67 91 L33 91 Q34 68 48 56 L48 52 Q34 40 33 17 Z", "v-wit") + P("M40 34 L60 34 Q58 44 50 50 Q42 44 40 34 Z", "v-zand") + P("M36 91 Q38 76 50 72 Q62 76 64 91 Z", "v-zand") + L("M50 56 L50 72"); } },
+    boekrol: { laag: "klein", t: function () { return R(22, 26, 56, 54, "v-zand") + C(22, 30, 8, "v-hout") + C(78, 30, 8, "v-hout") + C(22, 76, 8, "v-hout") + C(78, 76, 8, "v-hout") + R(14, 28, 16, 50, "v-zand", 8) + R(70, 28, 16, 50, "v-zand", 8) + L("M36 40 Q50 37 64 40 M36 50 Q50 47 64 50 M36 60 Q50 57 64 60") + P("M80 84 L94 70 L97 73 L83 87 Z", "v-hout") + L("M80 84 L77 90"); } },
     tafel: { laag: "klein", t: function () { return R(8, 62, 84, 7, "v-hout", 2) + L("M16 69 L16 100 M84 69 L84 100") + P("M26 62 Q38 56 50 60 Q62 56 74 62 Z", "v-rood") + R(64, 40, 7, 18, "v-kaars", 1) + P(vlam(67.5, 38), "v-licht"); } },
   };
 
@@ -113,7 +115,7 @@
     geduld: "zaad", aarde: "aarde", wereld: "aarde", bijbel: "bijbel", "gods woord": "bijbel", woord: "bijbel", zee: "golven", water: "golven",
     golven: "golven", schaap: "schapen", schapen: "schapen", herder: "schapen", kroon: "kroon", koning: "kroon", koninkrijk: "kroon",
     gerechtigheid: "weegschaal", weegschaal: "weegschaal", eerlijk: "weegschaal", eerlijkheid: "weegschaal", waarheid: "bijbel", kribbe: "kribbe", stal: "kribbe",
-    tafel: "tafel", gebed: "tafel", kompas: "kompas", bergen: "bergen", berg: "bergen", heuvels: "heuvels", rivier: "rivier", tuin: "bloemen",
+    tafel: "tafel", gebed: "tafel", kompas: "kompas", zandloper: "zandloper", tijd: "zandloper", brief: "boekrol", boekrol: "boekrol", rol: "boekrol", bergen: "bergen", berg: "bergen", heuvels: "heuvels", rivier: "rivier", tuin: "bloemen",
   };
   var ACHTERGROND = { "nieuwe aarde": 1, bergen: 1, heuvels: 1, rivier: 1 };
 

@@ -10,7 +10,7 @@
 // ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte adres).
 
 import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, tekenPrent, transcribeer, verbruikVandaag } from "./ai";
-import { prentOpdracht, referentieOpdracht } from "./prent";
+import { kleurplaatOpdracht, prentOpdracht, referentieOpdracht } from "./prent";
 import {
   begrens, bezoeker, controleerSleutel, fout, haalKerk, hmacHex, json, leesCookie, leesJson, log, maakSleutelHash, sha256Hex, STANDAARD,
   vanB64, willekeurig, blobBytes, type GmEnv, type Instellingen, type Kerk,
@@ -146,7 +146,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +(km[1] ?? km[2])).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
     if (!r || (r.status !== "actief" && !lezer) || !open) return new Response("Niet gevonden", { status: 404 });
     const bytes = blobBytes(r.beeld);
-    return new Response(bytes, { headers: { "Content-Type": r.mime, "Content-Length": String(bytes.length), "Cache-Control": r.status === "actief" ? "public, max-age=86400" : "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    return new Response(bytes, { headers: { "Content-Type": r.mime, "Content-Length": String(bytes.length), "Cache-Control": r.status === "actief" ? "public, max-age=86400" : "private, no-store", "X-Content-Type-Options": "nosniff", ...(r.status === "actief" ? { "Access-Control-Allow-Origin": "*" } : {}) } });
   }
 
   if (rest === "kleurplaat/maak" && methode === "POST") {
@@ -555,6 +555,33 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       }
     }
 
+    // ---- kleurplaatscène: een lijntekening (staand) per scène uit inhoud.kleurplaat.scenes laten tekenen ----
+    if (actie === "kleurplaat" && methode === "POST") {
+      const body = await leesJson(request, 4000);
+      if (body instanceof Response) return body;
+      const inhoud = parse(p.inhoud) as any;
+      const n = Number(body.n);
+      const sc = Number.isInteger(n) ? inhoud?.kleurplaat?.scenes?.[n] : null;
+      if (!sc) return fout("Onbekende kleurplaatscène.", 422);
+      if (!sc.prompt && !sc.beschrijving && !(sc.woorden || []).length) return fout("Beschrijf eerst wat er op de kleurplaat moet staan.", 422);
+      let opdracht = kleurplaatOpdracht(sc);
+      if (typeof body.extra === "string" && body.extra.trim()) opdracht = `${body.extra.trim().slice(0, 600)}. ${opdracht}`;
+      try {
+        const r = await tekenPrent(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, opdracht, nu, { breedte: 864, hoogte: 1088, soort: "kleurplaat", seed: Number.isInteger(body.seed) ? (body.seed as number) : undefined });
+        if (r.beeld.length > 1_900_000) return fout("De kleurplaat is te groot om op te slaan. Probeer het opnieuw.", 502);
+        const titel = `kleurplaat: ${String(sc.titel || `scène ${n + 1}`).slice(0, 80)}`;
+        const rij = await db
+          .prepare("INSERT INTO gm_kleurplaat (kerk, preek_id, sleutel, soort, status, titel, mime, beeld) VALUES (?1, ?2, ?3, 'prent', 'kandidaat', ?4, ?5, ?6) RETURNING id")
+          .bind(kerk.slug, p.id, `kp|${n}|${nu}`, titel, r.mime, r.beeld)
+          .first<{ id: number }>();
+        await log(db, kerk.slug, "kleurplaat getekend", `${p.slug} ${titel} #${rij?.id}`);
+        return json({ ok: true, id: rij?.id, neurons: Math.round(r.neurons), opdracht });
+      } catch (e) {
+        if (e instanceof BudgetOp) return fout(e.message, 429);
+        return fout(`Tekenen lukte niet: ${String((e as Error).message ?? e).slice(0, 200)}`, 502);
+      }
+    }
+
     // Ingesproken voorleestekst per bladzijde (bijv. door Martijn of een gemeentelid opgenomen in het beheer).
     if (actie === "stem" && methode === "POST") {
       const body = await leesJson(request, 3_000_000);
@@ -594,6 +621,15 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       const rij = await db.prepare("SELECT id FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3 AND soort = 'prent'").bind(kerk.slug, beeldId, p.id).first();
       if (!rij) return fout("Deze plaat hoort niet bij deze preek.", 422);
       const inhoud = parse(p.inhoud) as any;
+      if (body.kleurplaat === true) {
+        const sc = inhoud?.kleurplaat?.scenes?.[Number(body.n)];
+        if (!sc) return fout("Onbekende kleurplaatscène.", 422);
+        sc.beeld_id = beeldId;
+        await db.prepare("UPDATE gm_kleurplaat SET status = 'actief' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, beeldId).run();
+        const status = await bewaarInhoud(db, p, inhoud, `kleurplaat gekozen: scène ${Number(body.n) + 1} #${beeldId}`, nu);
+        await log(db, kerk.slug, "kleurplaat gekozen", `${p.slug} scène ${Number(body.n) + 1} #${beeldId}`);
+        return json({ ok: true, status });
+      }
       const kind = inhoud?.groepen?.kinderen?.[niveau];
       if (!kind) return fout("Er is nog geen kinderverhaal voor deze leeftijd.", 422);
       if (body.referentie === true) kind.referentie_id = beeldId;

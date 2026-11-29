@@ -24,6 +24,23 @@ export function prentOpdracht(plaat: Storyboard, tekenstijl: string): string {
   return `${kern.trim()}.${personages} ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }
 
+/** Kleurplaat: één samenhangend tafereel als lijntekening (staand, A4-achtig). Vaste regels voor elke preek. */
+export const KLEURPLAAT_STIJL =
+  "Black and white colouring page for children aged 4 to 10, like a page from a quality printed colouring book. Clean, smooth, " +
+  "closed black outlines of even medium-thick weight on a pure white background. No colour, no grey, no shading, no hatching, " +
+  "no gradients, no large solid black areas. Large simple shapes with open white areas that are easy to colour, with a few small " +
+  "details for older children. One coherent scene: every element belongs together naturally in one place, is drawn only once and " +
+  "in proportion, and stands on the ground or floor; nothing floating, stacked or pasted on top of each other. Portrait page: the " +
+  "scene fills the page with foreground, middle ground and background. Absolutely no text, no letters, no numbers, no frame, no " +
+  "border, no signature, no watermark.";
+
+export type KleurplaatScene = { titel?: string; woorden?: string[]; beschrijving?: string; prompt?: string };
+
+export function kleurplaatOpdracht(sc: KleurplaatScene): string {
+  const kern = sc.prompt?.trim() || [sc.beschrijving, sc.woorden?.length ? `Include: ${sc.woorden.join(", ")}` : ""].filter(Boolean).join(". ");
+  return `${kern.replace(/\.+$/, "")}. ${KLEURPLAAT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
+}
+
 /** Referentieplaat met de vaste personages (klein, voor gebruik als input_image_0 bij de bladzijden). */
 export function referentieOpdracht(tekenstijl: string): string {
   return `Character reference illustration on a plain warm cream background, all characters standing side by side, full body, front view, evenly lit: ${tekenstijl.trim()}. ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);

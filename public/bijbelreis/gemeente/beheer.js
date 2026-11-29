@@ -112,6 +112,7 @@
       main.appendChild(bronKaart(p));
       main.appendChild(generatieKaart(p));
       if (p.inhoud && p.inhoud.groepen && p.inhoud.groepen.kinderen) main.appendChild(prentenboekKaart(p));
+      if (p.inhoud) main.appendChild(kleurplaatKaart(p));
       main.appendChild(inhoudKaart(p));
       main.appendChild(versieKaart(p, j.versies));
       var weg = el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Preek verwijderen", onclick: function () { if (confirm("Deze preek en al zijn versies definitief verwijderen?")) post("/preek/" + p.id + "/verwijder").then(function () { return ververs(); }).then(function () { location.hash = "preken"; }, function (e) { alert(e.message); }); } });
@@ -148,6 +149,69 @@
   // ---------- prentenboek: storyboard, platen en ingesproken tekst per bladzijde ----------
   // Elke plaat wordt eerst als kandidaat getekend; pas na ‘Kies deze plaat’ komt hij in de uitwerking (opnieuw
   // goedkeuren nodig). Tekst, storyboard en opname zijn per bladzijde los te wijzigen, zonder de hele preek opnieuw te maken.
+  // Kleurplaten bij de preek: per scène één samenhangend tafereel (storyboard), laten tekenen als lijntekening,
+  // beoordelen en kiezen. De gekozen kleurplaat zit in de inhoud en wordt pas zichtbaar als die is gepubliceerd.
+  function kleurplaatKaart(p) {
+    var k = el("section", { klas: "bh-kaart", id: "kleurplaten" }, [el("h2", { tekst: "Kleurplaten bij de preek" }),
+      el("p", { klas: "hint", tekst: "Elke scène is één tafereel uit de preek waarin alles bij elkaar hoort (geen losse plaatjes op elkaar). Laat een kleurplaat tekenen, controleer hem (zwarte lijnen, geen tekst, geen vreemde of ontbrekende delen, past bij de preek en bij de leeftijd, genoeg ruimte om te kleuren) en kies de beste. Een kleurplaat kost ongeveer 105 AI-neurons. Bezoekers zien de gekozen kleurplaten pas na publicatie van deze inhoud." })]);
+    var vak = el("div"), kandidaten = [];
+    function laad() { return get("/preek/" + p.id + "/platen").then(function (j) { kandidaten = (j.platen || []).filter(function (c) { return String(c.sleutel || "").indexOf("kp|") === 0; }); }, function () { kandidaten = []; }); }
+    function bewaar(wijzig, notitie) {
+      var werk = JSON.parse(JSON.stringify(p.inhoud));
+      werk.kleurplaat = werk.kleurplaat || {}; werk.kleurplaat.scenes = werk.kleurplaat.scenes || [];
+      wijzig(werk.kleurplaat);
+      return put("/preek/" + p.id, { inhoud: werk, notitie: notitie || "kleurplaten bewerkt" }).then(function () { p.inhoud = werk; });
+    }
+    function teken() {
+      leeg(vak);
+      var kp = p.inhoud.kleurplaat || {};
+      var woorden = el("textarea", { rows: 2 }); woorden.value = (kp.woorden || []).join(", ");
+      var mw = el("div");
+      vak.appendChild(el("div", { klas: "pb-beheer-stijl" }, [veld("Kernwoorden uit de preek (voor ‘zelf maken’, gescheiden door komma's)", woorden, "Woorden die de tekenset kent, komen als knop op de kleurplaatpagina."),
+        el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Woorden opslaan", onclick: function () { leeg(mw); bewaar(function (x) { x.woorden = woorden.value.split(",").map(function (w) { return w.trim().toLowerCase(); }).filter(Boolean); }, "kleurplaatwoorden").then(function () { mw.appendChild(melding("ok", "Opgeslagen.")); }, function (e) { mw.appendChild(melding("fout", e.message)); }); } })]), mw]));
+      (kp.scenes || []).forEach(function (sc, n) { vak.appendChild(sceneVak(sc, n)); });
+      vak.appendChild(el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "+ Scène toevoegen", onclick: function () { bewaar(function (x) { x.scenes.push({ titel: "Nieuwe scène", woorden: [], beschrijving: "", prompt: "" }); }).then(teken, function (e) { alert(e.message); }); } })]));
+    }
+    function sceneVak(sc, n) {
+      var m = el("div"), kandVak = el("div", { klas: "pb-kandidaten" });
+      var titel = el("input", { type: "text", maxlength: "80" }); titel.value = sc.titel || "";
+      var wrd = el("input", { type: "text" }); wrd.value = (sc.woorden || []).join(", ");
+      var besch = el("textarea", { rows: 2 }); besch.value = sc.beschrijving || "";
+      var prompt = el("textarea", { rows: 4 }); prompt.value = sc.prompt || "";
+      var extra = el("input", { type: "text", placeholder: "Optioneel: wat moet er anders? (bijv. ‘minder details’, ‘de ark groter’)" });
+      var huidig = sc.beeld_id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + sc.beeld_id + ".jpg", alt: sc.titel || "", style: "width:100%;max-width:300px;border:1px solid #ddd;border-radius:10px;display:block;background:#fff" }) : el("p", { klas: "hint", tekst: "Nog geen gekozen kleurplaat." });
+      function lees(x) { x.titel = titel.value.trim(); x.woorden = wrd.value.split(",").map(function (w) { return w.trim(); }).filter(Boolean); x.beschrijving = besch.value.trim(); x.prompt = prompt.value.trim(); }
+      function toon() {
+        leeg(kandVak);
+        kandidaten.filter(function (c) { return String(c.sleutel).indexOf("kp|" + n + "|") === 0; }).slice(0, 6).forEach(function (c) {
+          kandVak.appendChild(el("figure", {}, [el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + c.id + ".jpg", alt: "Kandidaat " + c.id, loading: "lazy", style: "background:#fff" }), el("figcaption", {}, [
+            el("span", { klas: "hint", tekst: "#" + c.id + (sc.beeld_id === c.id ? " · gekozen" : "") }),
+            el("button", { type: "button", klas: "knop knop-klein", tekst: "Kies deze kleurplaat", onclick: function () { post("/preek/" + p.id + "/plaatkies", { kleurplaat: true, n: n, id: c.id }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { alert(e.message); }); } }),
+          ])]));
+        });
+      }
+      toon();
+      return el("div", { klas: "pb-beheer-blad" }, [
+        el("h3", { tekst: "Scène " + (n + 1) + (sc.titel ? ": " + sc.titel : "") }),
+        el("div", { klas: "pb-beheer-rij" }, [el("div", {}, [huidig]), el("div", {}, [veld("Titel (zichtbaar voor bezoekers)", titel), veld("Kernwoorden in deze scène", wrd), veld("Wat staat er op de kleurplaat (storyboard)", besch), veld("Opdracht aan het beeldmodel (Engels)", prompt, "Eén tafereel: wie en wat, waar, wat ze doen. De vaste regels (zwarte lijnen, geen tekst, niets op elkaar, geen afbeelding van God of de Heere Jezus) voegt het systeem zelf toe.")])]),
+        el("div", { klas: "acties" }, [
+          el("button", { type: "button", klas: "knop knop-klein", tekst: "Scène opslaan", onclick: function () { leeg(m); bewaar(function (x) { lees(x.scenes[n]); }).then(function () { m.appendChild(melding("ok", "Opgeslagen (opnieuw goedkeuren nodig vóór publicatie).")); ververs(); }, function (e) { m.appendChild(melding("fout", e.message)); }); } }),
+          el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: sc.beeld_id ? "Teken opnieuw" : "Teken deze kleurplaat", onclick: function () {
+            leeg(m); m.appendChild(melding("let", "Bezig met tekenen (ongeveer 15 seconden)…"));
+            bewaar(function (x) { lees(x.scenes[n]); })
+              .then(function () { return post("/preek/" + p.id + "/kleurplaat", { n: n, extra: extra.value }); })
+              .then(function (j) { return laad().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); toon(); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
+          } }),
+          el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Scène verwijderen", onclick: function () { if (!confirm("Deze scène verwijderen?")) return; bewaar(function (x) { x.scenes.splice(n, 1); }).then(teken, function (e) { alert(e.message); }); } }),
+        ]),
+        veld("Aanwijzing voor een nieuwe tekening", extra), m, kandVak,
+      ]);
+    }
+    k.appendChild(vak);
+    laad().then(teken);
+    return k;
+  }
+
   function prentenboekKaart(p) {
     var k = el("section", { klas: "bh-kaart", id: "prentenboek" }, [el("h2", { tekst: "Prentenboek (kinderen)" }),
       el("p", { klas: "hint", tekst: "Per bladzijde: de verhaaltekst, het storyboard (wat er op de plaat moet staan) en de plaat. Laat een plaat tekenen, beoordeel hem en kies de beste. Controleer elke plaat zelf: klopt hij met het verhaal, zijn handen en gezichten goed, staat er geen tekst in? Een plaat kost ongeveer 80 AI-neurons (gratis tegoed 10.000 per dag)." })]);
