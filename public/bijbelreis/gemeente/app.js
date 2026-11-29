@@ -393,17 +393,19 @@
     if (!acts || !acts.length) return null;
     var b = blok(opt && opt.titel ? opt.titel : "Doe mee", [herkomst("verwerking", "Opdrachten bij de preek")]);
     var knoppen = el("div", { klas: "spellen" }), vak = el("div", { klas: "spelvak" });
+    function open(a, kb, focus) {
+      [].forEach.call(knoppen.children, function (x) { x.setAttribute("aria-pressed", "false"); });
+      kb.setAttribute("aria-pressed", "true");
+      leeg(vak);
+      var e = GM.act.maak(a, opt || {});
+      if (e) { vak.appendChild(e); var h = e.querySelector("h3"); if (h && focus) { h.tabIndex = -1; h.focus(); } }
+    }
     acts.forEach(function (a, n) {
       var kb = el("button", { type: "button", klas: "spelknop", "aria-pressed": "false" }, [GM.act.naam(a.type), el("span", { tekst: a.titel || "" })]);
-      kb.addEventListener("click", function () {
-        [].forEach.call(knoppen.children, function (x) { x.setAttribute("aria-pressed", "false"); });
-        kb.setAttribute("aria-pressed", "true");
-        leeg(vak);
-        var e = GM.act.maak(a, opt || {});
-        if (e) { vak.appendChild(e); var h = e.querySelector("h3"); if (h) { h.tabIndex = -1; h.focus(); } }
-      });
+      kb.addEventListener("click", function () { open(a, kb, true); });
       knoppen.appendChild(kb);
-      if (n === 0) setTimeout(function () { kb.click(); document.activeElement && document.activeElement.blur && (document.activeElement.tagName === "H3") && document.activeElement.blur(); }, 0);
+      // De eerste activiteit staat meteen klaar, zonder de focus (en dus de pagina) erheen te verplaatsen.
+      if (n === 0) open(a, kb, false);
     });
     b.appendChild(knoppen); b.appendChild(vak);
     return b;

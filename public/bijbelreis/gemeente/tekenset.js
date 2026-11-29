@@ -112,7 +112,7 @@
     hoop: "lantaarn", lamp: "lantaarn", lantaarn: "lantaarn", weg: "weg", pad: "weg", reis: "weg", zaad: "zaad", plant: "zaad", groei: "zaad",
     geduld: "zaad", aarde: "aarde", wereld: "aarde", bijbel: "bijbel", "gods woord": "bijbel", woord: "bijbel", zee: "golven", water: "golven",
     golven: "golven", schaap: "schapen", schapen: "schapen", herder: "schapen", kroon: "kroon", koning: "kroon", koninkrijk: "kroon",
-    gerechtigheid: "weegschaal", eerlijk: "weegschaal", eerlijkheid: "weegschaal", waarheid: "bijbel", kribbe: "kribbe", stal: "kribbe",
+    gerechtigheid: "weegschaal", weegschaal: "weegschaal", eerlijk: "weegschaal", eerlijkheid: "weegschaal", waarheid: "bijbel", kribbe: "kribbe", stal: "kribbe",
     tafel: "tafel", gebed: "tafel", kompas: "kompas", bergen: "bergen", berg: "bergen", heuvels: "heuvels", rivier: "rivier", tuin: "bloemen",
   };
   var ACHTERGROND = { "nieuwe aarde": 1, bergen: 1, heuvels: 1, rivier: 1 };
