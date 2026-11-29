@@ -77,6 +77,11 @@ def api(pad, methode="GET", data=None, toegestaan=()):
         if e.code not in toegestaan:
             fouten = "; ".join(f"{x.get('code')}: {x.get('detail') or x.get('title')}" for x in j.get("errors", [])) or json.dumps(j)[:400]
             print(f"  ! {methode} {pad.split('?')[0]} → HTTP {e.code}: {fouten}", flush=True)
+            # Apple zet de eigenlijke oorzaak (wat ontbreekt) in meta.associatedErrors.
+            for x in j.get("errors", []):
+                for pad_, lijst in ((x.get("meta") or {}).get("associatedErrors") or {}).items():
+                    for y in lijst:
+                        print(f"    - {pad_}: {y.get('code')}: {y.get('detail') or y.get('title')}", flush=True)
         return e.code, j
 
 
@@ -129,6 +134,10 @@ def status():
 
     st, prijs = api(f"/v1/apps/{app['id']}/appPriceSchedule?include=manualPrices,baseTerritory", toegestaan=(404,))
     s["prijs"] = {"schema": bool(prijs.get("data")), "basis": ((prijs.get("data") or {}).get("relationships", {}).get("baseTerritory", {}).get("data") or {}).get("id"), "handmatig": len([x for x in prijs.get("included", []) if x["type"] == "appPrices"])}
+    if prijs.get("data"):
+        st, mp = api(f"/v1/appPriceSchedules/{prijs['data']['id']}/manualPrices?include=appPricePoint&limit=50", toegestaan=(404,))
+        s["prijs"]["bedragen"] = sorted({x["attributes"].get("customerPrice") for x in mp.get("included", []) if x["type"] == "appPricePoints"})
+        s["prijs"]["gratis"] = s["prijs"]["bedragen"] in (["0.0"], ["0"], ["0.00"])
     st, besch = api(f"/v1/apps/{app['id']}/appAvailabilityV2", toegestaan=(404,))
     s["beschikbaarheid"] = {"ingesteld": st == 200, "nieuweLanden": ((besch.get("data") or {}).get("attributes") or {}).get("availableInNewTerritories")}
     kop("Prijs en beschikbaarheid"); print(json.dumps({"prijs": s["prijs"], "beschikbaarheid": s["beschikbaarheid"]}, ensure_ascii=False))
@@ -178,6 +187,7 @@ def voorbereiden(app, s):
     api(f"/v1/appStoreVersions/{vid}", "PATCH", {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"versionString": VERSIE, "releaseType": "AFTER_APPROVAL", "copyright": META["copyright"]}}})
 
     beschikbaarheid(app, s)
+    gratis(app, s)
 
     kop("App: verklaring inhoud van derden (Bijbelteksten HSV met bronvermelding, foto's van Wikimedia met licentie)")
     api(f"/v1/apps/{app['id']}", "PATCH", {"data": {"type": "apps", "id": app["id"], "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}}})
@@ -218,6 +228,7 @@ def voorbereiden(app, s):
 
     if loc_id:
         schermafbeeldingen(loc_id)
+        wacht_op_screenshots(loc_id)
 
     kop("Build koppelen (nieuwste geldige build van deze versie)")
     gewenst = os.environ.get("ASC_BUILD", "").strip()
@@ -249,6 +260,44 @@ def beschikbaarheid(app, s):
     inc = [{"type": "territoryAvailabilities", "id": "${" + t + "}", "attributes": {"available": True}, "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in landen]
     st, j = api("/v2/appAvailabilities", "POST", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}, "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}}, "included": inc})
     print(f"Beschikbaarheid in {len(landen)} landen: HTTP {st}.")
+
+
+def gratis(app, s):
+    """Prijs: gratis (basisland VS, prijspunt 0). Alleen zetten als er nog geen gratis prijs staat."""
+    if s.get("prijs", {}).get("gratis"):
+        return
+    kop("Prijs: gratis")
+    st, pp = api(f"/v1/apps/{app['id']}/appPricePoints?" + urllib.parse.urlencode({"filter[territory]": "USA", "limit": "200"}))
+    nul = next((x for x in pp.get("data", []) if str(x["attributes"].get("customerPrice")) in ("0", "0.0", "0.00")), None)
+    if not nul:
+        print("::warning::Geen gratis prijspunt gevonden.")
+        return
+    inc = [{"type": "appPrices", "id": "${gratis}", "attributes": {"startDate": None}, "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": nul["id"]}}}}]
+    st, j = api("/v1/appPriceSchedules", "POST", {"data": {"type": "appPriceSchedules", "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}, "baseTerritory": {"data": {"type": "territories", "id": "USA"}}, "manualPrices": {"data": [{"type": "appPrices", "id": "${gratis}"}]}}}, "included": inc})
+    print(f"Gratis prijs ingesteld: HTTP {st}.")
+
+
+def wacht_op_screenshots(loc_id, max_sec=300):
+    """Net geüploade screenshots worden door Apple verwerkt; indienen kan pas als ze klaar zijn."""
+    kop("Wachten tot de screenshots verwerkt zijn")
+    eind = time.time() + max_sec
+    while True:
+        st, sets = api(f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets?include=appScreenshots&limit[appScreenshots]=10")
+        staten = {}
+        for x in sets.get("included", []):
+            if x["type"] == "appScreenshots":
+                st_ = ((x["attributes"].get("assetDeliveryState") or {}).get("state")) or "?"
+                staten[st_] = staten.get(st_, 0) + 1
+        print(json.dumps(staten), flush=True)
+        if staten and set(staten) <= {"COMPLETE"}:
+            return True
+        if "FAILED" in staten:
+            print("::warning::Een of meer screenshots zijn door Apple afgekeurd (FAILED).")
+            return False
+        if time.time() > eind:
+            print("::warning::Screenshots nog niet verwerkt na wachten.")
+            return False
+        time.sleep(15)
 
 
 def schermafbeeldingen(loc_id):

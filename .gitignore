@@ -24,3 +24,4 @@ apps/ios/ios/App/DerivedData/
 apps/ios/**/xcuserdata/
 apps/ios/**/*.xcarchive
 apps/ios/ios/App/CapApp-SPM/.build/
+__pycache__/
