@@ -139,7 +139,7 @@ def status():
         s["prijs"]["bedragen"] = sorted({x["attributes"].get("customerPrice") for x in mp.get("included", []) if x["type"] == "appPricePoints"})
         s["prijs"]["gratis"] = s["prijs"]["bedragen"] in (["0.0"], ["0"], ["0.00"])
     st, besch = api(f"/v1/apps/{app['id']}/appAvailabilityV2", toegestaan=(404,))
-    s["beschikbaarheid"] = {"ingesteld": st == 200, "nieuweLanden": ((besch.get("data") or {}).get("attributes") or {}).get("availableInNewTerritories")}
+    s["beschikbaarheid"] = {"ingesteld": st == 200, "id": (besch.get("data") or {}).get("id"), "nieuweLanden": ((besch.get("data") or {}).get("attributes") or {}).get("availableInNewTerritories")}
     kop("Prijs en beschikbaarheid"); print(json.dumps({"prijs": s["prijs"], "beschikbaarheid": s["beschikbaarheid"]}, ensure_ascii=False))
 
     st, subs = api(f"/v1/reviewSubmissions?" + urllib.parse.urlencode({"filter[app]": app["id"], "limit": "10"}), toegestaan=(404,))
@@ -187,6 +187,7 @@ def voorbereiden(app, s):
     api(f"/v1/appStoreVersions/{vid}", "PATCH", {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"versionString": VERSIE, "releaseType": "AFTER_APPROVAL", "copyright": META["copyright"]}}})
 
     beschikbaarheid(app, s)
+    zonder_uitgesloten_landen(s)
     gratis(app, s)
 
     kop("App: verklaring inhoud van derden (Bijbelteksten HSV met bronvermelding, foto's van Wikimedia met licentie)")
@@ -257,9 +258,34 @@ def beschikbaarheid(app, s):
     if not landen:
         print("::warning::Geen landenlijst ontvangen.")
         return
-    inc = [{"type": "territoryAvailabilities", "id": "${" + t + "}", "attributes": {"available": True}, "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in landen]
+    inc = [{"type": "territoryAvailabilities", "id": "${" + t + "}", "attributes": {"available": t not in UITGESLOTEN}, "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in landen]
     st, j = api("/v2/appAvailabilities", "POST", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}, "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}}, "included": inc})
     print(f"Beschikbaarheid in {len(landen)} landen: HTTP {st}.")
+
+
+# China (vasteland): daar gelden een ICP-registratie en sinds 16-11-2026 aparte verklaringen (beveiligingsbeoordeling,
+# AI-inhoud) die niet via de API kunnen en een eerste indiening blokkeren. Bijbelreis is een Nederlandstalige app; China
+# valt daarom buiten de beschikbaarheid. Zie docs/bijbelreis-ios/APPSTORE.md §13.
+UITGESLOTEN = {"CHN"}
+
+
+def zonder_uitgesloten_landen(s):
+    bid = s.get("beschikbaarheid", {}).get("id")
+    if not bid:
+        return
+    kop("Beschikbaarheid: niet in " + ", ".join(sorted(UITGESLOTEN)))
+    url = f"/v2/appAvailabilities/{bid}/territoryAvailabilities?include=territory&limit=200"
+    while url:
+        st, j = api(url)
+        for ta in j.get("data", []):
+            land = ((ta.get("relationships", {}).get("territory", {}) or {}).get("data") or {}).get("id")
+            if land in UITGESLOTEN:
+                if ta["attributes"].get("available"):
+                    st2, _ = api(f"/v1/territoryAvailabilities/{ta['id']}", "PATCH", {"data": {"type": "territoryAvailabilities", "id": ta["id"], "attributes": {"available": False}}})
+                    print(f"{land}: uitgezet (HTTP {st2}).")
+                else:
+                    print(f"{land}: staat al uit.")
+        url = (j.get("links") or {}).get("next")
 
 
 def gratis(app, s):
