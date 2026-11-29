@@ -161,3 +161,12 @@ export async function haalKerk(db: D1Database, slug: string): Promise<Kerk | nul
 export async function log(db: D1Database, kerk: string, actie: string, detail = ""): Promise<void> {
   await db.prepare("INSERT INTO gm_logboek (kerk, actie, detail) VALUES (?1, ?2, ?3)").bind(kerk, actie, detail.slice(0, 500)).run();
 }
+
+/** Een BLOB uit D1 als bytes. Afhankelijk van de runtime komt een BLOB terug als ArrayBuffer, Uint8Array of number[]. */
+export function blobBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v;
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (ArrayBuffer.isView(v)) return new Uint8Array((v as ArrayBufferView).buffer, (v as ArrayBufferView).byteOffset, (v as ArrayBufferView).byteLength);
+  if (Array.isArray(v)) return Uint8Array.from(v as number[]);
+  return new Uint8Array(0);
+}

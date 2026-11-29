@@ -13,7 +13,7 @@ import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, gener
 import { prentOpdracht, referentieOpdracht } from "./prent";
 import {
   begrens, bezoeker, controleerSleutel, fout, haalKerk, hmacHex, json, leesCookie, leesJson, log, maakSleutelHash, sha256Hex, STANDAARD,
-  vanB64, willekeurig, type GmEnv, type Instellingen, type Kerk,
+  vanB64, willekeurig, blobBytes, type GmEnv, type Instellingen, type Kerk,
 } from "./basis";
 import { schoonJpeg } from "./beeld";
 import { controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
@@ -145,7 +145,8 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
   if (km && methode === "GET") {
     const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +(km[1] ?? km[2])).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
     if (!r || (r.status !== "actief" && !lezer) || !open) return new Response("Niet gevonden", { status: 404 });
-    return new Response(r.beeld, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+    const bytes = blobBytes(r.beeld);
+    return new Response(bytes, { headers: { "Content-Type": r.mime, "Content-Length": String(bytes.length), "Cache-Control": r.status === "actief" ? "public, max-age=86400" : "private, no-store", "X-Content-Type-Options": "nosniff" } });
   }
 
   if (rest === "kleurplaat/maak" && methode === "POST") {
@@ -186,7 +187,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     const r = await db.prepare("SELECT status, beeld FROM gm_inzending WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +im[1]).first<{ status: string; beeld: ArrayBuffer | null }>();
     const mag = r?.beeld && (beheerder || (r.status === "goedgekeurd" && ((inst.prikbord_open && inst.openbaar) || codeGoed)));
     if (!mag) return new Response("Niet gevonden", { status: 404, headers: { "Cache-Control": "no-store" } });
-    return new Response(r!.beeld, { headers: { "Content-Type": "image/jpeg", "Cache-Control": beheerder ? "private, no-store" : "public, max-age=3600", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
+    return new Response(blobBytes(r!.beeld), { headers: { "Content-Type": "image/jpeg", "Cache-Control": beheerder ? "private, no-store" : "public, max-age=3600", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
   }
 
   if (rest === "inzending" && methode === "POST") {
@@ -534,7 +535,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
         opdracht = prentOpdracht(blad.plaat, kind.tekenstijl || "");
         if (blad.plaat?.referentie && kind.referentie_id) {
           const ref = await db.prepare("SELECT beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3").bind(kerk.slug, kind.referentie_id, p.id).first<{ beeld: ArrayBuffer }>();
-          if (ref?.beeld) refs = [new Uint8Array(ref.beeld)];
+          if (ref?.beeld) refs = [blobBytes(ref.beeld)];
         }
         titel = `${niveau}: bladzijde ${n + 1}`;
       }
