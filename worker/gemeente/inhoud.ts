@@ -18,7 +18,7 @@ export const geldigeVerwijzing = (ref: string) => BOEK_RE.test(ref.trim());
 
 export type Activiteit =
   | { type: "woordzoeker"; titel: string; woorden: string[]; grootte?: number }
-  | { type: "memory"; titel: string; paren: [string, string][] }
+  | { type: "memory"; titel: string; paren: [string, string][]; plaatjes?: boolean }
   | { type: "quiz"; titel: string; vragen: { vraag: string; opties: string[]; goed: number; uitleg: string; ref: string }[] }
   | { type: "volgorde"; titel: string; items: string[]; uitleg: string }
   | { type: "aanvullen"; titel: string; ref: string; tekst: string; extra: string[] }
@@ -61,7 +61,8 @@ function activiteit(v: unknown, fouten: string[]): Activiteit | null {
     case "memory": {
       const paren = arr(o.paren, 10, (p) => (Array.isArray(p) && s(p[0], 60) && s(p[1], 60) ? ([s(p[0], 60), s(p[1], 60)] as [string, string]) : null));
       if (paren.length < 3) return fouten.push(`Memory ‘${titel}’: minstens drie paren.`), null;
-      return { type: "memory", titel, paren };
+      // plaatjes: elk paar is twee keer hetzelfde plaatje uit de tekenset (voor kinderen die nog niet lezen).
+      return { type: "memory", titel, paren, ...(o.plaatjes === true ? { plaatjes: true } : {}) };
     }
     case "quiz": {
       const vragen = arr(o.vragen, 12, (x) => {
@@ -122,9 +123,29 @@ function kind(v: unknown, fouten: string[]) {
   const o = obj(v);
   return {
     titel: s(o.titel, 120),
+    // Personages en stijl die op alle platen van dit verhaal gelijk blijven (voor herkenbare, consistente illustraties).
+    tekenstijl: s(o.tekenstijl, 600),
+    referentie_id: Number.isInteger(o.referentie_id) && (o.referentie_id as number) > 0 ? (o.referentie_id as number) : 0,
     verhaal: arr(o.verhaal, 8, (x) => {
       const p = obj(x);
-      return s(p.tekst) ? { tekst: s(p.tekst, 700), beeld: s(p.beeld, 40) } : null;
+      if (!s(p.tekst)) return null;
+      // Storyboard per bladzijde: wat er op de plaat moet staan (voor de illustratie en de controle), en de gekozen
+      // illustratie (id in gm_kleurplaat, soort 'prent'). ‘voorlees’ is de tekst voor de voorleesstem als die afwijkt
+      // van de getoonde tekst (uitspraak); nooit interface-tekst.
+      const pl = obj(p.plaat);
+      const plaat = {
+        beschrijving: s(pl.beschrijving, 600),
+        personen: s(pl.personen, 300),
+        omgeving: s(pl.omgeving, 300),
+        sfeer: s(pl.sfeer, 200),
+        verband: s(pl.verband, 300),
+        prompt: s(pl.prompt, 1200),
+        referentie: pl.referentie === true,
+        beeld_id: Number.isInteger(pl.beeld_id) && (pl.beeld_id as number) > 0 ? (pl.beeld_id as number) : 0,
+        alt: s(pl.alt, 200),
+      };
+      const audio = Number(p.audio_id);
+      return { tekst: s(p.tekst, 700), beeld: s(p.beeld, 40), voorlees: s(p.voorlees, 900), plaat, ...(Number.isInteger(audio) && audio > 0 ? { audio_id: audio } : {}) };
     }),
     kern: s(o.kern, 300),
     onthoudtekst: tekstRef(o.onthoudtekst),
@@ -162,7 +183,9 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
     kerntekst: tekstRef(o.kerntekst),
     uitspraken: arr(o.uitspraken, 8, (x) => {
       const y = obj(x);
-      return s(y.tekst, 300) ? { tekst: s(y.tekst, 300), herkomst: y.herkomst === "predikant" ? "predikant" : "samenvatting" } : null;
+      if (!s(y.tekst, 300)) return null;
+      const t = Number(y.t);
+      return { tekst: s(y.tekst, 300), herkomst: y.herkomst === "predikant" ? "predikant" : "samenvatting", ...(Number.isFinite(t) && t >= 0 ? { t: Math.round(t) } : {}) };
     }),
     samenvatting: { kort: s(obj(o.samenvatting).kort, 2400), lang: arr(obj(o.samenvatting).lang, 10, kopTekst) },
     opbouw: arr(o.opbouw, 8, (x) => {

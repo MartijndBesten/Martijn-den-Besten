@@ -95,8 +95,11 @@
 
   /** De periode op een datum; eigen perioden (beheer) gaan voor. */
   function periodeOp(datum, eigen) {
-    var e = (eigen || []).filter(function (p) { return p.van <= datum && datum <= p.tot; })[0];
+    var hier = (eigen || []).filter(function (p) { return p.van <= datum && datum <= p.tot; });
+    // Een eigen periode gaat voor; ‘verborgen’ (een berekende periode uitgezet in het beheer) alleen als er geen andere is.
+    var e = hier.filter(function (p) { return p.sleutel !== "verborgen"; })[0] || hier[0];
     var basis = jaar(jaarVan(datum)).filter(function (p) { return p.van <= datum && datum <= p.tot; })[0];
+    if (e && e.sleutel === "verborgen") return { sleutel: "gewoon", naam: "", kleur: "groen", thema: "groen", uitleg: "", van: e.van, tot: e.tot, eigen: true, verborgen: true };
     if (e) {
       var info = PERIODES[e.sleutel] || {};
       return { sleutel: e.sleutel, naam: e.naam, kleur: e.kleur || info.kleur || (basis && basis.kleur), thema: info.thema || (basis && basis.thema) || "groen", uitleg: e.omschrijving || info.uitleg || "", van: e.van, tot: e.tot, eigen: true };

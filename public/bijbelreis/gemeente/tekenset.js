@@ -238,6 +238,7 @@
     motief: function (naam, modus) { return svg(plaats(naam, 50, 100, 1, false, {}), 100, 100, modus || "kleur"); },
     woorden: Object.keys(WOORDEN).sort(),
     kent: function (w) { return !!WOORDEN[String(w).toLowerCase().trim()]; },
+    motiefVan: function (w) { var k = WOORDEN[String(w).toLowerCase().trim()]; return M[k] ? k : ACHTERGROND[k] ? "boom" : "ster"; },
     PLATEN: PLATEN,
   };
 })();

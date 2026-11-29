@@ -10,6 +10,9 @@ export const MODELLEN = {
   transcriptie: "@cf/openai/whisper-large-v3-turbo", // 46,63 neurons per audiominuut
   generatie: "@cf/openai/gpt-oss-120b", // 31.818 per M invoer-tokens, 68.182 per M uitvoer-tokens
   kleurplaat: "@cf/black-forest-labs/flux-1-schnell", // 4,8 per 512×512-tegel + 9,6 per stap
+  // Prentenboekplaten en (beheer-)kleurplaten: FLUX.2 [klein] 4B. 26,05 neurons per uitvoer-tegel van 512×512 en 5,37 per
+  // invoer-tegel (referentiebeeld). Een plaat van 1024×768 ≈ 3 tegels ≈ 80 neurons; met referentie ≈ 85.
+  prent: "@cf/black-forest-labs/flux-2-klein-4b",
 } as const;
 
 export const ACCOUNT_PLAFOND = 9000;
@@ -18,6 +21,7 @@ export const schat = {
   transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63,
   generatie: (invoerTokens: number, uitvoerTokens: number) => (invoerTokens * 31818 + uitvoerTokens * 68182) / 1e6,
   kleurplaat: (stappen = 4) => 4 * 4.8 + stappen * 9.6, // 1024×1024 = vier tegels
+  prent: (breedte: number, hoogte: number, referenties = 0) => Math.ceil((breedte * hoogte) / (512 * 512)) * 26.05 + referenties * 5.37,
 };
 
 const dag = (nuSec: number) => new Date(nuSec * 1000).toISOString().slice(0, 10);
@@ -152,6 +156,51 @@ export async function tekenKleurplaat(env: GmEnv, db: D1Database, kerk: string, 
     return out;
   } catch (e) {
     await boek(db, kerk, "kleurplaat", MODELLEN.kleurplaat, 0, false, String(e), nuSec);
+    throw e;
+  }
+}
+
+/** Bytes uit het antwoord van een beeldmodel (base64-veld, stream of bytes). */
+export async function beeldBytes(r: unknown): Promise<Uint8Array> {
+  if (r instanceof Uint8Array) return r;
+  if (r instanceof ArrayBuffer) return new Uint8Array(r);
+  if (r && typeof (r as ReadableStream).getReader === "function") return new Uint8Array(await new Response(r as ReadableStream).arrayBuffer());
+  const o = (r ?? {}) as Record<string, unknown>;
+  const b64 = typeof o.image === "string" ? o.image : typeof (o.result as { image?: string })?.image === "string" ? (o.result as { image: string }).image : "";
+  if (!b64) throw new Error("Geen afbeelding ontvangen.");
+  const bin = atob(b64.replace(/^data:[^,]*,/, ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+export const beeldMime = (b: Uint8Array) => (b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0x52 && b[1] === 0x49 ? "image/webp" : "image/jpeg");
+
+/**
+ * Prentenboekplaat of kleurplaat met FLUX.2 [klein] 4B (multipart). Optioneel referentiebeelden (≤ 512×512) voor
+ * dezelfde personages en stijl op elke bladzijde. Budget wordt vooraf gereserveerd en achteraf geboekt.
+ */
+export async function tekenPrent(
+  env: GmEnv, db: D1Database, kerk: string, dagbudget: number, opdracht: string, nuSec: number,
+  opt: { breedte?: number; hoogte?: number; referenties?: Uint8Array[]; seed?: number; soort?: string } = {},
+): Promise<{ beeld: Uint8Array; mime: string; neurons: number }> {
+  if (!env.AI) throw new Error("Workers AI is niet gekoppeld aan deze Worker.");
+  const W = opt.breedte ?? 1024, H = opt.hoogte ?? 768, refs = (opt.referenties ?? []).slice(0, 2);
+  const geschat = schat.prent(W, H, refs.length);
+  await reserveer(db, kerk, dagbudget, geschat, nuSec);
+  const form = new FormData();
+  form.append("prompt", opdracht);
+  form.append("width", String(W));
+  form.append("height", String(H));
+  if (Number.isInteger(opt.seed)) form.append("seed", String(opt.seed));
+  refs.forEach((b, i) => form.append(`input_image_${i}`, new Blob([b], { type: beeldMime(b) }), `ref${i}`));
+  const vorm = new Response(form);
+  try {
+    const r = await env.AI.run(MODELLEN.prent, { multipart: { body: vorm.body, contentType: vorm.headers.get("content-type") } });
+    const beeld = await beeldBytes(r);
+    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, true, `${W}×${H}${refs.length ? ` +${refs.length} ref` : ""}`, nuSec);
+    return { beeld, mime: beeldMime(beeld), neurons: geschat };
+  } catch (e) {
+    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, 0, false, String(e), nuSec);
     throw e;
   }
 }

@@ -77,3 +77,12 @@ body.beheer { background: #f3f1ec; }
   .beheer .nav { flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 10px; }
   .beheer .nav a, .beheer .nav button { min-height: 40px; padding: 6px 12px; font-size: 0.92rem; }
 }
+
+/* Prentenboek in het beheer */
+.pb-beheer-blad { border-top: 1px solid var(--lijn); padding-top: 16px; margin-top: 16px; }
+.pb-beheer-rij { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pb-kandidaten { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+.pb-kandidaten figure { margin: 0; background: #faf7f0; border-radius: 12px; padding: 8px; }
+.pb-kandidaten img { width: 100%; border-radius: 8px; display: block; }
+.pb-kandidaten figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+@media (max-width: 760px) { .pb-beheer-rij { grid-template-columns: 1fr; } }

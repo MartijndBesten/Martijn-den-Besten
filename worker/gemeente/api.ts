@@ -9,7 +9,8 @@
 // Het woensdagmoment verschijnt pas vanaf zijn eigen tijdstip (woensdag.vanaf). Zolang de kerk niet ‘openbaar’ is,
 // ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte adres).
 
-import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
+import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, tekenPrent, transcribeer, verbruikVandaag } from "./ai";
+import { prentOpdracht, referentieOpdracht } from "./prent";
 import {
   begrens, bezoeker, controleerSleutel, fout, haalKerk, hmacHex, json, leesCookie, leesJson, log, maakSleutelHash, sha256Hex, STANDAARD,
   vanB64, willekeurig, type GmEnv, type Instellingen, type Kerk,
@@ -62,6 +63,16 @@ async function isBeheerder(request: Request, env: GmEnv, kerk: string, nu: numbe
 }
 
 /** Verzoeken die iets wijzigen: alleen vanaf dezelfde oorsprong. */
+/** Inhoud opslaan als nieuwe versie. Een wijziging aan goedgekeurde of gepubliceerde inhoud moet opnieuw worden
+ *  goedgekeurd (status ‘gecontroleerd’); de gepubliceerde versie blijft tot dan zichtbaar. */
+async function bewaarInhoud(db: D1Database, p: PreekRij, inhoud: unknown, notitie: string, nu: number): Promise<Status> {
+  const n = normaliseerInhoud(inhoud);
+  const status: Status = ["goedgekeurd", "ingepland", "gepubliceerd"].includes(p.status) ? "gecontroleerd" : p.status;
+  await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = ?2, gewijzigd = ?3 WHERE id = ?4").bind(JSON.stringify(n.inhoud), status, nu, p.id).run();
+  await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(notitie.slice(0, 200), nu, p.id).run();
+  return status;
+}
+
 function zelfdeOorsprong(request: Request): boolean {
   const origin = request.headers.get("Origin");
   if (!origin) return true;
@@ -129,9 +140,10 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     return json({ ok: true, kleurplaten: results });
   }
 
-  const km = /^kleurplaat\/(\d+)\.(jpg|png)$/.exec(rest);
+  // Beelden en ingesproken voorleesaudio (zelfde tabel): /kleurplaat/<id>.jpg en /media/<id>.
+  const km = /^(?:kleurplaat\/(\d+)\.(?:jpg|png)|media\/(\d+))$/.exec(rest);
   if (km && methode === "GET") {
-    const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +km[1]).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
+    const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +(km[1] ?? km[2])).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
     if (!r || (r.status !== "actief" && !lezer) || !open) return new Response("Niet gevonden", { status: 404 });
     return new Response(r.beeld, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   }
@@ -499,6 +511,102 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...citaten, ...taal, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
     }
 
+    // ---- prentenboek: één plaat per bladzijde (opnieuw) laten tekenen, kandidaten bekijken en er één kiezen ----
+    if (actie === "plaat" && methode === "POST") {
+      const body = await leesJson(request, 4000);
+      if (body instanceof Response) return body;
+      const niveau = body.niveau === "jong" ? "jong" : "oud";
+      const inhoud = parse(p.inhoud) as any;
+      const kind = inhoud?.groepen?.kinderen?.[niveau];
+      if (!kind || !Array.isArray(kind.verhaal) || !kind.verhaal.length) return fout("Er is nog geen kinderverhaal voor deze leeftijd.", 422);
+      const isRef = body.referentie === true;
+      let opdracht = "", W = 1024, H = 768, titel = "";
+      let refs: Uint8Array[] = [];
+      if (isRef) {
+        if (!kind.tekenstijl) return fout("Beschrijf eerst de vaste personages (tekenstijl) van dit verhaal.", 422);
+        opdracht = referentieOpdracht(kind.tekenstijl);
+        W = 496; H = 368; titel = `${niveau}: personages`;
+      } else {
+        const n = Number(body.n);
+        const blad = Number.isInteger(n) ? kind.verhaal[n] : null;
+        if (!blad) return fout("Onbekende bladzijde.", 422);
+        if (!blad.plaat?.prompt && !blad.plaat?.beschrijving) return fout("Vul eerst het storyboard van deze bladzijde in.", 422);
+        opdracht = prentOpdracht(blad.plaat, kind.tekenstijl || "");
+        if (blad.plaat?.referentie && kind.referentie_id) {
+          const ref = await db.prepare("SELECT beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3").bind(kerk.slug, kind.referentie_id, p.id).first<{ beeld: ArrayBuffer }>();
+          if (ref?.beeld) refs = [new Uint8Array(ref.beeld)];
+        }
+        titel = `${niveau}: bladzijde ${n + 1}`;
+      }
+      if (typeof body.extra === "string" && body.extra.trim()) opdracht = `${body.extra.trim().slice(0, 600)}. ${opdracht}`;
+      try {
+        const r = await tekenPrent(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, opdracht, nu, { breedte: W, hoogte: H, referenties: refs, seed: Number.isInteger(body.seed) ? (body.seed as number) : undefined });
+        if (r.beeld.length > 1_900_000) return fout("De plaat is te groot om op te slaan. Probeer het opnieuw.", 502);
+        const rij = await db
+          .prepare("INSERT INTO gm_kleurplaat (kerk, preek_id, sleutel, soort, status, titel, mime, beeld) VALUES (?1, ?2, ?3, 'prent', 'kandidaat', ?4, ?5, ?6) RETURNING id")
+          .bind(kerk.slug, p.id, `prent|${niveau}|${isRef ? "ref" : String(body.n)}|${nu}`, titel, r.mime, r.beeld)
+          .first<{ id: number }>();
+        await log(db, kerk.slug, "plaat getekend", `${p.slug} ${titel} #${rij?.id}`);
+        return json({ ok: true, id: rij?.id, neurons: Math.round(r.neurons), opdracht });
+      } catch (e) {
+        if (e instanceof BudgetOp) return fout(e.message, 429);
+        return fout(`Tekenen lukte niet: ${String((e as Error).message ?? e).slice(0, 200)}`, 502);
+      }
+    }
+
+    // Ingesproken voorleestekst per bladzijde (bijv. door Martijn of een gemeentelid opgenomen in het beheer).
+    if (actie === "stem" && methode === "POST") {
+      const body = await leesJson(request, 3_000_000);
+      if (body instanceof Response) return body;
+      const niveau = body.niveau === "jong" ? "jong" : "oud";
+      const inhoud = parse(p.inhoud) as any;
+      const blad = inhoud?.groepen?.kinderen?.[niveau]?.verhaal?.[Number(body.n)];
+      if (!blad) return fout("Onbekende bladzijde.", 422);
+      if (body.verwijder === true) {
+        delete blad.audio_id;
+        const status = await bewaarInhoud(db, p, inhoud, `opname verwijderd: ${niveau} bladzijde ${Number(body.n) + 1}`, nu);
+        return json({ ok: true, status });
+      }
+      const mime = String(body.mime ?? "").split(";")[0];
+      if (!/^audio\/(webm|ogg|mp4|mpeg|aac|x-m4a|wav)$/.test(mime)) return fout("Onbekend audioformaat.", 422);
+      const bytes = vanB64(String(body.audio ?? ""));
+      if (!bytes || bytes.length < 2000) return fout("Geen opname ontvangen.", 422);
+      if (bytes.length > 1_900_000) return fout("De opname is te lang (maximaal ongeveer twee minuten per bladzijde).", 413);
+      const rij = await db.prepare("INSERT INTO gm_kleurplaat (kerk, preek_id, sleutel, soort, status, titel, mime, beeld) VALUES (?1, ?2, ?3, 'stem', 'actief', ?4, ?5, ?6) RETURNING id")
+        .bind(kerk.slug, p.id, `stem|${niveau}|${Number(body.n)}|${nu}`, `${niveau}: bladzijde ${Number(body.n) + 1}`, mime, bytes).first<{ id: number }>();
+      blad.audio_id = rij?.id;
+      const status = await bewaarInhoud(db, p, inhoud, `opname: ${niveau} bladzijde ${Number(body.n) + 1}`, nu);
+      await log(db, kerk.slug, "voorleesopname opgeslagen", `${p.slug} ${niveau} ${Number(body.n) + 1}`);
+      return json({ ok: true, id: rij?.id, status });
+    }
+
+    if (actie === "platen" && methode === "GET") {
+      const { results } = await db.prepare("SELECT id, titel, status, sleutel, aangemaakt, length(beeld) AS grootte FROM gm_kleurplaat WHERE kerk = ?1 AND preek_id = ?2 AND soort = 'prent' ORDER BY id DESC LIMIT 200").bind(kerk.slug, p.id).all();
+      return json({ ok: true, platen: results });
+    }
+
+    if (actie === "plaatkies" && methode === "POST") {
+      const body = await leesJson(request, 2000);
+      if (body instanceof Response) return body;
+      const niveau = body.niveau === "jong" ? "jong" : "oud";
+      const beeldId = Number(body.id);
+      const rij = await db.prepare("SELECT id FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3 AND soort = 'prent'").bind(kerk.slug, beeldId, p.id).first();
+      if (!rij) return fout("Deze plaat hoort niet bij deze preek.", 422);
+      const inhoud = parse(p.inhoud) as any;
+      const kind = inhoud?.groepen?.kinderen?.[niveau];
+      if (!kind) return fout("Er is nog geen kinderverhaal voor deze leeftijd.", 422);
+      if (body.referentie === true) kind.referentie_id = beeldId;
+      else {
+        const blad = kind.verhaal?.[Number(body.n)];
+        if (!blad) return fout("Onbekende bladzijde.", 422);
+        blad.plaat = { ...(blad.plaat || {}), beeld_id: beeldId };
+      }
+      await db.prepare("UPDATE gm_kleurplaat SET status = 'actief' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, beeldId).run();
+      const status = await bewaarInhoud(db, p, inhoud, `plaat gekozen: ${niveau} ${body.referentie === true ? "personages" : `bladzijde ${Number(body.n) + 1}`} #${beeldId}`, nu);
+      await log(db, kerk.slug, "plaat gekozen", `${p.slug} ${niveau} #${beeldId}`);
+      return json({ ok: true, status });
+    }
+
     if (actie === "verwijder" && methode === "POST") {
       if (p.gepubliceerd_inhoud) return fout("Trek de preek eerst in voordat je hem verwijdert.", 409);
       await db.prepare("DELETE FROM gm_preek WHERE id = ?1").bind(id).run();
@@ -601,8 +709,9 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     const van = String(body.van ?? "");
     const tot = String(body.tot ?? "");
     const naam = String(body.naam ?? "").trim().slice(0, 120);
-    if (!naam || !d.test(van) || !d.test(tot) || tot < van) return fout("Vul naam, begin- en einddatum goed in.", 422);
     const sleutel = String(body.sleutel ?? "").replace(/[^a-z0-9-]/g, "").slice(0, 40) || "eigen";
+    // sleutel ‘verborgen’: een berekende periode niet tonen (die zondagen worden gewone tijd, zonder naam).
+    if ((!naam && sleutel !== "verborgen") || !d.test(van) || !d.test(tot) || tot < van) return fout("Vul naam, begin- en einddatum goed in.", 422);
     if (Number.isInteger(body.id)) await db.prepare("UPDATE gm_periode SET sleutel = ?1, naam = ?2, van = ?3, tot = ?4, kleur = ?5, omschrijving = ?6 WHERE kerk = ?7 AND id = ?8").bind(sleutel, naam, van, tot, String(body.kleur ?? "").slice(0, 20), String(body.omschrijving ?? "").slice(0, 600), kerk.slug, body.id).run();
     else await db.prepare("INSERT INTO gm_periode (kerk, sleutel, naam, van, tot, kleur, omschrijving) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(kerk.slug, sleutel, naam, van, tot, String(body.kleur ?? "").slice(0, 20), String(body.omschrijving ?? "").slice(0, 600)).run();
     return json({ ok: true });
@@ -638,6 +747,7 @@ export async function ruimGemeenteOp(env: GmEnv, nu: number): Promise<void> {
     db.prepare("DELETE FROM gm_ai_log WHERE tijd < ?1").bind(nu - 400 * 86400),
     db.prepare("DELETE FROM gm_logboek WHERE tijd < ?1").bind(nu - 400 * 86400),
     db.prepare("DELETE FROM gm_kleurplaat WHERE soort = 'ai' AND aangemaakt < ?1").bind(nu - 120 * 86400),
+    db.prepare("DELETE FROM gm_kleurplaat WHERE soort = 'prent' AND status = 'kandidaat' AND aangemaakt < ?1").bind(nu - 45 * 86400),
   ]);
 }
 

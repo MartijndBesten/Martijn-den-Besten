@@ -162,7 +162,11 @@
     var grid = el("div", { klas: "mem-grid" });
     var meld = melder(), open = [], klaar = 0, beurten = 0, slot = false;
     kaarten.forEach(function (k, i) {
-      var b = el("button", { type: "button", klas: "mem-kaart", "aria-label": "Kaart " + (i + 1) + ", omgedraaid" }, [el("span", { klas: "mem-voor", tekst: k.tekst }), el("span", { klas: "mem-achter", "aria-hidden": "true" })]);
+      // Plaatjesmemory (4–7 jaar): op de kaart een tekening uit de tekenset in plaats van een woord.
+      var voor = el("span", { klas: "mem-voor" + (a.plaatjes ? " mem-plaatje" : ""), tekst: a.plaatjes ? "" : k.tekst });
+      if (a.plaatjes && GM.teken && GM.teken.kent(k.tekst)) voor.innerHTML = GM.teken.motief(GM.teken.motiefVan(k.tekst), "kleur");
+      else if (a.plaatjes) voor.textContent = k.tekst;
+      var b = el("button", { type: "button", klas: "mem-kaart", "aria-label": "Kaart " + (i + 1) + ", omgedraaid" }, [voor, el("span", { klas: "mem-achter", "aria-hidden": "true" })]);
       b.addEventListener("click", function () {
         if (slot || b.classList.contains("open") || b.classList.contains("paar")) return;
         b.classList.add("open"); b.setAttribute("aria-label", k.tekst); open.push({ b: b, k: k });

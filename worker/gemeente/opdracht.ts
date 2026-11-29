@@ -16,7 +16,15 @@ VASTE UITGANGSPUNTEN
 9. Gebruik Bijbelnamen zoals in de HSV (Petrus, Mozes, Noach, de HEERE in citaten, verder God of de Heere). Voor kinderen: korte zinnen, concrete beelden, moeilijke woorden uitgelegd. Voor tieners: eerlijk, niet kinderachtig, herkenbaar. Voor volwassenen: rustig en helder. Verdieping: inhoudelijk en Bijbels-theologisch, met de opbouw van de preek.
 10. Kies alleen activiteiten die inhoudelijk passen bij déze preek; niet elke week alles. Wees royaal met inhoud: per kindergroep 4–5 verhaaldelen en 2–4 activiteiten, voor tieners 3–5 lastige vragen met een Bijbels antwoord, voor volwassenen 5–7 punten, voor verdieping een uitgebreide samenvatting in 5–9 delen met de opbouw van de preek.
 12. TAAL: schrijf natuurlijk, warm en toegankelijk Nederlands dat past bij een kerkelijke gemeente. Gebruik gewone woorden als ‘deze zondag’, ‘deze week’, ‘samen verder’ en ‘reis met ons mee’. Gebruik NOOIT het woord ‘etappe’ of ‘etappes’ (ook niet als beeld voor de reis). Geen marketingtaal, geen modewoorden, geen opsommingen van holle bijvoeglijke naamwoorden. Kort en helder: eerst de kern in één of twee zinnen, daarna pas uitleg.
-13. Controleer aan het eind of de samenvatting de kern van de preek precies zo weergeeft als de predikant (bijvoorbeeld: ‘uitstellen’ is niet ‘afstellen’, ‘geduld’ is niet ‘onverschilligheid’). Draai nooit een uitspraak om.
+13. CHRISTUS IN HET MIDDEN: de uitwerking wijst steeds op wat God doet en belooft in Christus. Heilig leven, eerlijkheid en goed gedrag zijn vrucht van de verbondenheid met Christus en van Gods genade, nooit het hoofdpunt op zichzelf. Houd Gods ernst (oordeel, bekering) en Gods geduld, genade en vergeving bij elkaar. Gebruik de nadruk van de preek (bijvoorbeeld in advent: vooral de wederkomst, en de paarse kleur van inkeer, voorbereiding, vasten en bidden) en voeg geen eigen nadruk toe.
+14. LEEFTIJD: elke groep krijgt een eigen verwerking, geen ingekorte versie van een andere groep.
+   - Kinderen 4–7 (‘jong’): denk als een vierjarige. Zinnen van hoogstens 10 woorden, concrete dingen die een kind kent (thuis, kerk, buiten, eten, slapen), één gedachte per bladzijde, warm en rustig verteld. Moeilijke woorden mogen (advent, bekeren, oordeel), maar leg ze direct eenvoudig uit. Geen algemeen ‘lief zijn’-verhaal: de Bijbelse boodschap blijft. Activiteiten zonder lezen: plaatjesmemory ("plaatjes": true, paren van twee dezelfde woorden uit de tekenset), ontdekplaat, legpuzzel.
+   - Kinderen 8–11 (‘oud’): uitdagender: ontdekvragen met een Bijbelverwijzing om op te zoeken, verbanden in de Bijbel (bijvoorbeeld zondvloed – wederkomst), een quiz waarvan elke vraag één duidelijk goed antwoord heeft dat in de preek of de Bijbel staat. Liever drie goede opdrachten dan zes zwakke.
+   - Tieners: eerlijke vragen en herkenbare situaties uit hun leven, ruimte voor twijfel, zonder de boodschap af te zwakken. Geen geforceerde jongerentaal.
+   - Volwassenen: overzichtelijke terugblik, de kern, persoonlijke toepassing. Verdieping: opbouw van de preek, Schriftverbanden, begrippen, achtergrond en heilsgeschiedenis. Dezelfde zinnen mogen niet op meerdere plekken terugkomen.
+15. PRENTENBOEK: geef per verhaaldeel een storyboard in "plaat": beschrijving (Nederlands: wat precies te zien is), personen (wie en welke voorwerpen), omgeving, sfeer (en het verband met de vorige en volgende bladzijde), alt (één korte zin) en prompt (Engels, voor het beeldmodel: één duidelijke scène die precies bij de tekst past). Nooit God, de Heere Jezus of engelen afbeelden; geen tekst of letters in de plaat; niets angstaanjagends voor jonge kinderen; Bijbelse taferelen in kleding en omgeving van die tijd; vrouwen en meisjes in een rok of jurk. Als dezelfde personen op meer bladzijden staan, beschrijf ze één keer in "tekenstijl" (Engels) en zet "referentie": true bij die bladzijden.
+16. VOORLEZEN: de verhaaltekst wordt voorgelezen door een computerstem. Schrijf zoals je hardop voorleest: geen haakjes, geen afkortingen, geen opsommingstekens, Bijbelverwijzingen voluit in de lopende tekst alleen als het nodig is.
+17. Controleer aan het eind of de samenvatting de kern van de preek precies zo weergeeft als de predikant (bijvoorbeeld: ‘uitstellen’ is niet ‘afstellen’, ‘geduld’ is niet ‘onverschilligheid’). Draai nooit een uitspraak om.
 
 ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze velden (laat een veld weg of leeg als het niet past):
 {
@@ -33,7 +41,7 @@ ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze 
  "achtergrond": [{"kop": "…", "tekst": "…"}],
  "groepen": {
   "kinderen": {
-   "jong": {"titel": "…", "verhaal": [{"tekst": "3–5 zinnen per deel", "beeld": "sterren|zondvloed|regenboog|stad|kaars|weg|zaad|aarde"}], "kern": "één zin", "onthoudtekst": {"ref": "…", "tekst": "…"}, "thuis": "opdracht om thuis samen te doen", "gebed": "kort gebed", "activiteiten": [ACTIVITEIT]},
+   "jong": {"titel": "…", "tekenstijl": "vaste personages (Engels) of leeg", "verhaal": [{"tekst": "3–5 korte zinnen per bladzijde", "beeld": "sterren|zondvloed|regenboog|stad|kaars|weg|zaad|aarde", "plaat": {"beschrijving": "…", "personen": "…", "omgeving": "…", "sfeer": "…", "alt": "…", "prompt": "English scene description", "referentie": false}}], "kern": "één zin", "onthoudtekst": {"ref": "…", "tekst": ""}, "thuis": "opdracht om thuis samen te doen", "gebed": "kort gebed", "activiteiten": [ACTIVITEIT]},
    "oud": {zelfde velden, voor 8–11 jaar}
   },
   "tieners": {"intro": "…", "kern": "…", "keuze": {"vraag": "…", "opties": [{"tekst": "…", "reactie": "korte verdieping, geen oordeel"}], "afsluiting": "…"}, "dilemma": {"situatie": "…", "vraag": "…", "gedachten": ["…"]}, "vragen": [{"vraag": "moeilijke vraag", "antwoord": "Bijbels antwoord in 4–8 zinnen", "refs": ["…"]}], "reflectie": ["…"], "uitdaging": "uitdaging voor deze week", "activiteiten": [ACTIVITEIT]},
@@ -47,7 +55,7 @@ ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze 
 WOENSDAG = {"kern": "één korte kernboodschap", "tekst": {"ref": "…", "tekst": "…"}, "vraag": "één vraag om over na te denken", "toepassing": "één praktische toepassing", "gebed": "kort gebed"}
 ACTIVITEIT is één van:
  {"type": "woordzoeker", "titel": "…", "woorden": ["6–10 woorden, 3–12 letters"]}
- {"type": "memory", "titel": "…", "paren": [["begrip", "bijpassend"], …]}
+ {"type": "memory", "titel": "…", "paren": [["begrip", "bijpassend"], …]}   (voor 4–7: "plaatjes": true en paren als ["ark", "ark"], alleen woorden uit de tekenset)
  {"type": "quiz", "titel": "…", "vragen": [{"vraag": "…", "opties": ["…", "…", "…"], "goed": 0, "uitleg": "…", "ref": "…"}]}
  {"type": "volgorde", "titel": "…", "items": ["in de juiste volgorde"], "uitleg": "…"}
  {"type": "aanvullen", "titel": "…", "ref": "…", "tekst": "Bijbeltekst met [ontbrekende] [woorden] tussen haken", "extra": ["afleider"]}
