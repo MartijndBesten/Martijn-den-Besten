@@ -1,0 +1,68 @@
+diff --git a/apps/ios/scripts/maak-webmap.mjs b/apps/ios/scripts/maak-webmap.mjs
+index 279092a..a9c8d1f 100644
+--- a/apps/ios/scripts/maak-webmap.mjs
++++ b/apps/ios/scripts/maak-webmap.mjs
+@@ -104,6 +104,9 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
+       vervang("manifest", /\s*<link rel="manifest" [^>]*>/, "");
+       vervang("web-app-meta", /\s*<meta name="(?:mobile-web-app-capable|apple-mobile-web-app-[a-z-]+)" [^>]*>/g, "", 4);
+       vervang("pwa.js", /\s*<script src="\/bijbelreis\/pwa\.js"><\/script>/, "");
++      // Geen verwijzing naar de App Store in de app zelf.
++      vervang("appstore-banner", /\s*<meta name="apple-itunes-app" [^>]*>/, "");
++      vervang("appstore-regel", /\s*<dt>App<\/dt>\s*<dd>[\s\S]*?<\/dd>/, "");
+       // Geen bezoekmeting in de app.
+       vervang("bezoekmeting", /\s*<script src="\/bijbelreis\/bezoek\.js"><\/script>/, "");
+       // Privacytekst voor de app: er gaat niets naar een server.
+@@ -112,6 +115,7 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
+       // Ingang naar de gemeenteomgeving (alleen in de app; op de website staat die op bijbelreis.nl/sionkerk).
+       vervang("gemeente", /(\s*)<dt>Hulp<\/dt>/, '$1<dt>Gemeente</dt>$1<dd>Reis mee met de zondagse preken van de Sionkerk in Houten: voor kinderen, tieners, volwassenen en verdieping, met een kleurplaat en het woensdagmoment ‘Even stilstaan’. <a href="/sionkerk">Naar Reis met ons mee</a></dd>$1<dt>Hulp</dt>');
+     }
++    if (doel === "bijbelreis/hulp.html") vervang("appstore-hulp", /<span class="alleen-web">[\s\S]*?<\/span>/g, "");
+     // De app-laag moet vóór elk ander script staan (voortgang veiligstellen, klikken naar buiten opvangen).
+     const eerste = /<script src="([^"]+)"/.exec(html);
+     if (!eerste || eerste[1] !== "/app/adressen.js") fout(`${doel}: de app-laag is niet het eerste script`);
+diff --git a/public/bijbelreis.html b/public/bijbelreis.html
+index aaf8b20..ac515da 100644
+--- a/public/bijbelreis.html
++++ b/public/bijbelreis.html
+@@ -4,6 +4,7 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <title>Bijbelreis — Op reis door de Bijbel</title>
++    <meta name="apple-itunes-app" content="app-id=6835958573" />
+     <meta name="description" content="Interactieve Bijbelatlas voor kinderen en ouders: de geschiedenissen van Genesis tot Openbaring op de kaart, met tijdlijn, speurtocht en een stempelpaspoort. Een hulpmiddel naast de eigen Bijbel of kinderbijbel." />
+     <link rel="canonical" href="https://bijbelreis.nl/" />
+     <meta name="theme-color" content="#f5f0e5" />
+@@ -232,6 +233,8 @@
+         <details class="parents">
+           <summary>Voor ouders en leiders</summary>
+           <dl>
++            <dt>App</dt>
++            <dd>Bijbelreis is ook een gratis app voor iPhone en iPad. De atlas werkt daarin helemaal zonder internet. <a href="https://apps.apple.com/nl/app/bijbelreis/id6835958573">Download Bijbelreis in de App Store</a></dd>
+             <dt>Lesroutes</dt>
+             <dd>Voor thuis, zondagsschool, club, catechisatie en de klas: vaste reeksen geschiedenissen, met per les het Bijbelgedeelte om samen te lezen, een presentatie voor het digibord en vragen om in de Bijbel op te zoeken (met antwoord voor de leiding). <a href="/bijbelreis/lessen">Naar de lesroutes</a></dd>
+             <dt>Uitgangspunt</dt>
+diff --git a/public/bijbelreis/gemeente/app.js b/public/bijbelreis/gemeente/app.js
+index 0180bde..b401b47 100644
+--- a/public/bijbelreis/gemeente/app.js
++++ b/public/bijbelreis/gemeente/app.js
+@@ -1252,6 +1252,7 @@
+     ])]));
+     // Alleen zolang de omgeving niet openbaar is, of voor wie al een code gebruikt (om hem te kunnen weghalen).
+     if (!(staat.start && staat.start.openbaar) || code()) w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
++    if (!APP) w.appendChild(blok("De app", [el("p", { tekst: "Bijbelreis is ook een gratis app voor iPhone en iPad, met ‘Reis met ons mee’ erin. " }, [el("a", { href: "https://apps.apple.com/nl/app/bijbelreis/id6835958573", tekst: "Download Bijbelreis in de App Store" })])]));
+     w.appendChild(blok("Gemaakt door", [el("p", { tekst: "Bijbelreis is gemaakt door Denckh. De omgeving ‘Reis met ons mee’ is ontwikkeld voor de Sionkerk in Houten." })]));
+     f.appendChild(w);
+     return f;
+diff --git a/public/bijbelreis/hulp.html b/public/bijbelreis/hulp.html
+index dc9dda2..d1721a4 100644
+--- a/public/bijbelreis/hulp.html
++++ b/public/bijbelreis/hulp.html
+@@ -35,7 +35,7 @@
+       <details class="in-vraag" id="offline">
+         <summary>Werkt het zonder internet?</summary>
+         <div>
+-          <p><b>In de app:</b> ja, helemaal, ook de eerste keer. Alles zit in de app, ook de kaart en de foto’s.</p>
++          <p><b>In de app:</b> ja, helemaal, ook de eerste keer. Alles zit in de app, ook de kaart en de foto’s.<span class="alleen-web"> De app is gratis: <a href="https://apps.apple.com/nl/app/bijbelreis/id6835958573">Bijbelreis in de App Store</a>.</span></p>
+           <p><b>Op de website:</b> na je eerste bezoek werkt de atlas ook zonder internet. Alleen foto’s die je nog niet hebt bekeken, zie je pas weer als je internet hebt. Zet de website op je beginscherm (in Safari: Deel → ‘Zet op beginscherm’), dan opent hij als een app.</p>
+         </div>
+       </details>

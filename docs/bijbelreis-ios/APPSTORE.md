@@ -490,3 +490,27 @@ dan in het log van de run.
 **Bijbelteksten:** de HSV mag zonder voorafgaande toestemming worden geciteerd tot een maximum, met bronvermelding
 (colofon van HSV-uitgaven). Per preek staan er enkele verzen met de vermelding in de voettekst; ruim binnen die ruimte.
 Schriftelijke bevestiging van Stichting HSV blijft wenselijk (projectvraag 4). De atlas gebruikt eigen navertellingen.
+
+**Ingediend 29-11-2026 21:37 UTC (run 90):** versie **1.0.0**, **build 83** (commit 93f7fcc), staat **Waiting for
+Review**, vrijgave **automatisch na goedkeuring**, prijs **gratis** (prijspunt 0,00, basis VS), leeftijd 13+ (§4,
+ongewijzigd), categorie Onderwijs, screenshots iPhone 6,9" (5), 6,1" (5) en iPad 13" (5), alle verwerkt. Indiening
+`b5721cf3-49e1-40b9-a5d8-8ea742782ea1`. Toekomstige App Store-link: <https://apps.apple.com/nl/app/bijbelreis/id6835958573>.
+
+**Wat de indiening eerst tegenhield en hoe opgelost:**
+
+1. Run 87 en 88: Apple weigerde met `ENTITY_STATE_INVALID`. De echte oorzaak staat in `meta.associatedErrors` (het script
+   toont die nu): twee **China-verklaringen** (beveiligingsbeoordeling `SECURITYASF395E` en AI-gegenereerde inhoud
+   `AIGENERATEFD1DE`, `NEW_APP_SUBMISSION_BLOCK`). Apple voegde deze op 16-11-2026 toe voor verspreiding in China
+   (vasteland); ze kunnen niet via de API. **Besluit (technisch):** China (vasteland) valt buiten de beschikbaarheid
+   (`UITGESLOTEN = {"CHN"}` in `appstore.py`); daar is ook een ICP-registratie nodig. Bijbelreis is Nederlandstalig.
+   Alle andere 174 landen: beschikbaar, ook nieuwe landen.
+2. Het privacylabel en de DSA-handelaarsstatus gaven géén blokkade: die stonden dus al goed in App Store Connect.
+
+**Na goedkeuring (automatisch):** controleren dat de app te vinden en te installeren is, dan de downloadlink op
+bijbelreis.nl zetten: Smart App Banner (`apple-itunes-app`) en een regel ‘App’ bij ‘Voor ouders en leiders’ in de atlas,
+een zin in Hulp (‘Werkt het zonder internet?’) en een blok ‘De app’ op de Over-pagina van de gemeente (alleen website). In
+de app zelf haalt `maak-webmap.mjs` die verwijzingen weg. De wijziging staat klaar als `appstore-link.patch` (zie hieronder)
+en gaat pas live als de app echt in de winkel staat.
+
+Toepassen: `git apply docs/bijbelreis-ios/appstore-link.patch`, daarna `node apps/ios/scripts/maak-webmap.mjs`,
+`node apps/ios/scripts/controleer-ios.mjs`, de tests, en uitrollen.
