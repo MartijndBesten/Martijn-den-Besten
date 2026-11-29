@@ -1237,7 +1237,13 @@
       "We maken steeds zichtbaar wat Bijbeltekst is, wat uit de preek komt, wat samenvatting is en wat uitleg of verwerking. AI schrijft nooit iets toe aan de predikant.",
       "Bijbelteksten zijn uit de Herziene Statenvertaling © Stichting HSV en Royal Jongbloed 2010–2017. Lees ook in uw eigen Bijbel.",
     ])]));
-    w.appendChild(blok("Privacy", [lijst([
+    if (APP) w.appendChild(blok("Privacy", [lijst([
+      "Je hebt geen account nodig. Er zijn geen cookies, geen advertenties en geen volgsoftware.",
+      "De app haalt de uitwerking van de preken op van bijbelreis.nl. Daarbij wordt niets over jou opgeslagen.",
+      "Aantekeningen, keuzes en ‘gedaan’-vinkjes blijven alleen op je eigen apparaat.",
+      "In de app kun je niets insturen. Kleurplaten insturen en het prikbord staan alleen op de website.",
+    ])]));
+    else w.appendChild(blok("Privacy", [lijst([
       "Je hebt geen account nodig en we gebruiken geen cookies voor bezoekers, geen advertenties en geen volgsoftware.",
       "Aantekeningen, keuzes en ‘gedaan’-vinkjes blijven alleen op je eigen apparaat.",
       "Kleurplaten insturen: alleen een foto van de tekening, zonder namen of personen. De foto wordt opnieuw opgeslagen zonder locatie- en toestelgegevens, eerst bekeken door de beheerder, en pas na goedkeuring getoond. Afgewezen foto's worden meteen gewist; niet beoordeelde inzendingen na 30 dagen; goedgekeurde na een jaar.",
