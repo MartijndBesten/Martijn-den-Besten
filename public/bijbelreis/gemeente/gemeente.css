@@ -503,6 +503,8 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 .boek-sectie { margin-bottom: 28px; }
 .boek-kop { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .prentenboek { background: #fdf8ec; border-radius: 28px; padding: clamp(12px, 2.2vw, 24px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 30px 60px -36px rgba(30, 27, 43, 0.6), inset 0 0 0 1px rgba(30, 27, 43, 0.06); position: relative; max-width: 980px; margin: 0 auto; }
+/* Op een laptop past het hele boek (balk, plaat, knoppen) in beeld: de breedte volgt de schermhoogte. */
+@media (min-width: 761px) { .prentenboek { max-width: min(980px, max(360px, calc((100svh - 330px) * 4 / 3 + 48px))); } }
 /* Bovenbalk: voorlezen (groot, rustig) en ‘lees mee’. Niets over de plaat heen. */
 .pb-balk { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .pb-voorlees { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 22px 0 8px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-weight: 650; font-size: 1.05rem; cursor: pointer; box-shadow: 0 10px 22px -14px rgba(30, 27, 43, 0.8); }
