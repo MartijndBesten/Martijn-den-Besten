@@ -475,6 +475,27 @@
       el("div", { klas: "rij" }, [veld("AI-dagbudget (neurons)", budget, "Gratis tegoed van het Cloudflare-account: 10.000 per dag, voor alle projecten samen. Plafond in de code: 9.000."), veld("AI-kleurplaten per dag", perDag), veld("Bewaartermijn goedgekeurde inzendingen (dagen)", bewaar)]),
       el("button", { type: "button", klas: "knop", tekst: "Limieten opslaan", onclick: function () { opslaan({ ai_dagbudget: +budget.value, ai_kleurplaat_per_dag: +perDag.value, bewaar_dagen: +bewaar.value }); } }),
     ]));
+    // Voorvertoningscode: bekijken zonder beheerrechten (ook in de iOS-app), bijvoorbeeld voor de predikant of jezelf op de telefoon.
+    var vm = el("div");
+    main.appendChild(el("section", { klas: "bh-kaart" }, [
+      el("h2", { tekst: "Voorvertoning delen" }),
+      el("p", { klas: "hint", tekst: "Met een voorvertoningscode kan iemand alles bekijken en uitproberen wat nog niet openbaar is, zonder beheerrechten. Werkt op de website (via de link) en in de iOS-app (Over deze site → Voorvertoning, of op de pagina ‘Binnenkort’). Een nieuwe code maakt de vorige ongeldig." }),
+      el("p", { tekst: i.voorbeeldcode_actief ? "Er is een code actief." : "Er is nu geen code actief." }),
+      el("div", { klas: "acties" }, [
+        el("button", { type: "button", klas: "knop", tekst: "Maak een nieuwe code", onclick: function () {
+          leeg(vm);
+          post("/voorbeeldcode", {}).then(function (j) {
+            data.instellingen.voorbeeldcode_actief = true;
+            vm.appendChild(melding("ok", "Nieuwe code (wordt maar één keer getoond):"));
+            vm.appendChild(el("p", {}, [el("strong", { klas: "code", tekst: j.code })]));
+            vm.appendChild(el("p", {}, ["Link: ", el("a", { href: j.link, target: "_blank", rel: "noopener", tekst: j.link })]));
+            vm.appendChild(el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Kopieer de link", onclick: function () { navigator.clipboard && navigator.clipboard.writeText(j.link); } }));
+          }, function (e) { vm.appendChild(melding("fout", e.message)); });
+        } }),
+        el("button", { type: "button", klas: "knop knop-zacht", tekst: "Code intrekken", onclick: function () { leeg(vm); post("/voorbeeldcode", { intrekken: true }).then(function () { data.instellingen.voorbeeldcode_actief = false; vm.appendChild(melding("ok", "De code werkt niet meer.")); }, function (e) { vm.appendChild(melding("fout", e.message)); }); } }),
+      ]),
+      vm,
+    ]));
     var huidig = el("input", { type: "password", autocomplete: "current-password" }), nieuw = el("input", { type: "password", autocomplete: "new-password" }), sm = el("div");
     main.appendChild(el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Beheersleutel wijzigen" }), el("div", { klas: "rij" }, [veld("Huidige sleutel", huidig), veld("Nieuwe sleutel (minstens 16 tekens)", nieuw, "Bijvoorbeeld vier losse woorden. Andere apparaten worden uitgelogd.")]), el("button", { type: "button", klas: "knop", tekst: "Wijzigen", onclick: function () { leeg(sm); post("/sleutel", { huidig: huidig.value, nieuw: nieuw.value }).then(function (j) { sm.appendChild(melding("ok", j.melding)); huidig.value = nieuw.value = ""; }, function (e) { sm.appendChild(melding("fout", e.message)); }); } }), sm]));
   }

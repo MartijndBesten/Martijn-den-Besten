@@ -19,9 +19,31 @@
   function bewaar(k, v) { try { if (v == null) localStorage.removeItem("gm:" + KERK + ":" + k); else localStorage.setItem("gm:" + KERK + ":" + k, v); } catch (e) { /* geen opslag */ } }
   function leesJson(k) { try { return JSON.parse(lees(k) || "null"); } catch (e) { return null; } }
 
+  // ---------- voorvertoningscode (lezen zonder beheerrechten; ook in de app) ----------
+  (function () {
+    var m = /[?&]voorbeeld=([A-Za-z0-9]{12,80})/.exec(location.search + "&" + (location.hash.split("?")[1] || ""));
+    if (!m) return;
+    bewaar("voorbeeld", m[1]);
+    if (!APP && history.replaceState) history.replaceState({}, "", location.pathname + location.hash);
+  })();
+  function code() { return lees("voorbeeld") || ""; }
+  function kop() { var h = { Accept: "application/json" }; if (code()) h["X-Voorbeeld"] = code(); return h; }
+  /** Afbeelding van de API; met voorvertoningscode erbij (een <img> kan geen kop meesturen). */
+  function beeld(pad) { return API + pad + (code() ? "?v=" + encodeURIComponent(code()) : ""); }
+  function codeVak(naVerwerking) {
+    var inp = el("input", { type: "text", id: "vbCode", autocomplete: "off", autocapitalize: "off", spellcheck: "false", value: code(), style: "min-height:48px;border-radius:12px;border:1.5px solid var(--lijn-sterk);padding:0 14px;font:inherit;width:min(100%,280px)" });
+    var meld = el("p", { klas: "klein", role: "status", "aria-live": "polite" });
+    return el("div", { klas: "codevak" }, [
+      el("label", { for: "vbCode", tekst: "Voorvertoningscode", style: "display:block;font-weight:650;margin-bottom:6px" }),
+      el("div", { klas: "held-knoppen" }, [inp, el("button", { type: "button", klas: "knop", tekst: "Gebruiken", onclick: function () { var v = inp.value.trim(); if (!/^[A-Za-z0-9]{12,80}$/.test(v)) { meld.textContent = "Deze code klopt niet."; return; } bewaar("voorbeeld", v); bewaar("cache:start", null); staat.start = null; staat.preken = {}; meld.textContent = "Code opgeslagen."; if (naVerwerking) naVerwerking(); } }),
+        code() ? el("button", { type: "button", klas: "knop knop-zacht", tekst: "Code wissen", onclick: function () { bewaar("voorbeeld", null); bewaar("cache:start", null); staat.start = null; staat.preken = {}; if (naVerwerking) naVerwerking(); } }) : null]),
+      meld,
+    ]);
+  }
+
   // ---------- gegevens ----------
   function haal(pad, cacheSleutel) {
-    return fetch(API + pad, { credentials: APP ? "omit" : "same-origin", headers: { Accept: "application/json" } })
+    return fetch(API + pad, { credentials: APP ? "omit" : "same-origin", headers: kop() })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.melding || "Fout"); e.status = r.status; throw e; } return j; }); })
       .then(function (j) { if (cacheSleutel) bewaar("cache:" + cacheSleutel, JSON.stringify(j)); return j; })
       .catch(function (e) {
@@ -31,7 +53,8 @@
       });
   }
   function stuur(pad, body) {
-    return fetch(API + pad, { method: "POST", credentials: APP ? "omit" : "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    var h = kop(); h["Content-Type"] = "application/json";
+    return fetch(API + pad, { method: "POST", credentials: APP ? "omit" : "same-origin", headers: h, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, melding: "Er ging iets mis." }; }).then(function (j) { if (!r.ok) throw new Error(j.melding || "Er ging iets mis."); return j; }); });
   }
   function preek(slug) {
@@ -100,10 +123,10 @@
 
   // ---------- hulp ----------
   var GROEPEN = {
-    kinderen: { naam: "Kinderen", sub: "Ontdek het verhaal, speel, kleur en bid.", beeld: "ster", tekst: "Het verhaal in plaatjes, spelletjes, een kleurplaat en een gebed." },
-    tieners: { naam: "Tieners", sub: "Kort, eerlijk en zonder omwegen.", beeld: "kompas", tekst: "Korte uitleg, echte vragen, een dilemma en een uitdaging voor deze week." },
-    volwassenen: { naam: "Volwassenen", sub: "De preek in twee minuten, en verder door de week.", beeld: "bijbel", tekst: "De kern in twee minuten, met vragen voor jezelf en voor aan tafel." },
-    verdieping: { naam: "Verdieping", sub: "Rustig en uitgebreid lezen, met de Schrift erbij.", beeld: "lantaarn", tekst: "Opbouw van de preek, Schriftverbanden en uitleg. Grote letters, ook om te printen." },
+    kinderen: { naam: "Kinderen", sub: "Ontdek het verhaal, speel, kleur en bid.", beeld: "ster", label: "Spelen en ontdekken", tekst: "Het verhaal in plaatjes, spelletjes, een kleurplaat en een gebed." },
+    tieners: { naam: "Tieners", sub: "Kort, eerlijk en zonder omwegen.", beeld: "kompas", label: "Kort en eerlijk", tekst: "Korte uitleg, echte vragen, een dilemma en een uitdaging voor deze week." },
+    volwassenen: { naam: "Volwassenen", sub: "De preek in twee minuten, en verder door de week.", beeld: "bijbel", label: "Lezen en doorpraten", tekst: "De kern in twee minuten, met vragen voor jezelf en voor aan tafel." },
+    verdieping: { naam: "Verdieping", sub: "Rustig en uitgebreid lezen, met de Schrift erbij.", beeld: "lantaarn", label: "Rustig verder lezen", tekst: "Opbouw van de preek, Schriftverbanden en uitleg. Grote letters, ook om te printen." },
   };
   var DIENST = { ochtend: "Ochtenddienst", middag: "Middagdienst", avond: "Avonddienst", extra: "Dienst" };
   function herkomst(soort, tekst) { return el("span", { klas: "herkomst " + soort, tekst: tekst }); }
@@ -142,15 +165,58 @@
   }
 
   // ---------- navigatie ----------
+  var ONDERDELEN = [["", "Start"], ["kinderen", "Kinderen"], ["tieners", "Tieners"], ["volwassenen", "Volwassenen"], ["verdieping", "Verdieping"], ["woensdag", "Even stilstaan"], ["reis", "De reis"], ["kleurplaat", "Kleurplaat"], ["prikbord", "Prikbord"]];
+  var menuKnop = document.getElementById("menuKnop"), menuPaneel = document.getElementById("menuPaneel");
+  function sluitMenu(focus) {
+    if (!menuPaneel || menuPaneel.hidden) return;
+    menuPaneel.hidden = true; menuKnop.setAttribute("aria-expanded", "false"); document.documentElement.classList.remove("menu-open");
+    if (focus) menuKnop.focus();
+  }
+  if (menuKnop && menuPaneel) {
+    menuKnop.addEventListener("click", function () {
+      if (!menuPaneel.hidden) return sluitMenu(false);
+      menuPaneel.hidden = false; menuKnop.setAttribute("aria-expanded", "true"); document.documentElement.classList.add("menu-open");
+      var eerste = menuPaneel.querySelector('[aria-current="page"]') || menuPaneel.querySelector("a"); if (eerste) eerste.focus();
+    });
+    menuPaneel.addEventListener("click", function (e) { if (e.target.closest("a") || e.target === menuPaneel) sluitMenu(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") sluitMenu(true); });
+    window.addEventListener("resize", function () { if (window.innerWidth > 760) sluitMenu(false); });
+  }
   function tekenNav(huidig) {
     var n = document.getElementById("nav");
     leeg(n);
-    [["", "Start"], ["kinderen", "Kinderen"], ["tieners", "Tieners"], ["volwassenen", "Volwassenen"], ["verdieping", "Verdieping"], ["woensdag", "Even stilstaan"], ["reis", "De reis"], ["kleurplaat", "Kleurplaat"], ["prikbord", "Prikbord"]].forEach(function (x) {
-      if (x[0] === "prikbord" && staat.start && !staat.start.kerk.prikbord_open && !staat.start.kerk.inzenden_open) return;
+    var actief = function (x) { return huidig === x || (x && huidig.indexOf(x + "/") === 0); };
+    var zichtbaar = ONDERDELEN.filter(function (x) { return !(x[0] === "prikbord" && staat.start && !staat.start.kerk.prikbord_open && !staat.start.kerk.inzenden_open); });
+    zichtbaar.forEach(function (x) {
       var a = nav(x[0], x[1]);
-      if (huidig === x[0] || (x[0] && huidig.indexOf(x[0] + "/") === 0)) a.setAttribute("aria-current", "page");
+      if (actief(x[0])) a.setAttribute("aria-current", "page");
       n.appendChild(a);
     });
+    // Mobiel menu: de vier groepen als tegels, daarna de rest als lijst. Alles in één oogopslag, niets buiten beeld.
+    if (!menuPaneel) return;
+    leeg(menuPaneel); sluitMenu(false); menuKnop.hidden = false;
+    var slug = (huidig.split("/")[1]) || "";
+    var binnen = el("div", { klas: "wrap" });
+    binnen.appendChild(el("p", { klas: "menu-kop", tekst: "Deze zondag" }));
+    var tegels = el("div", { klas: "menu-groepen" });
+    Object.keys(GROEPEN).forEach(function (g) {
+      var doel = g + (slug && /^(kinderen|tieners|volwassenen|verdieping|preek)\//.test(huidig) ? "/" + slug : "");
+      var med = el("span", { klas: "menu-beeld", "aria-hidden": "true" }); med.innerHTML = GM.teken.motief(GROEPEN[g].beeld, "kleur");
+      var a = el("a", { href: link(doel), "data-nav": doel, "data-groep": g }, [med, el("span", { tekst: GROEPEN[g].naam })]);
+      if (actief(g)) a.setAttribute("aria-current", "page");
+      tegels.appendChild(a);
+    });
+    binnen.appendChild(tegels);
+    binnen.appendChild(el("p", { klas: "menu-kop", tekst: "Samen verder" }));
+    var lijstje = el("ul", { klas: "menu-lijst" });
+    zichtbaar.forEach(function (x) {
+      if (GROEPEN[x[0]]) return;
+      var a = nav(x[0], x[1]);
+      if (actief(x[0])) a.setAttribute("aria-current", "page");
+      lijstje.appendChild(el("li", {}, [a]));
+    });
+    binnen.appendChild(lijstje);
+    menuPaneel.appendChild(binnen);
   }
 
   // ---------- start ----------
@@ -161,8 +227,13 @@
       var balk = document.getElementById("voorbeeldbalk");
       if (j.voorbeeld) {
         balk.hidden = false; leeg(balk);
-        balk.appendChild(document.createTextNode(j.openbaar ? "Je bent ingelogd als beheerder: je ziet ook inhoud die nog niet is gepubliceerd. " : "Voorvertoning: deze omgeving is nog niet openbaar. Alleen jij (beheerder) ziet dit. "));
-        if (!APP) balk.appendChild(el("a", { href: BASIS + "/beheer", tekst: "Naar het beheer" }));
+        if (j.beheerder) {
+          balk.appendChild(document.createTextNode(j.openbaar ? "Je bent ingelogd als beheerder: je ziet ook inhoud die nog niet is gepubliceerd. " : "Voorvertoning: deze omgeving is nog niet openbaar. Alleen jij (beheerder) ziet dit. "));
+          if (!APP) balk.appendChild(el("a", { href: BASIS + "/beheer", tekst: "Naar het beheer" }));
+        } else {
+          balk.appendChild(document.createTextNode("Voorvertoning met code: je ziet ook inhoud die nog niet openbaar is. "));
+          balk.appendChild(el("a", { href: link("over"), "data-nav": "over", tekst: "Code beheren" }));
+        }
       }
       if (j._offline) { balk.hidden = false; balk.textContent = "Je bent offline. Je ziet wat eerder is geladen."; }
       return j;
@@ -244,15 +315,26 @@
     zw.appendChild(pk);
     f.appendChild(zondag);
 
-    // Vier ingangen
-    var ing = el("section", { klas: "sectie", style: "padding-top:0", "aria-labelledby": "kopIngang" }, [el("div", { klas: "wrap" }, [el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: "Voor iedereen" }), el("h2", { id: "kopIngang", tekst: "Kies je eigen ingang" })]), el("p", { tekst: "Dezelfde preek, op je eigen niveau. Je hebt geen account nodig." })])])]);
-    var grid = el("div", { klas: "ingangen" });
-    Object.keys(GROEPEN).forEach(function (g) {
+    // Vier ingangen als reisroute: vier haltes langs één weg, in de sfeer van het hoofdbeeld.
+    var ing = el("section", { klas: "route", "aria-labelledby": "kopIngang" });
+    var rw = el("div", { klas: "wrap" });
+    rw.appendChild(el("div", { klas: "route-kop" }, [el("span", { klas: "boventitel", tekst: "Voor iedereen, op je eigen niveau" }), el("h2", { id: "kopIngang", tekst: "Kies hoe je meereist" }), el("p", { tekst: "Dezelfde preek, vier manieren om hem te ontdekken. Je hebt geen account nodig." })]));
+    var weg = el("ol", { klas: "route-weg" });
+    weg.innerHTML = '<svg class="route-lijn" viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 160 C 120 160, 140 60, 250 70 S 400 170, 500 150 S 650 50, 750 70 S 900 170, 1010 120" /></svg>';
+    Object.keys(GROEPEN).forEach(function (g, n) {
       var G = GROEPEN[g], doel = g + (week[0] ? "/" + week[0].slug : "");
-      var b = el("span", { klas: "ingang-beeld", "aria-hidden": "true" }); b.innerHTML = GM.teken.motief(G.beeld, "kleur");
-      grid.appendChild(el("a", { klas: "ingang", href: link(doel), "data-nav": doel, "data-groep": g }, [b, el("span", {}, [el("h3", { tekst: G.naam }), el("p", { tekst: G.tekst }), el("span", { klas: "pijl", tekst: "Open " + G.naam.toLowerCase() + " →" })])]));
+      var med = el("span", { klas: "route-medaillon", "aria-hidden": "true" }); med.innerHTML = GM.teken.motief(G.beeld, "kleur");
+      weg.appendChild(el("li", { klas: "route-stop", "data-groep": g, style: "--i:" + n }, [el("a", { href: link(doel), "data-nav": doel }, [
+        med,
+        el("span", { klas: "route-nr", tekst: G.label }),
+        el("span", { klas: "route-naam", tekst: G.naam }),
+        el("span", { klas: "route-tekst", tekst: G.tekst }),
+        el("span", { klas: "route-ga", tekst: "Reis mee →" }),
+      ])]));
     });
-    ing.firstChild.appendChild(grid);
+    rw.appendChild(weg);
+    ing.appendChild(sterrenVeld());
+    ing.appendChild(rw);
     f.appendChild(ing);
 
     // Woensdag
@@ -282,7 +364,12 @@
     var kb = el("div", { klas: "tegel-beeld", "aria-hidden": "true" }); kb.innerHTML = GM.teken.svg(GM.teken.scene({ woorden: ["licht", "kerk", "familie", "sterren"], breedte: 800, hoogte: 450, modus: "lijn" }), 800, 450, "lijn");
     twee.appendChild(el("a", { klas: "tegel", href: link("kleurplaat"), "data-nav": "kleurplaat" }, [kb, el("div", { klas: "tegel-tekst" }, [el("h3", { tekst: "Maak je eigen kleurplaat" }), el("p", { tekst: "Kies woorden uit de preek en maak een kleurplaat om te printen." })])]));
     if (staat.start.kerk.prikbord_open || staat.start.kerk.inzenden_open) {
-      var pb = el("div", { klas: "tegel-beeld", "aria-hidden": "true", style: "background:#d8c3a2" }); pb.innerHTML = '<svg viewBox="0 0 800 450"><g fill="#fff" stroke="rgba(0,0,0,.15)"><rect x="120" y="70" width="170" height="220" transform="rotate(-4 205 180)"/><rect x="320" y="110" width="170" height="220" transform="rotate(3 405 220)"/><rect x="520" y="60" width="170" height="220" transform="rotate(-2 605 170)"/></g><g fill="#b5523b"><circle cx="205" cy="70" r="9"/><circle cx="405" cy="108" r="9"/><circle cx="605" cy="58" r="9"/></g></svg>';
+      var pb = el("div", { klas: "tegel-beeld prikbord-tegel", "aria-hidden": "true" });
+      [["regenboog", "ark", "duif"], ["kaarsen", "sterren"], ["familie", "huis", "zon"]].forEach(function (w, n) {
+        var lijst = el("span", { klas: "mini-lijst", style: "--d:" + [-4, 3, -2][n] + "deg" });
+        lijst.innerHTML = GM.teken.svg(GM.teken.scene({ woorden: w, breedte: 300, hoogte: 400, modus: "kleur", kaarsen: 2 }), 300, 400, "kleur");
+        pb.appendChild(lijst);
+      });
       twee.appendChild(el("a", { klas: "tegel", href: link("prikbord"), "data-nav": "prikbord" }, [pb, el("div", { klas: "tegel-tekst" }, [el("h3", { tekst: "Het prikbord" }), el("p", { tekst: staat.start.kerk.prikbord_open ? "Bekijk de ingekleurde platen van de gemeente, of stuur je eigen tekening in." : "Stuur je ingekleurde plaat in. Het prikbord gaat binnenkort open." })])]));
     }
     kp.firstChild.appendChild(twee);
@@ -292,14 +379,27 @@
 
   // ---------- kerkelijk jaar: pad ----------
   var KLEUR = { paars: "#8b6bb8", wit: "#f4ead0", groen: "#7d9a5b", rood: "#c4574a", zwart: "#6c6672" };
-  function jaarPad(volledig) {
+  function jaarPad(volledig, staand, venster) {
     var vandaag = K.vandaag(), y = K.jaarVan(vandaag);
     var eigen = staat.start.periodes || [];
     var zondagen = K.zondagen(y, eigen);
     var preken = staat.start.preken || [];
-    var W = volledig ? 1400 : 1100, H = volledig ? 380 : 210, n = zondagen.length;
-    var stap = (W - 130) / (n - 1);
-    var pts = zondagen.map(function (z, i) { var x = 70 + i * stap; var yy = H / 2 + Math.sin(i / 3.2) * (H * 0.22); return { x: x, y: yy, z: z }; });
+    var n = zondagen.length, W, H, pts;
+    if (venster) {
+      // Telefoon, startpagina: alleen de komende weken rond vandaag, groot genoeg om te lezen.
+      var nuI = 0; zondagen.forEach(function (z, i) { if (z.datum <= vandaag) nuI = i; });
+      var van = Math.max(0, Math.min(nuI - 1, n - 12)), tot = Math.min(n, van + 12);
+      W = 420; H = 230; var st = (W - 100) / (tot - van - 1);
+      pts = zondagen.slice(van, tot).map(function (z, j) { var i = van + j; return { x: 54 + j * st, y: H / 2 + Math.sin(i / 3.2) * (H * 0.2), z: z }; });
+    } else if (staand) {
+      // Telefoon: de weg loopt van boven naar beneden; namen rechts, ‘Hier zijn we’ links. Niets valt buiten beeld.
+      W = 360; var stapY = 24; H = 60 + (n - 1) * stapY + 40;
+      pts = zondagen.map(function (z, i) { return { x: 150 + Math.sin(i / 3.2) * 34, y: 40 + i * stapY, z: z }; });
+    } else {
+      W = volledig ? 1400 : 1100; H = volledig ? 380 : 210;
+      var stap = (W - 130) / (n - 1);
+      pts = zondagen.map(function (z, i) { return { x: 70 + i * stap, y: H / 2 + Math.sin(i / 3.2) * (H * 0.22), z: z }; });
+    }
     var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="group" aria-label="De reis door het kerkelijk jaar ' + y + "–" + (y + 1) + '">';
     // pad per periode
     for (var i = 0; i < pts.length - 1; i++) {
@@ -309,31 +409,46 @@
       s += '<path d="M' + pts[i].x.toFixed(1) + " " + pts[i].y.toFixed(1) + " L" + pts[i + 1].x.toFixed(1) + " " + pts[i + 1].y.toFixed(1) + '" stroke="' + k + '" stroke-width="' + (volledig ? 7 : 6) + '" stroke-linecap="round" opacity="' + (voorbij ? 1 : 0.45) + '"' + (voorbij ? "" : ' stroke-dasharray="2 10"') + "/>";
     }
     // periodenamen
-    var gezien = {}, laatste = [-999, -999, -999];
+    var gezien = {}, laatste = [-999, -999, -999], laatsteY = -999;
     pts.forEach(function (p) {
       var per = K.periodeOp(p.z.datum, eigen);
       if (!per || gezien[per.naam]) return;
       gezien[per.naam] = 1;
       if (per.sleutel === "goede-vrijdag" || per.sleutel === "eeuwigheid") return;
+      if (staand) {
+        var ly = Math.max(p.y + 6, laatsteY + 22); laatsteY = ly;
+        s += '<text x="222" y="' + ly.toFixed(0) + '" fill="rgba(255,250,235,.9)" font-family="Instrument Serif, Georgia, serif" font-size="19">' + per.naam + "</text>";
+        return;
+      }
       // Drie regels (boven, onder, verder onder): elk label op de eerste regel waar het niet botst.
       var breedte = per.naam.length * (volledig ? 10 : 8.5) + 16, rij = 0;
       while (rij < 2 && p.x - laatste[rij] < breedte) rij++;
       laatste[rij] = p.x;
-      var y = rij === 0 ? p.y - (volledig ? 30 : 24) : p.y + (volledig ? 48 : 38) + (rij === 2 ? (volledig ? 26 : 22) : 0);
-      s += '<text x="' + p.x.toFixed(0) + '" y="' + y.toFixed(0) + '" fill="rgba(255,250,235,.88)" font-family="Instrument Serif, Georgia, serif" font-size="' + (volledig ? 22 : 18) + '">' + per.naam + "</text>";
+      var ty = rij === 0 ? p.y - (volledig ? 30 : 24) : p.y + (volledig ? 48 : 38) + (rij === 2 ? (volledig ? 26 : 22) : 0);
+      s += '<text x="' + p.x.toFixed(0) + '" y="' + ty.toFixed(0) + '"' + (p.x > W - 90 ? ' text-anchor="end"' : "") + ' fill="rgba(255,250,235,.88)" font-family="Instrument Serif, Georgia, serif" font-size="' + (volledig ? 22 : 18) + '">' + per.naam + "</text>";
     });
-    // etappes
+    // Telefoon: maandnamen links als houvast.
+    if (staand) {
+      var MND = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"], vorige = "";
+      pts.forEach(function (p) { var m = p.z.datum.slice(5, 7); if (m !== vorige) { vorige = m; if (p.z.datum <= vandaag && K.plus(p.z.datum, 7) > vandaag) return; s += '<text x="18" y="' + (p.y + 4).toFixed(0) + '" fill="rgba(255,250,235,.5)" font-size="12" font-family="Geist, system-ui, sans-serif">' + MND[+m - 1] + "</text>"; } });
+    }
+    // preken op de weg
     pts.forEach(function (p) {
       var hier = preken.filter(function (x) { return x.datum === p.z.datum; });
       var nu = p.z.datum <= vandaag && K.plus(p.z.datum, 7) > vandaag;
+      var r = staand ? 10 : volledig ? 12 : 10;
       if (hier.length) {
         hier.forEach(function (pr, j) {
           var dx = hier.length > 1 ? (j ? 9 : -9) : 0;
           var href = link("preek/" + pr.slug);
-          s += '<a href="' + href + '" data-nav="preek/' + pr.slug + '" class="etappe"><title>' + K.lang(pr.datum) + " · " + (DIENST[pr.dienst] || "") + ": " + esc(pr.titel) + '</title><circle cx="' + (p.x + dx).toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (volledig ? 12 : 10) + '" fill="#d4a94b" stroke="#fff7e0" stroke-width="2.5"/></a>';
+          s += '<a href="' + href + '" data-nav="preek/' + pr.slug + '" class="preekstip"><title>' + K.lang(pr.datum) + " · " + (DIENST[pr.dienst] || "") + ": " + esc(pr.titel) + '</title><circle cx="' + (p.x + dx).toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="#d4a94b" stroke="#fff7e0" stroke-width="2.5"/></a>';
         });
       } else s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (p.z.datum.slice(5) === "12-25" ? 6 : 3.5) + '" fill="rgba(255,250,235,.7)"/>';
-      if (nu) s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (volledig ? 22 : 18) + '" fill="none" stroke="#fff7e0" stroke-width="2" stroke-dasharray="4 5"/><text x="' + p.x.toFixed(0) + '" y="' + (p.y + (volledig ? 44 : 36)).toFixed(0) + '" fill="#fff7e0" text-anchor="middle" font-size="' + (volledig ? 16 : 14) + '" font-family="Geist, system-ui, sans-serif">Hier zijn we</text>';
+      if (nu) {
+        s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (volledig || staand ? 20 : 18) + '" fill="none" stroke="#fff7e0" stroke-width="2" stroke-dasharray="4 5"/>';
+        if (staand) s += '<text x="' + (p.x - 30).toFixed(0) + '" y="' + (p.y + 5).toFixed(0) + '" fill="#fff7e0" text-anchor="end" font-size="14" font-family="Geist, system-ui, sans-serif">Hier zijn we</text>';
+        else s += '<text x="' + p.x.toFixed(0) + '" y="' + (p.y + (volledig ? 44 : 36)).toFixed(0) + '" fill="#fff7e0" text-anchor="middle" font-size="' + (volledig ? 16 : 14) + '" font-family="Geist, system-ui, sans-serif">Hier zijn we</text>';
+      }
     });
     // Kerst
     var kerst = pts.filter(function (p) { return p.z.datum >= (y + "-12-25"); })[0];
@@ -342,8 +457,9 @@
   }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function jaarPadKlein() {
-    var d = el("div", { klas: "reispad" });
-    d.innerHTML = jaarPad(false);
+    var smal = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+    var d = el("div", { klas: "reispad" + (smal ? " venster" : "") });
+    d.innerHTML = jaarPad(false, false, smal);
     d.appendChild(el("div", { klas: "reispad-legenda" }, [el("span", { style: "--k:#d4a94b", tekst: "Preek (tik om te openen)" }), el("span", { style: "--k:#8b6bb8", tekst: "Advent en lijdenstijd" }), el("span", { style: "--k:#f4ead0", tekst: "Kerst en Pasen" }), el("span", { style: "--k:#7d9a5b", tekst: "Gewone tijd" }), el("span", { style: "--k:#c4574a", tekst: "Pinksteren" })]));
     return d;
   }
@@ -364,6 +480,13 @@
       k.firstChild.appendChild(keuze);
     }
     if (extra) k.firstChild.appendChild(extra);
+    // Eigen tafereel per doelgroep in de kop (decoratief).
+    var TAFEREEL = { kinderen: ["kaarsen", "sterren", "maan", "kerk"], tieners: ["weg", "stad", "sterren"], volwassenen: ["tafel", "lantaarn", "maan", "huis"], verdieping: ["bijbel", "licht", "sterren"] };
+    if (G && TAFEREEL[groep]) {
+      var tb = el("div", { klas: "kop-beeld", "aria-hidden": "true" });
+      tb.innerHTML = GM.teken.svg(GM.teken.scene({ woorden: TAFEREEL[groep], breedte: 700, hoogte: 420, modus: "kleur", kaarsen: 1, horizon: 0.62 }), 700, 420, "kleur");
+      k.appendChild(tb);
+    }
     return k;
   }
 
@@ -411,6 +534,39 @@
     return b;
   }
 
+  /** Prentenboek: één bladzijde tegelijk, met bladeren (knoppen, pijltjes, vegen). Alle tekst blijft voorleesbaar. */
+  function prentenboek(delen) {
+    var i = 0;
+    var boek = el("div", { klas: "prentenboek", role: "region", "aria-roledescription": "prentenboek", "aria-label": "Het verhaal" });
+    var bladen = el("div", { klas: "pb-bladen" });
+    delen.forEach(function (deel, n) {
+      var bd = el("div", { klas: "pb-plaat" }); bd.innerHTML = GM.teken.plaat(deel.beeld || "sterren", { breedte: 800, hoogte: 600, kaarsen: 1, label: "Plaat bij bladzijde " + (n + 1) });
+      bladen.appendChild(el("figure", { klas: "pb-blad", "aria-hidden": n ? "true" : "false", "data-n": n }, [bd, el("figcaption", {}, [el("span", { klas: "pb-nr", tekst: n + 1 + "" }), el("p", { tekst: deel.tekst })])]));
+    });
+    var vorige = el("button", { type: "button", klas: "pb-knop", "aria-label": "Vorige bladzijde", tekst: "‹" });
+    var volgende = el("button", { type: "button", klas: "pb-knop", "aria-label": "Volgende bladzijde", tekst: "›" });
+    var stippen = el("div", { klas: "pb-stippen", "aria-hidden": "true" });
+    delen.forEach(function () { stippen.appendChild(el("span")); });
+    var status = el("p", { klas: "pb-status", role: "status", "aria-live": "polite" });
+    function ga(n) {
+      i = Math.max(0, Math.min(delen.length - 1, n));
+      [].forEach.call(bladen.children, function (b, k) { b.classList.toggle("nu", k === i); b.classList.toggle("voor", k < i); b.setAttribute("aria-hidden", String(k !== i)); });
+      [].forEach.call(stippen.children, function (st, k) { st.classList.toggle("nu", k === i); });
+      vorige.disabled = i === 0; volgende.disabled = i === delen.length - 1;
+      status.textContent = "Bladzijde " + (i + 1) + " van " + delen.length;
+    }
+    vorige.addEventListener("click", function () { ga(i - 1); });
+    volgende.addEventListener("click", function () { ga(i + 1); });
+    boek.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") { ga(i + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { ga(i - 1); e.preventDefault(); } });
+    var x0 = null;
+    bladen.addEventListener("pointerdown", function (e) { x0 = e.clientX; });
+    bladen.addEventListener("pointerup", function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) ga(i + (dx < 0 ? 1 : -1)); });
+    boek.appendChild(bladen);
+    boek.appendChild(el("div", { klas: "pb-bediening" }, [vorige, el("div", {}, [stippen, status]), volgende]));
+    ga(0);
+    return boek;
+  }
+
   function kinderen(p) {
     var i = p.inhoud, k = (i.groepen && i.groepen.kinderen) || {};
     var niv = staat.niveau === "jong" ? "jong" : "oud";
@@ -423,13 +579,9 @@
     f.appendChild(kopVoor(p, "kinderen", keuze));
     var w = el("div", { klas: "wrap inhoud" });
     if (d.titel) w.appendChild(el("h2", { tekst: d.titel }));
-    var verhaal = el("div", { klas: "verhaal" });
-    (d.verhaal || []).forEach(function (deel, n) {
-      var bd = el("div", { klas: "verhaal-beeld" }); bd.innerHTML = GM.teken.plaat(deel.beeld || "sterren", { breedte: 800, hoogte: 600, kaarsen: 1, label: "Plaat bij deel " + (n + 1) + " van het verhaal" });
-      verhaal.appendChild(el("div", { klas: "verhaal-deel" }, [bd, el("p", { klas: "verhaal-tekst", tekst: deel.tekst })]));
-    });
+    var verhaal = prentenboek(d.verhaal || []);
     var vk = voorleesKnop(function () { return (d.verhaal || []).map(function (x) { return x.tekst; }).join(" "); });
-    w.appendChild(blok("", [herkomst("verwerking", "Het verhaal, verteld voor kinderen"), vk, el("div", { style: "height:12px" }), verhaal], "", null));
+    w.appendChild(el("section", { klas: "boek-sectie" }, [el("div", { klas: "boek-kop" }, [herkomst("verwerking", "Het verhaal, verteld voor kinderen"), vk]), verhaal]));
     if (d.kern) w.appendChild(blok("Wat leren we?", [el("p", { klas: "kern", tekst: d.kern })]));
     if (d.onthoudtekst) w.appendChild(blok("Om te onthouden", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(d.onthoudtekst)], "onthoud"));
     var acts = activiteitenBlok(d.activiteiten, { niveau: niv, titel: "Spelletjes en opdrachten" });
@@ -444,44 +596,84 @@
     return f;
   }
 
+  // Korter in de eerste instantie: eerst één à twee zinnen, met ‘Lees meer’ voor wie verder wil.
+  function zinnen(t) { return (String(t || "").match(/[^.!?…]+[.!?…]+[’”"']?\s*|[^.!?…]+$/g) || []).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function kort(tekst, aantal, klas, knopTekst) {
+    var z = zinnen(tekst), n = aantal || 2;
+    var d = el("div", { klas: "kortlees " + (klas || "") });
+    if (z.length <= n) { d.appendChild(el("p", { tekst: String(tekst) })); return d; }
+    var p1 = el("p", { tekst: z.slice(0, n).join(" ") + " " });
+    var rest = el("span", { klas: "kortlees-rest", hidden: true, tekst: z.slice(n).join(" ") });
+    p1.appendChild(rest);
+    var b = el("button", { type: "button", klas: "leesmeer", "aria-expanded": "false", tekst: knopTekst || "Lees meer" });
+    b.addEventListener("click", function () { var open = rest.hidden; rest.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Minder" : (knopTekst || "Lees meer"); });
+    d.appendChild(p1); d.appendChild(b);
+    return d;
+  }
+
   function tieners(p) {
     var t = (p.inhoud.groepen && p.inhoud.groepen.tieners) || {};
     var f = document.createDocumentFragment();
     f.appendChild(kopVoor(p, "tieners"));
-    var w = el("div", { klas: "wrap inhoud smal" });
-    if (t.intro) w.appendChild(blok("", [herkomst("verwerking", "In het kort"), el("p", { klas: "leeskolom", tekst: t.intro }), t.kern ? el("p", { klas: "kern", tekst: t.kern }) : null]));
+    var w = el("div", { klas: "wrap inhoud smal tienerpagina" });
+    // 1. Blikvanger: de kern in één zin, groot; de uitleg kort met ‘Lees meer’.
+    if (t.kern || t.intro) {
+      var kb0 = el("div", { klas: "t-kompas", "aria-hidden": "true" }); kb0.innerHTML = GM.teken.motief("kompas", "kleur");
+      w.appendChild(el("section", { klas: "t-blikvanger" }, [kb0, el("span", { klas: "t-label", tekst: "Deze week in één zin" }), t.kern ? el("p", { klas: "t-kern", tekst: t.kern }) : null, t.intro ? kort(t.intro, 2, "t-intro") : null, herkomst("verwerking", "Verwerking van de preek")]));
+    }
+    // 2. Kies eerlijk: kleurtegels.
     if (t.keuze) {
       var opgeslagen = lees("keuze:" + p.slug);
-      var kb = el("section", { klas: "blok keuzeblok" }, [herkomst("verwerking", "Kies eerlijk – niemand ziet je antwoord"), el("h2", { tekst: t.keuze.vraag })]);
+      var kb = el("section", { klas: "blok keuzeblok t-keuze" }, [el("span", { klas: "t-label", tekst: "Kies eerlijk · niemand ziet je antwoord" }), el("h2", { tekst: t.keuze.vraag })]);
       var opties = el("div", { klas: "opties", role: "group" }), reactie = el("div", { klas: "reactie", role: "status", "aria-live": "polite" });
       t.keuze.opties.forEach(function (o, n) {
-        var b = el("button", { type: "button", klas: "optie", "aria-pressed": String(String(n) === opgeslagen), tekst: o.tekst });
+        var b = el("button", { type: "button", klas: "optie", "data-kleur": String(n % 4), "aria-pressed": String(String(n) === opgeslagen) }, [el("span", { klas: "optie-letter", "aria-hidden": "true", tekst: "ABCD".charAt(n) }), el("span", { tekst: o.tekst })]);
         b.addEventListener("click", function () {
           [].forEach.call(opties.children, function (x) { x.setAttribute("aria-pressed", "false"); });
           b.setAttribute("aria-pressed", "true"); bewaar("keuze:" + p.slug, String(n));
-          leeg(reactie); reactie.appendChild(el("p", { tekst: o.reactie })); if (t.keuze.afsluiting) reactie.appendChild(el("p", { tekst: t.keuze.afsluiting, style: "font-weight:600" }));
+          leeg(reactie); reactie.appendChild(kort(o.reactie, 1)); if (t.keuze.afsluiting) reactie.appendChild(el("p", { klas: "t-afsluiting", tekst: t.keuze.afsluiting }));
         });
         opties.appendChild(b);
       });
       kb.appendChild(opties); kb.appendChild(reactie);
-      kb.appendChild(el("p", { klas: "klein", tekst: "Je keuze blijft alleen op dit apparaat. Het gaat niet om goed of fout, maar om nadenken." }));
+      kb.appendChild(el("p", { klas: "klein", tekst: "Je keuze blijft alleen op dit apparaat." }));
       w.appendChild(kb);
       if (opgeslagen !== null && t.keuze.opties[+opgeslagen]) setTimeout(function () { opties.children[+opgeslagen].click(); }, 0);
     }
-    if (t.dilemma) w.appendChild(blok("Wat zou jij doen?", [herkomst("verwerking", "Dilemma"), el("p", { tekst: t.dilemma.situatie }), el("p", { tekst: t.dilemma.vraag, style: "font-weight:650" }), el("details", { klas: "vraag" }, [el("summary", { tekst: "Om over na te denken" }), el("div", { klas: "antwoord" }, [lijst(t.dilemma.gedachten)])])]));
+    // 3. Dilemma als gesprek.
+    if (t.dilemma) {
+      var gedachten = el("div", { klas: "t-gedachten", hidden: true }, (t.dilemma.gedachten || []).map(function (g, n) { return el("div", { klas: "bel bel-uitleg", style: "--i:" + n }, [kort(g, 1)]); }));
+      var dk = el("button", { type: "button", klas: "knop knop-zacht", "aria-expanded": "false", tekst: "Denk even mee" });
+      dk.addEventListener("click", function () { var open = gedachten.hidden; gedachten.hidden = !open; dk.setAttribute("aria-expanded", String(open)); dk.textContent = open ? "Verberg" : "Denk even mee"; });
+      w.appendChild(el("section", { klas: "blok t-dilemma" }, [el("span", { klas: "t-label", tekst: "Wat zou jij doen?" }), el("div", { klas: "gesprek" }, [
+        el("div", { klas: "bel bel-links" }, [kort(t.dilemma.situatie, 2)]),
+        el("div", { klas: "bel bel-rechts", tekst: t.dilemma.vraag }),
+      ]), dk, gedachten, herkomst("verwerking", "Dilemma")]));
+    }
+    // 4. Lastige vragen als kaarten om door te vegen.
     if (t.vragen && t.vragen.length) {
-      var vb = blok("Lastige vragen", [herkomst("verwerking", "Vragen en antwoorden uit de Bijbel")]);
-      t.vragen.forEach(function (v) { vb.appendChild(el("details", { klas: "vraag" }, [el("summary", { tekst: v.vraag }), el("div", { klas: "antwoord" }, [el("p", { tekst: v.antwoord }), v.refs && v.refs.length ? el("p", { klas: "klein", tekst: "Lees zelf: " + v.refs.join(" · ") }) : null])])); });
-      w.appendChild(vb);
+      var rail = el("div", { klas: "vraagkaarten", tabindex: "0", "aria-label": "Lastige vragen, veeg opzij voor de volgende" });
+      t.vragen.forEach(function (v, n) {
+        var ant = el("div", { klas: "vk-antwoord", hidden: true }, [kort(v.antwoord, 2), v.refs && v.refs.length ? el("p", { klas: "klein", tekst: "Lees zelf: " + v.refs.join(" · ") }) : null]);
+        var b = el("button", { type: "button", klas: "vk-knop", "aria-expanded": "false", tekst: "Wat zegt de Bijbel?" });
+        b.addEventListener("click", function () { var open = ant.hidden; ant.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Verberg antwoord" : "Wat zegt de Bijbel?"; kaart.classList.toggle("open", open); });
+        var kaart = el("article", { klas: "vraagkaart", "data-kleur": String(n % 4) }, [el("span", { klas: "vk-nr", tekst: (n + 1) + " / " + t.vragen.length }), el("h3", { tekst: v.vraag }), b, ant]);
+        rail.appendChild(kaart);
+      });
+      w.appendChild(el("section", { klas: "blok t-vragen" }, [el("span", { klas: "t-label", tekst: "Lastige vragen" }), el("h2", { tekst: "Vragen die je misschien ook hebt" }), t.vragen.length > 1 ? el("p", { klas: "klein", tekst: "Veeg opzij voor de volgende vraag." }) : null, rail, herkomst("verwerking", "Antwoorden uit de Bijbel")]));
     }
     var acts = activiteitenBlok(t.activiteiten, { niveau: "tiener", titel: "Test jezelf" });
     if (acts) w.appendChild(acts);
-    if (t.reflectie && t.reflectie.length) w.appendChild(blok("Voor jezelf", [herkomst("verwerking", "Reflectie"), lijst(t.reflectie)]));
+    if (t.reflectie && t.reflectie.length) {
+      w.appendChild(el("section", { klas: "blok t-reflectie" }, [el("span", { klas: "t-label", tekst: "Voor jezelf" }), el("ol", { klas: "t-reflectie-lijst" }, t.reflectie.map(function (r) { return el("li", { tekst: r }); }))]));
+    }
     if (t.uitdaging) {
       var gedaan = lees("uitdaging:" + p.slug) === "1";
       var cb = el("input", { type: "checkbox", id: "uitd" }); cb.checked = gedaan;
-      cb.addEventListener("change", function () { bewaar("uitdaging:" + p.slug, cb.checked ? "1" : null); });
-      w.appendChild(el("section", { klas: "blok uitdaging" }, [el("h2", { tekst: "Jouw uitdaging deze week" }), el("p", { tekst: t.uitdaging, style: "font-size:1.15rem" }), el("label", { for: "uitd" }, [cb, "Gedaan (alleen op dit apparaat bewaard)"])]));
+      var badge = el("div", { klas: "t-badge", "aria-hidden": "true" }); badge.innerHTML = GM.teken.motief("ster", "kleur");
+      var sec = el("section", { klas: "blok uitdaging t-uitdaging" + (gedaan ? " gedaan" : "") }, [badge, el("div", {}, [el("span", { klas: "t-label", tekst: "Jouw uitdaging deze week" }), kort(t.uitdaging, 1, "t-uitdaging-tekst"), el("label", { for: "uitd" }, [cb, "Gedaan! (alleen op dit apparaat)"])])]);
+      cb.addEventListener("change", function () { bewaar("uitdaging:" + p.slug, cb.checked ? "1" : null); sec.classList.toggle("gedaan", cb.checked); });
+      w.appendChild(sec);
     }
     w.appendChild(verantwoording(p));
     f.appendChild(w);
@@ -493,9 +685,15 @@
     var f = document.createDocumentFragment();
     f.appendChild(kopVoor(p, "volwassenen"));
     var w = el("div", { klas: "wrap inhoud smal" });
-    var sam = el("div", { klas: "leeskolom" }, String(i.samenvatting && i.samenvatting.kort || "").split(/\n\n+/).map(function (t) { return el("p", { tekst: t }); }));
+    var alinea = String(i.samenvatting && i.samenvatting.kort || "").split(/\n\n+/).filter(Boolean);
+    var sam = el("div", { klas: "leeskolom" }, alinea.map(function (t, n) { return el("p", { tekst: t, hidden: n > 0 ? true : null }); }));
+    if (alinea.length > 1) {
+      var mb = el("button", { type: "button", klas: "leesmeer", "aria-expanded": "false", tekst: "Lees de hele samenvatting" });
+      mb.addEventListener("click", function () { var open = mb.getAttribute("aria-expanded") !== "true"; [].forEach.call(sam.children, function (x, n) { if (n > 0 && x.tagName === "P") x.hidden = !open; }); mb.setAttribute("aria-expanded", String(open)); mb.textContent = open ? "Minder" : "Lees de hele samenvatting"; });
+      sam.appendChild(mb);
+    }
     var woorden = (i.samenvatting && i.samenvatting.kort || "").split(/\s+/).length;
-    w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: "Leestijd ongeveer " + Math.max(1, Math.round(woorden / 200)) + " minuten" }), voorleesKnop(sam), el("div", { style: "height:10px" }), sam]));
+    w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: "Leestijd ongeveer " + Math.max(1, Math.round(woorden / 200)) + " minuten" }), voorleesKnop(function () { return alinea.join(" "); }), el("div", { style: "height:10px" }), sam]));
     if (i.kerntekst) w.appendChild(blok("Kerntekst", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(i.kerntekst)]));
     var uit = (i.uitspraken || []).filter(function (u) { return u.herkomst === "predikant"; });
     if (uit.length) w.appendChild(blok("Om te onthouden", [herkomst("predikant", "Uit de preek")].concat(uit.map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))));
@@ -642,7 +840,7 @@
     thema(K.vandaag());
     var stand = lees("reisstand") || "jaar";
     var f = document.createDocumentFragment();
-    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · De reis"]), el("h1", { tekst: "De reis" }), el("p", { tekst: "Elke zondag is een etappe. Volg de preken door het kerkelijk jaar, of zie waar ze staan in de geschiedenis van Gods werk." })])]));
+    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · De reis"]), el("h1", { tekst: "De reis" }), el("p", { tekst: "Iedere zondag luisteren we naar Gods Woord. Ontdek hoe de preken met elkaar verbonden zijn, volg het kerkelijk jaar en ontdek de samenhang in de Bijbel." })])]));
     var w = el("div", { klas: "wrap inhoud" });
     var keuze = el("div", { klas: "reiskeuze", role: "group", "aria-label": "Weergave" });
     var vak = el("div");
@@ -650,8 +848,9 @@
       bewaar("reisstand", s); leeg(vak);
       [].forEach.call(keuze.children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-s") === s)); });
       if (s === "jaar") {
-        var pad = el("div", { klas: "jaarpad" }); pad.innerHTML = jaarPad(true); vak.appendChild(pad);
-        vak.appendChild(el("p", { klas: "klein", style: "margin-top:10px", tekst: "Schuif opzij om het hele jaar te zien. Gouden etappes zijn preken: tik om te openen. Zijn er twee diensten, dan staan er twee etappes naast elkaar." }));
+        var smal = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+        var pad = el("div", { klas: "jaarpad" + (smal ? " staand" : "") }); pad.innerHTML = jaarPad(true, smal); vak.appendChild(pad);
+        vak.appendChild(el("p", { klas: "klein", style: "margin-top:10px", tekst: (smal || !window.matchMedia("(max-width: 960px)").matches ? "" : "Schuif opzij om het hele jaar te zien. ") + "Iedere gouden stip is een preek: tik om te openen. Zijn er twee diensten, dan staan er twee stippen naast elkaar." }));
         // tekstversie per periode
         var preken = (staat.start.preken || []).slice().sort(function (a, b) { return a.datum < b.datum ? -1 : 1; });
         var groepen = {};
@@ -662,7 +861,7 @@
           groepen[k].forEach(function (p) { var serie = (staat.start.series || []).filter(function (s) { return s.id === p.serie_id; })[0]; ul.appendChild(el("li", {}, [nav("preek/" + p.slug, p.titel), " — " + K.lang(p.datum) + " (" + (DIENST[p.dienst] || "").toLowerCase() + ")" + (serie ? " · serie: " + serie.naam : "")])); });
           b.appendChild(ul); vak.appendChild(b);
         });
-        if (!preken.length) vak.appendChild(el("p", { tekst: "De eerste etappe verschijnt hier na de eerste publicatie." }));
+        if (!preken.length) vak.appendChild(el("p", { tekst: "Zodra de eerste preek is verschenen, ziet u hem hier staan." }));
       } else {
         var preken2 = staat.start.preken || [];
         var ol = el("ol", { klas: "tijdlijn" });
@@ -767,7 +966,7 @@
       acties.appendChild(el("button", { type: "button", klas: "knop knop-zacht", tekst: "Laat een tekening maken (proef)", onclick: function () {
         if (!gekozen.length) { meld.textContent = "Kies eerst een of meer woorden."; return; }
         meld.textContent = "De tekening wordt gemaakt. Dat duurt even…";
-        stuur("/kleurplaat/maak", { woorden: gekozen }).then(function (j) { return zwartWit(API + "/kleurplaat/" + j.id + ".jpg"); }).then(function (url) { ai = url; teken(); meld.textContent = "Klaar. Past hij niet goed? Kies ‘Andere variant’ voor een plaat uit de tekenset."; }).catch(function (e) { meld.textContent = e.message || "Het lukte nu niet. De tekenset werkt altijd."; });
+        stuur("/kleurplaat/maak", { woorden: gekozen }).then(function (j) { return zwartWit(beeld("/kleurplaat/" + j.id + ".jpg")); }).then(function (url) { ai = url; teken(); meld.textContent = "Klaar. Past hij niet goed? Kies ‘Andere variant’ voor een plaat uit de tekenset."; }).catch(function (e) { meld.textContent = e.message || "Het lukte nu niet. De tekenset werkt altijd."; });
       } }));
     }
     rechts.appendChild(el("h2", { tekst: "2. Je kleurplaat" }));
@@ -798,8 +997,8 @@
       });
       haal("/kleurplaten").then(function (j) {
         (j.kleurplaten || []).filter(function (k) { return !k.preek || k.preek === slug; }).forEach(function (k) {
-          var b = el("button", { type: "button", "aria-label": "Kleurplaat: " + k.titel }, [el("img", { src: API + "/kleurplaat/" + k.id + ".jpg", alt: "" })]);
-          b.addEventListener("click", function () { zwartWit(API + "/kleurplaat/" + k.id + ".jpg").then(function (u) { ai = u; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
+          var b = el("button", { type: "button", "aria-label": "Kleurplaat: " + k.titel }, [el("img", { src: beeld("/kleurplaat/" + k.id + ".jpg"), alt: "" })]);
+          b.addEventListener("click", function () { zwartWit(beeld("/kleurplaat/" + k.id + ".jpg")).then(function (u) { ai = u; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
           vb.appendChild(b);
         });
       }).catch(function () {});
@@ -829,7 +1028,7 @@
         var g = el("section", { klas: "pb-groep" }, [el("h3", { tekst: kop[0] + (kop[1] ? " · " + K.kort(kop[1]) : "") })]);
         var rij = el("div", { klas: "pb-rij" });
         groepen[k].forEach(function (t, n) {
-          var b = el("button", { type: "button", klas: "lijstje", style: "--draai:" + (((n * 7 + gi * 3) % 7) - 3) + "deg", "aria-label": "Bekijk tekening " + (n + 1) }, [el("img", { src: API + "/prikbord/" + t.id + ".jpg", alt: "Ingekleurde plaat", loading: "lazy" })]);
+          var b = el("button", { type: "button", klas: "lijstje", style: "--draai:" + (((n * 7 + gi * 3) % 7) - 3) + "deg", "aria-label": "Bekijk tekening " + (n + 1) }, [el("img", { src: beeld("/prikbord/" + t.id + ".jpg"), alt: "Ingekleurde plaat", loading: "lazy" })]);
           b.addEventListener("click", function () { detail(t); });
           rij.appendChild(b);
         });
@@ -859,7 +1058,7 @@
     var d = document.getElementById("detail");
     leeg(d);
     var meld = el("span", { role: "status", "aria-live": "polite", klas: "klein" });
-    d.appendChild(el("img", { src: API + "/prikbord/" + t.id + ".jpg", alt: "Ingekleurde plaat" + (t.titel ? " bij de preek ‘" + t.titel + "’" : "") }));
+    d.appendChild(el("img", { src: beeld("/prikbord/" + t.id + ".jpg"), alt: "Ingekleurde plaat" + (t.titel ? " bij de preek ‘" + t.titel + "’" : "") }));
     d.appendChild(el("div", { klas: "detail-balk" }, [
       el("span", { tekst: t.titel ? "Bij: " + t.titel : "" }),
       el("span", {}, [meld, " ", el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Meld deze tekening", onclick: function () { if (!confirm("Klopt er iets niet met deze tekening (bijvoorbeeld een naam of een persoon erop)? Dan halen we hem weg en kijken we opnieuw.")) return; stuur("/inzending/meld", { id: t.id }).then(function (j) { meld.textContent = j.melding; }).catch(function (e) { meld.textContent = e.message; }); } }), " ", el("button", { type: "button", klas: "knop knop-klein", tekst: "Sluiten", onclick: function () { d.close(); } })]),
@@ -997,6 +1196,7 @@
       "Verwijderen kan altijd met het nummer en de code die je na het insturen krijgt (Prikbord → Mijn inzendingen). Of mail de beheerder via de kerk.",
       "Om misbruik te voorkomen tellen we kort hoe vaak er vanaf een adres iets wordt ingestuurd. Daarvoor bewaren we geen IP-adres, maar een onleesbare code die elke dag verandert.",
     ])]));
+    w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
     w.appendChild(blok("Gemaakt door", [el("p", { tekst: "Bijbelreis is gemaakt door Denckh. De omgeving ‘Reis met ons mee’ is ontwikkeld voor de Sionkerk in Houten." })]));
     f.appendChild(w);
     return f;
@@ -1010,7 +1210,8 @@
       el("span", { klas: "periode-chip" }, [el("b"), kerk.naam + " " + kerk.plaats]),
       el("h1", {}, ["Reis met ", el("em", { tekst: "ons" }), " mee"]),
       el("p", { klas: "ondertitel", style: "margin:0 auto 24px", tekst: "Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg. Binnenkort te vinden op deze plek." }),
-      el("a", { klas: "knop knop-licht", href: APP ? "#/" : "/", tekst: "Naar de Bijbelreis" }),
+      el("a", { klas: "knop knop-licht", href: APP ? "/" : "/", tekst: "Naar de Bijbelreis" }),
+      el("details", { klas: "codedetails" }, [el("summary", { tekst: "Ik heb een voorvertoningscode" }), codeVak(function () { toon(); })]),
     ])]);
   }
 
@@ -1033,7 +1234,7 @@
     var fout = function (e) { klaar(el("div", { klas: "wrap inhoud" }, [el("h1", { tekst: "Niet gevonden" }), el("p", { tekst: (e && e.message) || "Deze pagina bestaat niet (meer)." }), nav("", "Naar de start")])); };
     var start = staat.start ? Promise.resolve(staat.start) : laadStart();
     start.then(function (s) {
-      if (s.binnenkort) { leeg(main); main.appendChild(binnenkort(s.kerk)); document.getElementById("nav").textContent = ""; return; }
+      if (s.binnenkort) { leeg(main); main.appendChild(binnenkort(s.kerk)); document.getElementById("nav").textContent = ""; if (menuPaneel) { leeg(menuPaneel); sluitMenu(false); } if (menuKnop) menuKnop.hidden = true; return; }
       if (!p0) return klaar(home());
       if (p0 === "reis") return klaar(reis());
       if (p0 === "kleurplaat") return klaar(kleurplaat());

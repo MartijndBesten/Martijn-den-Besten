@@ -7,7 +7,8 @@ import { behandelGemeente } from "../worker/gemeente/api";
 import { maakSleutelHash } from "../worker/gemeente/basis";
 import { schoonJpeg, heeftMetadata } from "../worker/gemeente/beeld";
 import { reserveer, boek, BudgetOp } from "../worker/gemeente/ai";
-import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing } from "../worker/gemeente/inhoud";
+import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing, zuiverTaal } from "../worker/gemeente/inhoud";
+import { OPDRACHT } from "../worker/gemeente/opdracht";
 
 const ORIGIN = "https://bijbelreis.nl";
 const SLEUTEL = "test-sleutel-van-voldoende-lengte";
@@ -129,6 +130,18 @@ describe("gemeente: beheer en workflow", () => {
 });
 
 describe("gemeente: inhoud", () => {
+  it("taalregel: geen ‘etappe’ in gegenereerde tekst; opdracht noemt de regel", () => {
+    expect(OPDRACHT).toMatch(/NOOIT het woord ‘etappe’/);
+    const inhoud: Record<string, unknown> = { kort: "Elke zondag is een etappe.", groepen: { tieners: { vragen: [{ vraag: "Welke etappes?", antwoord: "Etappe na etappe." }] } } };
+    expect(controleerInhoud(structuredClone(inhoud)).some((w) => w.includes("bewust niet gebruiken"))).toBe(true);
+    const meld = zuiverTaal(inhoud);
+    expect(meld.length).toBe(1);
+    expect(JSON.stringify(inhoud)).not.toMatch(/etappe/i);
+    expect((inhoud as any).kort).toBe("Elke zondag is een stap.");
+    expect((inhoud as any).groepen.tieners.vragen[0].antwoord).toBe("Stap na stap.");
+    expect(zuiverTaal({ kort: "Gewone tekst" })).toEqual([]);
+  });
+
   it("normaliseert, weigert ongeldige activiteiten en signaleert toeschrijving", () => {
     const n = normaliseerInhoud({
       thema: "T", onbekend: "weg", uitspraken: [{ tekst: "Dit heeft niemand gezegd hoor", herkomst: "predikant" }],
@@ -229,5 +242,31 @@ describe("gemeente: Bijbelcitaten van een taalmodel", () => {
     expect(d.groepen.kinderen.oud.activiteiten).toHaveLength(0);
     expect(d.woensdag.groepen.kinderen.tekst.tekst).toMatch(/^Leg daarom de leugen af/);
     expect(d.woensdag.vanaf).toBe("2026-12-02T07:00:00+01:00");
+  });
+});
+
+describe("gemeente: voorvertoningscode", () => {
+  it("geeft leestoegang tot de voorvertoning zonder beheerrechten; intrekken werkt", async () => {
+    await inloggen();
+    const id = await preekKlaar({ thema: "Concept-thema" });
+    const c = await vraag("POST", "beheer/voorbeeldcode", {});
+    expect(c.status).toBe(200);
+    const code = c.json!.code as string;
+    expect(code.length).toBeGreaterThanOrEqual(12);
+    const overzicht = (await vraag("GET", "beheer/overzicht")).json!;
+    expect(overzicht.instellingen.voorbeeld_hash).toBeUndefined();
+    cookie = "";
+    expect((await vraag("GET", "start")).json!.binnenkort).toBe(true);
+    const s = await vraag("GET", "start", undefined, { "X-Voorbeeld": code });
+    expect(s.json!.voorbeeld).toBe(true);
+    expect(s.json!.beheerder).toBe(false);
+    expect((await vraag("GET", "preek/2026-11-29-ochtend", undefined, { "X-Voorbeeld": code })).json!.preek.titel).toBe("Concept-thema");
+    expect((await vraag("GET", "start", undefined, { "X-Voorbeeld": "verkeerdeverkeerde" })).json!.binnenkort).toBe(true);
+    expect((await vraag("GET", "beheer/overzicht", undefined, { "X-Voorbeeld": code })).status).toBe(401);
+    void id;
+    await inloggen();
+    await vraag("POST", "beheer/voorbeeldcode", { intrekken: true });
+    cookie = "";
+    expect((await vraag("GET", "start", undefined, { "X-Voorbeeld": code })).json!.binnenkort).toBe(true);
   });
 });

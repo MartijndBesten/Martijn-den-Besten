@@ -23,6 +23,7 @@ export type Instellingen = {
   ai_dagbudget: number; // maximaal geschatte neurons per UTC-dag voor deze kerk (gratis tegoed: 10.000 per account)
   ai_kleurplaat_per_dag: number; // maximaal aantal nieuwe AI-kleurplaten per dag (alle bezoekers samen)
   bewaar_dagen: number; // goedgekeurde inzendingen blijven zo lang staan
+  voorbeeld_hash?: string; // SHA-256 van de voorvertoningscode (lezen zonder beheerrechten); nooit openbaar
 };
 
 export const STANDAARD: Instellingen = {

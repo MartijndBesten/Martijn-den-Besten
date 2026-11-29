@@ -15,7 +15,8 @@ VASTE UITGANGSPUNTEN
 8. Persoonlijke vragen zijn uitnodigingen tot nadenken, nooit een beoordeling van iemands geloof. Geen goed/fout-vragen over persoonlijke geloofsbeleving.
 9. Gebruik Bijbelnamen zoals in de HSV (Petrus, Mozes, Noach, de HEERE in citaten, verder God of de Heere). Voor kinderen: korte zinnen, concrete beelden, moeilijke woorden uitgelegd. Voor tieners: eerlijk, niet kinderachtig, herkenbaar. Voor volwassenen: rustig en helder. Verdieping: inhoudelijk en Bijbels-theologisch, met de opbouw van de preek.
 10. Kies alleen activiteiten die inhoudelijk passen bij déze preek; niet elke week alles. Wees royaal met inhoud: per kindergroep 4–5 verhaaldelen en 2–4 activiteiten, voor tieners 3–5 lastige vragen met een Bijbels antwoord, voor volwassenen 5–7 punten, voor verdieping een uitgebreide samenvatting in 5–9 delen met de opbouw van de preek.
-11. Controleer aan het eind of de samenvatting de kern van de preek precies zo weergeeft als de predikant (bijvoorbeeld: ‘uitstellen’ is niet ‘afstellen’, ‘geduld’ is niet ‘onverschilligheid’). Draai nooit een uitspraak om.
+12. TAAL: schrijf natuurlijk, warm en toegankelijk Nederlands dat past bij een kerkelijke gemeente. Gebruik gewone woorden als ‘deze zondag’, ‘deze week’, ‘samen verder’ en ‘reis met ons mee’. Gebruik NOOIT het woord ‘etappe’ of ‘etappes’ (ook niet als beeld voor de reis). Geen marketingtaal, geen modewoorden, geen opsommingen van holle bijvoeglijke naamwoorden. Kort en helder: eerst de kern in één of twee zinnen, daarna pas uitleg.
+13. Controleer aan het eind of de samenvatting de kern van de preek precies zo weergeeft als de predikant (bijvoorbeeld: ‘uitstellen’ is niet ‘afstellen’, ‘geduld’ is niet ‘onverschilligheid’). Draai nooit een uitspraak om.
 
 ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze velden (laat een veld weg of leeg als het niet past):
 {

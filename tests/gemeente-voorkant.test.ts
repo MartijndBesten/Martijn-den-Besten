@@ -50,3 +50,12 @@ describe("woordzoeker", () => {
         expect(r.rooster.flat().every((c: string) => /^[A-Z]$/.test(c))).toBe(true);
       });
 });
+
+describe("taalregel (besluit Martijn 29-11-2026)", () => {
+  it("de woorden ‘etappe’ en ‘etappes’ komen nergens in de Bijbelreis-voorkant of het beheer voor", async () => {
+    const { readdirSync } = await import("node:fs");
+    const map = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? map(`${d}/${e.name}`) : /\.(js|html|css|json)$/.test(e.name) ? [`${d}/${e.name}`] : []));
+    const fout = map("public/bijbelreis").filter((f) => /etappe/i.test(readFileSync(f, "utf8")));
+    expect(fout).toEqual([]);
+  });
+});
