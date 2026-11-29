@@ -89,12 +89,30 @@ en een test die de hele voorkant (`public/bijbelreis`) op het woord controleert 
 - Misbruik: begrenzing per bezoeker met een HMAC van IP + dag (het IP-adres zelf wordt niet bewaard).
 - Het prikbord zelf staat **uit** tot de beheerder het opent (`prikbord_open`).
 
+## Kleurplaten bij de preek (kwaliteitsronde 29-11-2026)
+
+Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, mooi getekend. Daarom:
+
+- **Scènes per preek** (`inhoud.kleurplaat.scenes`): drie of vier taferelen uit de preek of de Bijbeltekst waarin alles
+  logisch bij elkaar hoort. Per scène een titel, kernwoorden, een Nederlandse beschrijving (storyboard) en een Engelse
+  opdracht voor het beeldmodel. De AI-uitwerking levert ze mee (opdracht regel 17); de redactie past ze aan in het beheer.
+- **Tekenen en kiezen** in Beheer → preek → *Kleurplaten bij de preek*: FLUX.2 [klein] tekent een staande lijntekening
+  (864 × 1088, ≈ 105 neurons). Vaste regels in `worker/gemeente/prent.ts` (`KLEURPLAAT_STIJL` + `PRENT_VERBODEN`):
+  zwarte lijnen op wit, geen grijs of schaduw, één tafereel zonder zwevende of gestapelde dingen, geen tekst, geen
+  afbeelding van God, de Heere Jezus of engelen. Kandidaten zijn alleen voor de beheerder zichtbaar.
+- **Controle** vóór kiezen (in het beheer genoemd): zwarte lijnen, geen tekst, geen vreemde of ontbrekende delen, past
+  bij de preek en de leeftijd, genoeg ruimte om te kleuren, A4 staand.
+- **Zichtbaar na publicatie**: de gekozen tekening staat in de inhoud (`beeld_id`), dus bezoekers zien hem pas als die
+  inhoud is goedgekeurd en gepubliceerd. De pagina zet het beeld om naar zuiver zwart-wit voor printen en PDF.
+- **Zelf maken** blijft als tweede keuze: kernwoorden (tot 24) als knoppen, getekend met de eigen tekenset (gratis,
+  werkt altijd, ook zonder AI). Nieuwe motieven: zandloper (tijd) en boekrol (brief).
+
 ## Kosten
 
 - Hosting, Worker, D1: binnen het bestaande Cloudflare-account (Workers Paid). Geen nieuwe diensten.
 - Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. De code weigert boven het
   dagbudget per kerk (standaard 8.000) en boven 9.000 voor het hele account. Schatting per aanroep: transcriptie 46,6
-  per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat ≈ 58. Zichtbaar onder Beheer → AI-verbruik.
+  per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat (bezoeker, standaard uit) ≈ 58, prentenboekplaat ≈ 80, kleurplaatscène ≈ 105. Zichtbaar onder Beheer → AI-verbruik.
 - Kleurplaten uit de eigen tekenset (`public/bijbelreis/gemeente/tekenset.js`) kosten niets en werken altijd.
 
 ## Bijbeltekst (HSV)
