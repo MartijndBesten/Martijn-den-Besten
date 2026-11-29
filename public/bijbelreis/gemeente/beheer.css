@@ -1,0 +1,51 @@
+/* Beheer van ‘Reis met ons mee’: rustig, overzichtelijk, functioneel. Bouwt op gemeente.css. */
+body.beheer { background: #f3f1ec; }
+.beheer .nav { padding-bottom: 10px; }
+.beheer .nav button { background: none; border: 0; color: var(--hero-sub); padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 40px; white-space: nowrap; }
+.beheer .nav button[aria-current="page"] { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.bh-kaart { background: #fff; border: 1px solid var(--lijn); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+.bh-kaart h2 { font-family: var(--sans); font-weight: 700; font-size: 1.25rem; margin-bottom: 12px; }
+.bh-kaart h3 { font-size: 1.02rem; margin: 18px 0 8px; }
+.bh-tabel { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.bh-tabel th, .bh-tabel td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lijn); vertical-align: top; }
+.bh-tabel th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--inkt-3); }
+.status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 650; background: #eee; }
+.status.concept { background: #eceae4; }
+.status.gegenereerd { background: #e5ecf6; color: #2e4b80; }
+.status.gecontroleerd { background: #f6ecd2; color: #7c5a12; }
+.status.goedgekeurd { background: #e3efe3; color: #335c3e; }
+.status.ingepland { background: #e4e9f2; color: #243d70; }
+.status.gepubliceerd { background: #335c3e; color: #fff; }
+.status.ingetrokken { background: #f7e5e1; color: #a5422f; }
+.workflow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+.workflow .stap { padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; background: #f0eee8; color: var(--inkt-3); }
+.workflow .stap.nu { background: var(--accent); color: #fff; }
+.workflow .pijl { color: var(--inkt-3); }
+.veld { display: grid; gap: 4px; margin-bottom: 12px; }
+.veld label, .veld .lbl { font-weight: 650; font-size: 0.9rem; }
+.veld input[type=text], .veld input[type=date], .veld input[type=datetime-local], .veld input[type=number], .veld input[type=password], .veld input[type=url], .veld select, .veld textarea { width: 100%; font: inherit; border: 1px solid var(--lijn-sterk); border-radius: 10px; padding: 10px 12px; background: #fff; min-height: 44px; }
+.veld textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
+.veld textarea.groot { min-height: 280px; font-size: 0.95rem; }
+.veld .hint { font-size: 0.82rem; color: var(--inkt-3); }
+.rij { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.acties { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.melding { padding: 10px 14px; border-radius: 10px; margin: 10px 0; }
+.melding.ok { background: #e3efe3; color: #335c3e; }
+.melding.fout { background: #f7e5e1; color: #a5422f; }
+.melding.let { background: #f6ecd2; color: #7c5a12; }
+.melding ul { margin: 6px 0 0; padding-left: 1.2em; }
+.je { border: 1px solid var(--lijn); border-radius: 12px; padding: 12px 14px; margin: 8px 0; background: #fcfbf8; }
+.je > summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.je .je-lijst > .je-item { border-left: 3px solid var(--accent-zacht); padding-left: 12px; margin: 10px 0; position: relative; }
+.je .je-item-knoppen { display: flex; gap: 4px; margin-bottom: 6px; }
+.je .je-item-knoppen button { min-height: 32px; min-width: 32px; border-radius: 8px; border: 1px solid var(--lijn-sterk); background: #fff; cursor: pointer; font-size: 0.85rem; }
+.inzend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.inzend { background: #fff; border: 1px solid var(--lijn); border-radius: 12px; overflow: hidden; }
+.inzend img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: #f4f1ea; display: block; }
+.inzend .info { padding: 10px 12px; font-size: 0.85rem; }
+.inzend .acties { padding: 0 12px 12px; }
+.schakel { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.schakel input { width: 22px; height: 22px; accent-color: var(--accent); }
+.voortgang { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+.voortgang i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 300ms; }
+.inlog { max-width: 420px; margin: 60px auto; }

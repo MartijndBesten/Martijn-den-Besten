@@ -25,3 +25,8 @@ export function bijbelreisPagina(pad: string, bestaat: (bestand: string) => bool
 export const BIJBELREIS_TALEN: Record<string, { naam: string; openbaar: boolean }> = {
   en: { naam: "English", openbaar: false }, // proef sinds 17-11-2026: 10 geschiedenissen, status ‘concept’
 };
+
+// Gemeenten met een eigen omgeving ‘Bijbelreis – Reis met ons mee’ (docs/gemeente/README.md): pagina's op /<slug>,
+// API op /api/g/<slug>/…, gegevens in de D1-database bijbelreis-gemeente (tabel gm_kerk). Een nieuwe gemeente = slug
+// hier toevoegen + een rij in gm_kerk. Een slug mag niet botsen met een bestaand pad (verhalen, privacy, hulp, talen).
+export const BIJBELREIS_GEMEENTEN: readonly string[] = ["sionkerk"];

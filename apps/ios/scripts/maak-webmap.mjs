@@ -34,15 +34,20 @@ const REPO = join(APP, "..", "..");
 export const NIET_MEE = new Set([
   "bezoek.js", "boekje.html", "boekje.js", "boekje-inhoud.js", "boekje-kaart.js", "boekje-speler.js",
   "verhuis.js", "pwa.js", "manifest.webmanifest", "icoon-192.png", "icoon-512.png", "icoon-maskable-192.png", "icoon-maskable-512.png",
+  // Het beheer van de gemeenteomgeving hoort niet in de app (alleen in de browser, met inlog).
+  "gemeente/beheer.html", "gemeente/beheer.js", "gemeente/beheer.css",
 ]);
 // boekje.css gaat wél mee: de lesroutes, privacy en hulp gebruiken de kopbalk en voet daaruit.
 
 // De pagina's in de app. Elke andere .html in de webmap laat het script falen.
-const PAGINAS = { "index.html": "bijbelreis.html", "bijbelreis/lessen.html": "bijbelreis/lessen.html", "bijbelreis/privacy.html": "bijbelreis/privacy.html", "bijbelreis/hulp.html": "bijbelreis/hulp.html" };
+const PAGINAS = { "index.html": "bijbelreis.html", "bijbelreis/lessen.html": "bijbelreis/lessen.html", "bijbelreis/privacy.html": "bijbelreis/privacy.html", "bijbelreis/hulp.html": "bijbelreis/hulp.html", "bijbelreis/gemeente/index.html": "bijbelreis/gemeente/index.html" };
 
 // Zelfde beleid als public/_headers, zonder Cloudflare-meting en zonder formulierverzending: alles komt uit de app zelf.
 // frame-ancestors werkt niet in een meta-tag; in de app is er geen omringende pagina.
 export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+// De gemeenteomgeving (docs/gemeente/README.md) haalt haar inhoud op van bijbelreis.nl (één bron voor website en app) en
+// kan daar een kleurplaat-foto naartoe sturen. Alleen voor die pagina, alleen naar bijbelreis.nl.
+export const CSP_GEMEENTE = CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://bijbelreis.nl").replace("connect-src 'self'", "connect-src 'self' https://bijbelreis.nl");
 
 // Netwerkaanroepen die bekend en gecontroleerd zijn, per bestand. Komt er één bij, dan faalt het script: kijk dan of de
 // aanroep in de app werkt (alleen eigen bestanden, offline) en werk deze lijst bij.
@@ -50,8 +55,9 @@ export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'uns
 //   (BR.ondergrond), en /api/aanvraag (het formulier, dat de app-laag nooit laat openen).
 //  wereld/wereld.js: het periodebestand wereld/perioden/<id>.json (eigen bestand; docs/bijbelreis-wereld/README.md).
 //  app-laag.js: de licentie van Leaflet uit de app zelf.
-const NETWERK = { "bijbelreis/app.js": 6, "bijbelreis/wereld/wereld.js": 1, "app/app-laag.js": 1 };
-const API_TOEGESTAAN = new Set(["bijbelreis/app.js:/api/aanvraag"]);
+//  gemeente/app.js: de openbare API van de gemeenteomgeving op https://bijbelreis.nl (lezen; kleurplaat insturen).
+const NETWERK = { "bijbelreis/app.js": 6, "bijbelreis/wereld/wereld.js": 1, "app/app-laag.js": 1, "bijbelreis/gemeente/app.js": 2 };
+const API_TOEGESTAAN = new Set(["bijbelreis/app.js:/api/aanvraag", "bijbelreis/gemeente/app.js:/api/g"]);
 // Adressen die niet in de app staan en (na de ouderpoort) naar bijbelreis.nl gaan. Een nieuw adres zonder bestemming laat
 // het script falen.
 const NAAR_SITE = new Set(["/bijbelreis/boekje"]);
@@ -90,7 +96,7 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
     };
     // Herkenbaar als app (voor de CSS van de app-laag), eigen CSP, en de app-laag als eerste script.
     vervang("html-kenmerk", /<html lang="nl"/, '<html lang="nl" data-app="ios"');
-    vervang("csp", /<meta charset="UTF-8" \/>/, `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+    vervang("csp", /<meta charset="UTF-8" \/>/, `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${doel.startsWith("bijbelreis/gemeente/") ? CSP_GEMEENTE : CSP}" />`);
     vervang("app-laag", /\n?\s*<\/head>/, '\n    <link rel="stylesheet" href="/app/app-laag.css" />\n    <script src="/app/adressen.js"></script>\n    <script src="/app/app-laag.js"></script>\n  </head>');
 
     if (doel === "index.html") {
@@ -102,7 +108,9 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
       vervang("bezoekmeting", /\s*<script src="\/bijbelreis\/bezoek\.js"><\/script>/, "");
       // Privacytekst voor de app: er gaat niets naar een server.
       vervang("privacy", /(<dt>Privacy<\/dt>\s*<dd>)[\s\S]*?(<\/dd>)/,
-        "$1Stempels, scores en waar je was, worden alleen op dit apparaat bewaard. Geen account, geen cookies en geen telling: de app verstuurt niets. Wil je iets vragen of delen, of een website openen? Dan vraagt de app eerst om een ouder (de ouderpoort) en gaat het via je eigen mail, deelmenu of browser. <a href=\"/bijbelreis/privacy\">Lees de privacyverklaring</a>$2");
+        "$1Stempels, scores en waar je was, worden alleen op dit apparaat bewaard. Geen account, geen cookies en geen telling: de atlas verstuurt niets. Wil je iets vragen of delen, of een website openen? Dan vraagt de app eerst om een ouder (de ouderpoort) en gaat het via je eigen mail, deelmenu of browser. Het onderdeel <b>Gemeente</b> haalt de uitwerking van de preken op van bijbelreis.nl; stuur je daar een kleurplaat in, dan gaat alleen die foto (zonder naam) naar de beheerder van de gemeente. <a href=\"/bijbelreis/privacy\">Lees de privacyverklaring</a>$2");
+      // Ingang naar de gemeenteomgeving (alleen in de app; op de website staat die op bijbelreis.nl/sionkerk).
+      vervang("gemeente", /(\s*)<dt>Hulp<\/dt>/, '$1<dt>Gemeente</dt>$1<dd>Reis mee met de zondagse preken van de Sionkerk in Houten: voor kinderen, tieners, volwassenen en verdieping, met een kleurplaat en het woensdagmoment ‘Even stilstaan’. <a href="/sionkerk">Naar Reis met ons mee</a></dd>$1<dt>Hulp</dt>');
     }
     // De app-laag moet vóór elk ander script staan (voortgang veiligstellen, klikken naar buiten opvangen).
     const eerste = /<script src="([^"]+)"/.exec(html);

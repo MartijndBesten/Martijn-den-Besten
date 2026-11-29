@@ -27,6 +27,11 @@
     if (/^\/(?:bijbelreis\/)?verhalen(\.html)?$/.test(kaal)) return { soort: "app", url: "/#verhalen" };
     // Presentatie en boekje staan niet in de app (downloaden en afdrukken werken niet in de webview): via de website.
     if (/^\/bijbelreis\/boekje(\.html)?$/.test(kaal)) return { soort: "site", url: SITE + "/bijbelreis/boekje" + hash };
+    // Gemeenteomgeving (/sionkerk, /sionkerk/kinderen …): in de app één pagina met eigen routering op het fragment.
+    if ((m = /^\/(sionkerk)(\/[a-z0-9\/-]*)?$/.exec(kaal))) {
+      if (/^\/beheer/.test(m[2] || "")) return { soort: "site", url: SITE + kaal + hash };
+      return { soort: "app", url: "/bijbelreis/gemeente/index.html#/" + (m[2] || "").replace(/^\//, "") };
+    }
     if (/\.[a-z0-9]{2,6}$/i.test(kaal)) return { soort: "bestand", url: kaal + hash };
     return { soort: "site", url: SITE + kaal + hash };
   }

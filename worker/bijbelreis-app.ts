@@ -1,13 +1,15 @@
 // De Bijbelreis-worker zelf, los van de ingebedde bestanden (worker/bijbelreis.ts geeft die mee). Zo is hij te testen
 // zonder eerst te bouwen (tests/bijbelreis-boekje.test.ts).
-import { bijbelreisPagina, BIJBELREIS_TALEN } from "../shared/bijbelreis";
+import { bijbelreisPagina, BIJBELREIS_TALEN, BIJBELREIS_GEMEENTEN } from "../shared/bijbelreis";
 import { meldBezoek, type BezoekEnv } from "./bezoek";
 import { meldAanvraag, type AanvraagEnv, type Diensten } from "./aanvraag";
+import { behandelGemeente, ruimGemeenteOp } from "./gemeente/api";
+import { haalKerk, type GmEnv } from "./gemeente/basis";
 
 export type Bestanden = Record<string, [type: string, etag: string, base64: string]>;
 export type Kopregels = { pattern: string; headers: Record<string, string> }[];
 
-export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, diensten: Diensten = {}, TALEN = BIJBELREIS_TALEN): ExportedHandler<BezoekEnv & AanvraagEnv> {
+export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, diensten: Diensten = {}, TALEN = BIJBELREIS_TALEN, GEMEENTEN: readonly string[] = BIJBELREIS_GEMEENTEN): ExportedHandler<BezoekEnv & AanvraagEnv & GmEnv> {
   const ORIGIN = "https://bijbelreis.nl";
   const START = "/bijbelreis.html";
   const decoded = new Map<string, Uint8Array>();
@@ -98,6 +100,50 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
       }
       // Aanvragen van bezoekers (worker/aanvraag.ts): ‘Mis je iets? Vraag het aan.’ Antwoordt met JSON.
       if (url.pathname === "/api/aanvraag") return meldAanvraag(request, env ?? {}, ctx, Math.floor(Date.now() / 1000), diensten);
+      // Gemeenteomgeving (docs/gemeente/README.md): /api/g/<kerk>/… en de pagina's op /<kerk> en /<kerk>/….
+      const ga = /^\/api\/g\/([a-z][a-z0-9-]{1,30})\/(.*)$/.exec(url.pathname);
+      if (ga) {
+        if (!GEMEENTEN.includes(ga[1])) return new Response("Niet gevonden", { status: 404 });
+        // De iOS-app (Capacitor, oorsprong capacitor://localhost) leest de openbare API; het beheer nooit vanuit de app.
+        const app = request.headers.get("Origin") === "capacitor://localhost" && !ga[2].startsWith("beheer");
+        const cors = app ? { "Access-Control-Allow-Origin": "capacitor://localhost", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" } : null;
+        if (request.method === "OPTIONS") return new Response(null, { status: cors ? 204 : 405, headers: cors ?? { Allow: "GET, POST" } });
+        try {
+          const r = await behandelGemeente(request, env ?? {}, ga[1], ga[2], Math.floor(Date.now() / 1000));
+          if (!cors) return r;
+          const h = new Headers(r.headers);
+          for (const [k, v] of Object.entries(cors)) h.set(k, v);
+          return new Response(r.body, { status: r.status, headers: h });
+        } catch (e) {
+          console.error("gemeente-api", e);
+          return new Response(JSON.stringify({ ok: false, melding: "Er ging iets mis. Probeer het zo opnieuw." }), { status: 500, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+        }
+      }
+      const gp = /^\/([a-z][a-z0-9-]{1,30})(\/.*)?$/.exec(url.pathname);
+      if (gp && GEMEENTEN.includes(gp[1]) && (request.method === "GET" || request.method === "HEAD")) {
+        const sub = gp[2] ?? "";
+        if (sub === "/") return Response.redirect(new URL(`/${gp[1]}` + url.search, url).toString(), 301);
+        const isBeheer = sub === "/beheer" || sub.startsWith("/beheer/");
+        const bestand = isBeheer ? "/bijbelreis/gemeente/beheer.html" : "/bijbelreis/gemeente/index.html";
+        if (FILES[bestand] && /^(\/[a-z0-9-]{1,60}){0,3}$/.test(sub)) {
+          const r = serve(request, url.pathname, bestand);
+          const h = new Headers(r.headers);
+          h.set("Cache-Control", "no-cache");
+          // Zolang de gemeente niet openbaar is (voorvertoning) en altijd voor het beheer: niet in zoekmachines.
+          let openbaar = false;
+          if (!isBeheer && env?.GDB) {
+            try {
+              openbaar = !!(await haalKerk(env.GDB, gp[1]))?.instellingen.openbaar;
+            } catch {
+              openbaar = false;
+            }
+          }
+          if (!openbaar) h.set("X-Robots-Tag", "noindex, nofollow");
+          // Het beheer mag de microfoon gebruiken (preek opnemen en uitschrijven); de rest van de site niet.
+          if (isBeheer) h.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()");
+          return new Response(r.body, { status: r.status, headers: h });
+        }
+      }
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("Methode niet toegestaan", { status: 405, headers: { Allow: "GET, HEAD" } });
 
       let path: string;
@@ -169,6 +215,10 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
       // mag bedienen. Hij valt onder geen enkele cacheregel: max-age=0, must-revalidate, dus een nieuwe versie komt meteen.
       if (/^\/bijbelreis-sw(-[a-z]{2})?\.js$/.test(path) && FILES[path]) return serve(request, path, path);
       return text(request, path, NIET_GEVONDEN, "text/html; charset=utf-8", 404);
+    },
+    // Dagelijks opruimen van de gemeenteomgeving (verlopen inzendingen, sessies, tellers).
+    async scheduled(_event, env, ctx) {
+      ctx.waitUntil(ruimGemeenteOp(env ?? {}, Math.floor(Date.now() / 1000)));
     },
   };
 }

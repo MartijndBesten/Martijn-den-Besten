@@ -29,7 +29,14 @@ describe("maak-webmap op de huidige website", () => {
     expect(index).toContain('data-app="ios"');
     expect(index).toContain("default-src 'self'");
     expect(index).not.toMatch(/bezoek\.js|pwa\.js|rel="manifest"|apple-mobile-web-app/);
-    expect(index).toContain("de app verstuurt niets");
+    expect(index).toContain("de atlas verstuurt niets");
+    // Gemeenteomgeving: eigen pagina in de app, mag alleen bijbelreis.nl bereiken; het beheer zit er niet in.
+    expect(index).toContain('<a href="/sionkerk">Naar Reis met ons mee</a>');
+    const gemeente = readFileSync(join(uit, "bijbelreis/gemeente/index.html"), "utf8");
+    expect(gemeente).toContain('data-app="ios"');
+    expect(gemeente).toContain("connect-src 'self' https://bijbelreis.nl;");
+    expect(index).not.toContain("https://bijbelreis.nl;");
+    for (const p of ["bijbelreis/gemeente/beheer.html", "bijbelreis/gemeente/beheer.js"]) expect(existsSync(join(uit, p)), p).toBe(false);
     for (const p of ["bijbelreis/lessen.html", "bijbelreis/privacy.html", "bijbelreis/hulp.html", "app/app-laag.js", "app/adressen.js"]) expect(existsSync(join(uit, p)), p).toBe(true);
     for (const p of ["bijbelreis/bezoek.js", "bijbelreis/pwa.js", "bijbelreis/manifest.webmanifest", "bijbelreis/boekje.html", "bijbelreis.html"]) expect(existsSync(join(uit, p)), p).toBe(false);
     expect(readFileSync(join(uit, "bijbelreis/lessen.html"), "utf8")).toMatch(/<script src="\/app\/adressen\.js"><\/script>\s*<script src="\/app\/app-laag\.js">/);

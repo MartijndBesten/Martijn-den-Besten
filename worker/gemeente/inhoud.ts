@@ -1,0 +1,264 @@
+// De uitwerking van één preek (kolom gm_preek.inhoud): schema, normalisatie en inhoudelijke controles.
+// Alles wat van buiten komt (AI, geplakte JSON, het beheerscherm) gaat door normaliseerInhoud(): onbekende velden
+// vallen weg, teksten worden begrensd, activiteiten worden technisch gecontroleerd. De voorkant zet alles als tekst
+// (textContent), nooit als HTML.
+
+export const BIJBELBOEKEN = [
+  "Genesis", "Exodus", "Leviticus", "Numeri", "Deuteronomium", "Jozua", "Richteren", "Ruth", "1 Samuël", "2 Samuël",
+  "1 Koningen", "2 Koningen", "1 Kronieken", "2 Kronieken", "Ezra", "Nehemia", "Esther", "Job", "Psalm", "Psalmen",
+  "Spreuken", "Prediker", "Hooglied", "Jesaja", "Jeremia", "Klaagliederen", "Ezechiël", "Daniël", "Hosea", "Joël",
+  "Amos", "Obadja", "Jona", "Micha", "Nahum", "Habakuk", "Sefanja", "Haggai", "Zacharia", "Maleachi",
+  "Mattheüs", "Markus", "Lukas", "Johannes", "Handelingen", "Romeinen", "1 Korinthe", "2 Korinthe", "Galaten",
+  "Efeze", "Filippenzen", "Kolossenzen", "1 Thessalonicenzen", "2 Thessalonicenzen", "1 Timotheüs", "2 Timotheüs",
+  "Titus", "Filemon", "Hebreeën", "Jakobus", "1 Petrus", "2 Petrus", "1 Johannes", "2 Johannes", "3 Johannes", "Judas",
+  "Openbaring",
+];
+const BOEK_RE = new RegExp(`^(${BIJBELBOEKEN.map((b) => b.replace(/ /g, "\\s")).sort((a, b) => b.length - a.length).join("|")})\\s+\\d+(?::\\d+(?:[–-]\\d+)?(?:,\\s*\\d+(?:[–-]\\d+)?)*)?(?:\\s*[–-]\\s*\\d+(?::\\d+)?)?$`);
+export const geldigeVerwijzing = (ref: string) => BOEK_RE.test(ref.trim());
+
+export type Activiteit =
+  | { type: "woordzoeker"; titel: string; woorden: string[]; grootte?: number }
+  | { type: "memory"; titel: string; paren: [string, string][] }
+  | { type: "quiz"; titel: string; vragen: { vraag: string; opties: string[]; goed: number; uitleg: string; ref: string }[] }
+  | { type: "volgorde"; titel: string; items: string[]; uitleg: string }
+  | { type: "aanvullen"; titel: string; ref: string; tekst: string; extra: string[] }
+  | { type: "sleep"; titel: string; uitleg: string; groepen: { naam: string; items: string[] }[] }
+  | { type: "puzzel"; titel: string; plaat: string; stukken: number }
+  | { type: "ontdekplaat"; titel: string; plaat: string; zoek: { id: string; label: string; uitleg: string }[] }
+  | { type: "reflectie"; titel: string; kaarten: { vraag: string; tekst: string }[] };
+
+const s = (v: unknown, max = 600): string => (typeof v === "string" ? v.replace(/\r/g, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max) : "");
+const arr = <T>(v: unknown, max: number, f: (x: unknown) => T | null): T[] => (Array.isArray(v) ? v.slice(0, max).map(f).filter((x): x is T => x !== null && x !== "") : []);
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const tekstLijst = (v: unknown, max = 12, lengte = 600) => arr(v, max, (x) => s(x, lengte) || null);
+const tekstRef = (v: unknown) => {
+  const o = obj(v);
+  const ref = s(o.ref, 80);
+  const tekst = s(o.tekst, 700);
+  return ref || tekst ? { ref, tekst, vertaling: s(o.vertaling, 10) || "HSV" } : null;
+};
+const kopTekst = (v: unknown) => {
+  const o = obj(v);
+  const kop = s(o.kop, 120);
+  const tekst = s(o.tekst, 2400);
+  return kop || tekst ? { kop, tekst } : null;
+};
+
+/** Letters voor de woordzoeker: hoofdletters A–Z, accenten weg (Ë → E), spaties en streepjes weg. */
+export const zoekwoord = (w: string) =>
+  w.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z]/g, "");
+
+function activiteit(v: unknown, fouten: string[]): Activiteit | null {
+  const o = obj(v);
+  const titel = s(o.titel, 120);
+  switch (o.type) {
+    case "woordzoeker": {
+      const woorden = [...new Set(tekstLijst(o.woorden, 14, 24).map(zoekwoord).filter((w) => w.length >= 3 && w.length <= 12))];
+      if (woorden.length < 4) return fouten.push(`Woordzoeker ‘${titel}’: minstens vier woorden van 3–12 letters.`), null;
+      const grootte = Math.max(8, Math.min(14, Number(o.grootte) || 0)) || undefined;
+      return { type: "woordzoeker", titel, woorden, grootte };
+    }
+    case "memory": {
+      const paren = arr(o.paren, 10, (p) => (Array.isArray(p) && s(p[0], 60) && s(p[1], 60) ? ([s(p[0], 60), s(p[1], 60)] as [string, string]) : null));
+      if (paren.length < 3) return fouten.push(`Memory ‘${titel}’: minstens drie paren.`), null;
+      return { type: "memory", titel, paren };
+    }
+    case "quiz": {
+      const vragen = arr(o.vragen, 12, (x) => {
+        const q = obj(x);
+        const opties = tekstLijst(q.opties, 5, 160);
+        const goed = Number(q.goed);
+        if (!s(q.vraag) || opties.length < 2 || !Number.isInteger(goed) || goed < 0 || goed >= opties.length) return null;
+        return { vraag: s(q.vraag, 300), opties, goed, uitleg: s(q.uitleg, 500), ref: s(q.ref, 80) };
+      });
+      if (!vragen.length) return fouten.push(`Quiz ‘${titel}’: geen geldige vragen (opties en het juiste antwoord).`), null;
+      return { type: "quiz", titel, vragen };
+    }
+    case "volgorde": {
+      const items = tekstLijst(o.items, 8, 140);
+      if (items.length < 3) return fouten.push(`Volgorde ‘${titel}’: minstens drie onderdelen.`), null;
+      return { type: "volgorde", titel, items, uitleg: s(o.uitleg, 500) };
+    }
+    case "aanvullen": {
+      const tekst = s(o.tekst, 600);
+      if (!/\[[^\]]+\]/.test(tekst)) return fouten.push(`Aanvullen ‘${titel}’: zet de weg te laten woorden tussen [haken].`), null;
+      return { type: "aanvullen", titel, ref: s(o.ref, 80), tekst, extra: tekstLijst(o.extra, 6, 40) };
+    }
+    case "sleep": {
+      const groepen = arr(o.groepen, 4, (g) => {
+        const x = obj(g);
+        const items = tekstLijst(x.items, 6, 80);
+        return s(x.naam, 60) && items.length ? { naam: s(x.naam, 60), items } : null;
+      });
+      if (groepen.length < 2) return fouten.push(`Sleepopdracht ‘${titel}’: minstens twee groepen.`), null;
+      return { type: "sleep", titel, uitleg: s(o.uitleg, 400), groepen };
+    }
+    case "puzzel":
+      return { type: "puzzel", titel, plaat: s(o.plaat, 40) || "advent", stukken: [6, 9, 12, 16].includes(Number(o.stukken)) ? Number(o.stukken) : 9 };
+    case "ontdekplaat": {
+      const zoek = arr(o.zoek, 10, (z) => {
+        const x = obj(z);
+        return s(x.id, 30) ? { id: s(x.id, 30), label: s(x.label, 60), uitleg: s(x.uitleg, 400) } : null;
+      });
+      if (!zoek.length) return fouten.push(`Ontdekplaat ‘${titel}’: niets om te zoeken.`), null;
+      return { type: "ontdekplaat", titel, plaat: s(o.plaat, 40) || "advent", zoek };
+    }
+    case "reflectie": {
+      const kaarten = arr(o.kaarten, 8, (k) => {
+        const x = obj(k);
+        return s(x.vraag, 300) ? { vraag: s(x.vraag, 300), tekst: s(x.tekst, 600) } : null;
+      });
+      if (!kaarten.length) return fouten.push(`Reflectie ‘${titel}’: geen kaarten.`), null;
+      return { type: "reflectie", titel, kaarten };
+    }
+    default:
+      if (o.type) fouten.push(`Onbekende activiteit ‘${s(o.type, 30)}’ weggelaten.`);
+      return null;
+  }
+}
+const activiteiten = (v: unknown, fouten: string[]) => arr(v, 10, (x) => activiteit(x, fouten));
+
+function kind(v: unknown, fouten: string[]) {
+  const o = obj(v);
+  return {
+    titel: s(o.titel, 120),
+    verhaal: arr(o.verhaal, 8, (x) => {
+      const p = obj(x);
+      return s(p.tekst) ? { tekst: s(p.tekst, 700), beeld: s(p.beeld, 40) } : null;
+    }),
+    kern: s(o.kern, 300),
+    onthoudtekst: tekstRef(o.onthoudtekst),
+    thuis: s(o.thuis, 600),
+    gebed: s(o.gebed, 700),
+    activiteiten: activiteiten(o.activiteiten, fouten),
+  };
+}
+
+export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unknown>; fouten: string[] } {
+  const o = obj(invoer);
+  const fouten: string[] = [];
+  const g = obj(o.groepen);
+  const k = obj(g.kinderen);
+  const t = obj(g.tieners);
+  const v = obj(g.volwassenen);
+  const d = obj(g.verdieping);
+  const w = obj(o.woensdag);
+  const wg = obj(w.groepen);
+  const woensdagGroep = (x: unknown) => {
+    const y = obj(x);
+    return { kern: s(y.kern, 400), tekst: tekstRef(y.tekst), vraag: s(y.vraag, 300), toepassing: s(y.toepassing, 500), gebed: s(y.gebed, 600) };
+  };
+  const meta = obj(o.meta);
+  const inhoud = {
+    schema: 1,
+    meta: { gegenereerd_door: s(meta.gegenereerd_door, 80), bron_soort: s(meta.bron_soort, 80), opmerking: s(meta.opmerking, 600) },
+    thema: s(o.thema, 140),
+    kort: s(o.kort, 400),
+    periode: s(o.periode, 30),
+    schrift: arr(o.schrift, 6, (x) => {
+      const y = obj(x);
+      return s(y.ref, 80) ? { ref: s(y.ref, 80), hoofd: !!y.hoofd } : null;
+    }),
+    kerntekst: tekstRef(o.kerntekst),
+    uitspraken: arr(o.uitspraken, 8, (x) => {
+      const y = obj(x);
+      return s(y.tekst, 300) ? { tekst: s(y.tekst, 300), herkomst: y.herkomst === "predikant" ? "predikant" : "samenvatting" } : null;
+    }),
+    samenvatting: { kort: s(obj(o.samenvatting).kort, 2400), lang: arr(obj(o.samenvatting).lang, 10, kopTekst) },
+    opbouw: arr(o.opbouw, 8, (x) => {
+      const y = obj(x);
+      return s(y.kop, 140) ? { kop: s(y.kop, 140), punten: tekstLijst(y.punten, 8, 400) } : null;
+    }),
+    verbanden: arr(o.verbanden, 12, (x) => {
+      const y = obj(x);
+      if (!s(y.ref, 80)) return null;
+      return { ref: s(y.ref, 80), titel: s(y.titel, 120), uitleg: s(y.uitleg, 700), herkomst: y.herkomst === "preek" ? "preek" : "aanvulling", testament: y.testament === "NT" ? "NT" : "OT" };
+    }),
+    begrippen: arr(o.begrippen, 12, (x) => {
+      const y = obj(x);
+      return s(y.woord, 60) ? { woord: s(y.woord, 60), uitleg: s(y.uitleg, 600) } : null;
+    }),
+    achtergrond: arr(o.achtergrond, 6, kopTekst),
+    groepen: {
+      kinderen: { jong: kind(k.jong, fouten), oud: kind(k.oud, fouten) },
+      tieners: {
+        intro: s(t.intro, 900),
+        kern: s(t.kern, 300),
+        keuze: (() => {
+          const c = obj(t.keuze);
+          const opties = arr(c.opties, 5, (x) => {
+            const y = obj(x);
+            return s(y.tekst, 120) ? { tekst: s(y.tekst, 120), reactie: s(y.reactie, 600) } : null;
+          });
+          return s(c.vraag) && opties.length >= 2 ? { vraag: s(c.vraag, 200), opties, afsluiting: s(c.afsluiting, 600) } : null;
+        })(),
+        dilemma: (() => {
+          const c = obj(t.dilemma);
+          return s(c.situatie) ? { situatie: s(c.situatie, 900), vraag: s(c.vraag, 300), gedachten: tekstLijst(c.gedachten, 5, 500) } : null;
+        })(),
+        vragen: arr(t.vragen, 8, (x) => {
+          const y = obj(x);
+          return s(y.vraag) ? { vraag: s(y.vraag, 300), antwoord: s(y.antwoord, 1400), refs: tekstLijst(y.refs, 6, 80) } : null;
+        }),
+        reflectie: tekstLijst(t.reflectie, 6, 300),
+        uitdaging: s(t.uitdaging, 600),
+        activiteiten: activiteiten(t.activiteiten, fouten),
+      },
+      volwassenen: {
+        punten: tekstLijst(v.punten, 8, 500),
+        toepassing: tekstLijst(v.toepassing, 6, 500),
+        bezinning: tekstLijst(v.bezinning, 6, 300),
+        gezinsgesprek: tekstLijst(v.gezinsgesprek, 6, 300),
+        gebed: s(v.gebed, 900),
+        opname: s(v.opname, 300).startsWith("https://") ? s(v.opname, 300) : "",
+      },
+      verdieping: { gespreksvragen: tekstLijst(d.gespreksvragen, 10, 300), leesrooster: tekstLijst(d.leesrooster, 7, 120) },
+    },
+    woensdag: {
+      datum: /^\d{4}-\d{2}-\d{2}$/.test(s(w.datum, 10)) ? s(w.datum, 10) : "",
+      vanaf: s(w.vanaf, 40),
+      thema: s(w.thema, 140),
+      kernvraag: s(w.kernvraag, 300),
+      gezin: s(w.gezin, 700),
+      groepen: { kinderen: woensdagGroep(wg.kinderen), tieners: woensdagGroep(wg.tieners), volwassenen: woensdagGroep(wg.volwassenen), verdieping: woensdagGroep(wg.verdieping) },
+    },
+    kleurplaat: {
+      woorden: [...new Set(tekstLijst(obj(o.kleurplaat).woorden, 12, 30))],
+      onderschrift: s(obj(o.kleurplaat).onderschrift, 160),
+      sets: arr(obj(o.kleurplaat).sets, 6, (x) => { const l = tekstLijst(x, 4, 30); return l.length ? l : null; }),
+    },
+    tijdlijn: { punten: tekstLijst(obj(o.tijdlijn).punten, 12, 40), toelichting: s(obj(o.tijdlijn).toelichting, 600) },
+  };
+  return { inhoud, fouten };
+}
+
+/** Inhoudelijke waarschuwingen voor de redactie (blokkeren niets). */
+export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""): string[] {
+  const w: string[] = [];
+  type Te = { thema?: string; kerntekst?: { tekst?: string; ref?: string } | null; schrift?: { ref: string }[]; verbanden?: { ref: string }[]; uitspraken?: { tekst: string; herkomst: string }[]; woensdag?: { thema?: string; vanaf?: string } };
+  const i = inhoud as unknown as Te;
+  i.schrift ??= [];
+  i.verbanden ??= [];
+  i.uitspraken ??= [];
+  i.woensdag ??= {};
+  if (!i.thema) w.push("Er is nog geen thema.");
+  if (!i.kerntekst?.tekst) w.push("De kerntekst ontbreekt.");
+  const refs: string[] = [];
+  const verzamel = (r?: string) => r && refs.push(r);
+  i.schrift.forEach((x) => verzamel(x.ref));
+  verzamel(i.kerntekst?.ref);
+  i.verbanden.forEach((x) => verzamel(x.ref));
+  for (const r of refs) if (!geldigeVerwijzing(r)) w.push(`Bijbelverwijzing niet herkend: ‘${r}’. Controleer boek, hoofdstuk en vers.`);
+  // Uitspraken die aan de predikant worden toegeschreven, moeten in de bron (transcriptie/aantekeningen) staan.
+  const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const bron = norm(bronTekst);
+  for (const u of i.uitspraken) {
+    if (u.herkomst !== "predikant") continue;
+    const woorden = norm(u.tekst).split(" ").filter((x) => x.length > 3);
+    const gevonden = woorden.filter((x) => bron.includes(x)).length;
+    if (!bron || gevonden < Math.ceil(woorden.length * 0.7))
+      w.push(`Uitspraak ‘${u.tekst.slice(0, 60)}…’ staat als uitspraak van de predikant, maar is niet in de bron teruggevonden. Controleer de toeschrijving of maak er een samenvatting van.`);
+  }
+  if (i.woensdag.thema && !i.woensdag.vanaf) w.push("Het woensdagmoment heeft geen tijdstip van verschijnen.");
+  return w;
+}
