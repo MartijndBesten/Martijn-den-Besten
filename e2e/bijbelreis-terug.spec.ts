@@ -26,6 +26,8 @@ const terug = async (page: Page) => { await page.goBack({ waitUntil: "commit" })
 
 test("terug gaat door de plekken in de Bijbelreis, niet de site uit", async ({ page }) => {
   const errors = watchErrors(page);
+  // Buiten advent en kersttijd: dan staat op het welkom de knop ‘Begin de reis’ (Abraham) en niet het adventsdeel.
+  await page.clock.install({ time: new Date("2026-09-01T10:00:00") });
   await open(page);
   await page.locator("#welkom .st-knop").click();
   await expect(page).toHaveURL(/#abraham\/1$/);

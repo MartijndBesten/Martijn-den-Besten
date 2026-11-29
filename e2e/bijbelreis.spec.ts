@@ -708,6 +708,8 @@ const opslag = (page: Page) => page.evaluate(() => Object.fromEntries(Object.key
 // de startkaart (e2e/bijbelreis-start.spec.ts). Deze test bewaakt dat kiezen nog steeds werkt en onthouden wordt.
 test("niveaus: bij het eerste bezoek staat de keuze klein op de startkaart; kiezen wordt onthouden", async ({ page }) => {
   const errors = watchErrors(page);
+  // Buiten advent en kersttijd: dan wijst het welkom het adventsdeel aan in plaats van de startkaart (zie bijbelreis-start.spec.ts).
+  await page.clock.install({ time: new Date("2026-09-01T10:00:00") });
   await zetNiveau(page, null);
   await page.goto("/bijbelreis");
   const kaart = page.locator("#welkom .startkaart");
