@@ -220,6 +220,9 @@
   // ---------- start ----------
   function laadStart() {
     return haal("/start", "start").then(function (j) {
+      // In de iOS-app alleen lezen: geen kleurplaten insturen, geen prikbord en geen AI-kleurplaat. Zo verstuurt de app
+      // geen gegevens van gebruikers (privacylabel ‘Geen gegevens verzameld’); dit kan op de website.
+      if (APP && j.kerk) { j.kerk.inzenden_open = false; j.kerk.prikbord_open = false; j.kerk.ai_kleurplaat = false; }
       staat.start = j;
       document.getElementById("kerkNaam").textContent = j.kerk.naam + " " + j.kerk.plaats;
       var balk = document.getElementById("voorbeeldbalk");

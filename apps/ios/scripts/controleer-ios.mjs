@@ -32,11 +32,10 @@ moet(info.UIStatusBarStyle === "UIStatusBarStyleDarkContent", "Info.plist: donke
 const telefoon = info.UISupportedInterfaceOrientations || [], ipad = info["UISupportedInterfaceOrientations~ipad"] || [];
 moet(telefoon.includes("UIInterfaceOrientationPortrait") && telefoon.length === 3 && !telefoon.includes("UIInterfaceOrientationPortraitUpsideDown"), "Info.plist: iPhone staand en liggend (niet ondersteboven)");
 moet(ipad.length === 4, "Info.plist: iPad alle vier de standen (nodig voor multitasking)");
-// Alleen camera en fotobibliotheek: een ouder kan in de gemeenteomgeving een foto van een kleurplaat insturen (keuzemenu
-// van iOS bij <input type=file>). Verder geen toestemmingen (geen locatie, microfoon, contacten …).
-const toestemmingen = Object.keys(info).filter((k) => /UsageDescription$/.test(k)).sort();
-moet(!("NSAppTransportSecurity" in info) && JSON.stringify(toestemmingen) === '["NSCameraUsageDescription","NSPhotoLibraryUsageDescription"]', "Info.plist: geen netwerkuitzonderingen; alleen camera en fotobibliotheek (kleurplaat insturen)");
-moet(/kleurplaat/i.test(info.NSCameraUsageDescription ?? "") && /kleurplaat/i.test(info.NSPhotoLibraryUsageDescription ?? ""), "Info.plist: uitleg bij camera en foto's noemt de kleurplaat");
+// Geen toestemmingen (geen camera, foto's, locatie, microfoon, contacten …). Insturen van kleurplaten (foto) zit bewust
+// alleen op de website, niet in de app: zo verzamelt de app geen gegevens en blijft het privacylabel ‘Geen gegevens’.
+const toestemmingen = Object.keys(info).filter((k) => /UsageDescription$/.test(k));
+moet(!("NSAppTransportSecurity" in info) && toestemmingen.length === 0, "Info.plist: geen netwerkuitzonderingen en geen toestemmingen (camera, foto's enz.)");
 
 const pm = plist.parse(readFileSync(join(IOS, "App", "PrivacyInfo.xcprivacy"), "utf8"));
 moet(pm.NSPrivacyTracking === false && pm.NSPrivacyTrackingDomains.length === 0 && pm.NSPrivacyCollectedDataTypes.length === 0, "PrivacyInfo: geen tracking, geen verzamelde gegevens");
