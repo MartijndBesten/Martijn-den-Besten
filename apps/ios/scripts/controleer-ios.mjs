@@ -32,7 +32,11 @@ moet(info.UIStatusBarStyle === "UIStatusBarStyleDarkContent", "Info.plist: donke
 const telefoon = info.UISupportedInterfaceOrientations || [], ipad = info["UISupportedInterfaceOrientations~ipad"] || [];
 moet(telefoon.includes("UIInterfaceOrientationPortrait") && telefoon.length === 3 && !telefoon.includes("UIInterfaceOrientationPortraitUpsideDown"), "Info.plist: iPhone staand en liggend (niet ondersteboven)");
 moet(ipad.length === 4, "Info.plist: iPad alle vier de standen (nodig voor multitasking)");
-moet(!("NSAppTransportSecurity" in info) && !Object.keys(info).some((k) => /UsageDescription$/.test(k)), "Info.plist: geen netwerkuitzonderingen, geen toestemmingen (camera, locatie, …)");
+// Alleen camera en fotobibliotheek: een ouder kan in de gemeenteomgeving een foto van een kleurplaat insturen (keuzemenu
+// van iOS bij <input type=file>). Verder geen toestemmingen (geen locatie, microfoon, contacten …).
+const toestemmingen = Object.keys(info).filter((k) => /UsageDescription$/.test(k)).sort();
+moet(!("NSAppTransportSecurity" in info) && JSON.stringify(toestemmingen) === '["NSCameraUsageDescription","NSPhotoLibraryUsageDescription"]', "Info.plist: geen netwerkuitzonderingen; alleen camera en fotobibliotheek (kleurplaat insturen)");
+moet(/kleurplaat/i.test(info.NSCameraUsageDescription ?? "") && /kleurplaat/i.test(info.NSPhotoLibraryUsageDescription ?? ""), "Info.plist: uitleg bij camera en foto's noemt de kleurplaat");
 
 const pm = plist.parse(readFileSync(join(IOS, "App", "PrivacyInfo.xcprivacy"), "utf8"));
 moet(pm.NSPrivacyTracking === false && pm.NSPrivacyTrackingDomains.length === 0 && pm.NSPrivacyCollectedDataTypes.length === 0, "PrivacyInfo: geen tracking, geen verzamelde gegevens");

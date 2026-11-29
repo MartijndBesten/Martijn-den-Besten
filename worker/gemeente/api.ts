@@ -1,0 +1,620 @@
+// API van ‘Bijbelreis – Reis met ons mee’ voor een gemeente: /api/g/<kerk>/… (docs/gemeente/README.md).
+//
+// Openbaar (zonder account): start, preek, kleurplaten, prikbord, inzenden/verwijderen/melden van een tekening, agenda.
+// Beheer: /api/g/<kerk>/beheer/… alleen met een geldige sessiecookie (HttpOnly, Secure, SameSite=Strict) én de kop
+// X-Bijbelreis: beheer bij elke wijziging (geen cross-site verzoeken mogelijk). Alles wordt server-side gecontroleerd.
+//
+// Zichtbaarheid: een preek is openbaar als er goedgekeurde inhoud is gepubliceerd (gepubliceerd_inhoud) en het
+// publicatiemoment voorbij is. Een latere wijziging wacht op goedkeuring; tot dan blijft de vorige versie staan.
+// Het woensdagmoment verschijnt pas vanaf zijn eigen tijdstip (woensdag.vanaf). Zolang de kerk niet ‘openbaar’ is,
+// ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte adres).
+
+import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
+import {
+  begrens, bezoeker, controleerSleutel, fout, haalKerk, hmacHex, json, leesCookie, leesJson, log, maakSleutelHash, sha256Hex, STANDAARD,
+  vanB64, willekeurig, type GmEnv, type Instellingen, type Kerk,
+} from "./basis";
+import { schoonJpeg } from "./beeld";
+import { controleerInhoud, normaliseerInhoud } from "./inhoud";
+import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
+import { zuiverCitaten } from "./hsv";
+
+const SESSIE_GELDIG = 14 * 86400;
+const COOKIE = "gm_sessie";
+export const STATUSSEN = ["concept", "gegenereerd", "gecontroleerd", "goedgekeurd", "ingepland", "gepubliceerd", "ingetrokken"] as const;
+type Status = (typeof STATUSSEN)[number];
+
+type PreekRij = {
+  id: number; slug: string; datum: string; dienst: string; titel: string; schrift: string; predikant: string; serie_id: number | null;
+  status: Status; publiceer_op: number | null; inhoud: string; bron: string; gepubliceerd_inhoud: string | null; gepubliceerd_op: number | null; versie: number; gewijzigd: number;
+};
+
+const parse = (t: string | null | undefined): Record<string, unknown> => {
+  try {
+    return t ? (JSON.parse(t) as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+const zichtbaar = (p: PreekRij, nu: number) => p.status !== "ingetrokken" && !!p.gepubliceerd_inhoud && (!p.publiceer_op || p.publiceer_op <= nu);
+
+/** Het woensdagmoment weglaten tot het verschijnt (anders kan iemand het vooraf in de API lezen). */
+function openbareInhoud(inhoud: Record<string, unknown>, nu: number, voorbeeld: boolean): Record<string, unknown> {
+  const w = (inhoud.woensdag ?? {}) as { vanaf?: string };
+  const vanaf = w.vanaf ? Date.parse(w.vanaf) / 1000 : NaN;
+  if (!voorbeeld && (!w.vanaf || !(vanaf <= nu))) return { ...inhoud, woensdag: { verschijnt: Number.isFinite(vanaf) ? w.vanaf : null } };
+  return inhoud;
+}
+
+function kaart(p: PreekRij, inhoud: Record<string, unknown>) {
+  const w = (inhoud.woensdag ?? {}) as { thema?: string; vanaf?: string };
+  return {
+    slug: p.slug, datum: p.datum, dienst: p.dienst, titel: (inhoud.thema as string) || p.titel, schrift: p.schrift, serie_id: p.serie_id,
+    periode: inhoud.periode ?? "", kort: inhoud.kort ?? "", tijdlijn: inhoud.tijdlijn ?? null, woensdag_vanaf: w.vanaf ?? null,
+  };
+}
+
+async function isBeheerder(request: Request, env: GmEnv, kerk: string, nu: number): Promise<boolean> {
+  const token = leesCookie(request, COOKIE);
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token) || !env.GDB) return false;
+  const rij = await env.GDB.prepare("SELECT kerk FROM gm_sessie WHERE token_hash = ?1 AND verloopt > ?2").bind(await hmacHex(env.HASH_SECRET || "bijbelreis-gemeente", `sessie|${token}`), nu).first<{ kerk: string }>();
+  return rij?.kerk === kerk;
+}
+
+/** Verzoeken die iets wijzigen: alleen vanaf dezelfde oorsprong. */
+function zelfdeOorsprong(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  if (!origin) return true;
+  return origin === new URL(request.url).origin || origin === "capacitor://localhost";
+}
+
+const ICS = (kerk: Kerk, basis: string) =>
+  [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bijbelreis//Reis met ons mee//NL", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT", `UID:even-stilstaan-${kerk.slug}@bijbelreis.nl`, "DTSTAMP:20261129T090000Z",
+    "DTSTART;TZID=Europe/Amsterdam:20261202T190000", "DTEND;TZID=Europe/Amsterdam:20261202T191500", "RRULE:FREQ=WEEKLY;BYDAY=WE",
+    `SUMMARY:Even stilstaan – ${kerk.naam}`,
+    `DESCRIPTION:Midden in de week even terug naar de preek van zondag. ${basis}/${kerk.slug}/woensdag`,
+    `URL:${basis}/${kerk.slug}/woensdag`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Even stilstaan", "TRIGGER:PT0M", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", "",
+  ].join("\r\n");
+
+export async function behandelGemeente(request: Request, env: GmEnv, slug: string, rest: string, nu: number): Promise<Response> {
+  const db = env.GDB;
+  if (!db) return fout("De gemeenteomgeving is nog niet ingericht.", 503);
+  const kerk = await haalKerk(db, slug);
+  if (!kerk) return fout("Onbekende gemeente.", 404);
+  const methode = request.method;
+  const schrijft = methode !== "GET" && methode !== "HEAD";
+  if (schrijft && !zelfdeOorsprong(request)) return fout("Niet toegestaan.", 403);
+
+  if (rest.startsWith("beheer/") || rest === "beheer") return beheer(request, env, db, kerk, rest.replace(/^beheer\/?/, ""), nu);
+
+  const beheerder = await isBeheerder(request, env, kerk.slug, nu);
+  const inst = kerk.instellingen;
+  const voorbeeld = beheerder; // de beheerder ziet ook concepten en het woensdagmoment vooraf
+  const open = inst.openbaar || beheerder;
+
+  // ---- openbaar ----
+  if (rest === "start" && methode === "GET") {
+    const basisKerk = { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats, prikbord_open: inst.prikbord_open || beheerder, inzenden_open: inst.inzenden_open, ai_kleurplaat: inst.ai_kleurplaat };
+    if (!open) return json({ ok: true, binnenkort: true, kerk: basisKerk });
+    const { results } = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst ASC LIMIT 200").bind(kerk.slug).all<PreekRij>();
+    const preken = results
+      .filter((p) => (voorbeeld ? p.status !== "ingetrokken" : zichtbaar(p, nu)))
+      .map((p) => ({ ...kaart(p, parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud)), ...(voorbeeld ? { status: p.status, openbaar: zichtbaar(p, nu) } : {}) }));
+    const series = (await db.prepare("SELECT id, naam, omschrijving, kleur FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
+    const periodes = (await db.prepare("SELECT sleutel, naam, van, tot, kleur, omschrijving FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
+    return json({ ok: true, voorbeeld, openbaar: inst.openbaar, kerk: basisKerk, preken, series, periodes, nu });
+  }
+
+  const pm = /^preek\/([a-z0-9-]{4,60})$/.exec(rest);
+  if (pm && methode === "GET") {
+    if (!open) return fout("Nog niet openbaar.", 404);
+    const p = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 AND slug = ?2").bind(kerk.slug, pm[1]).first<PreekRij>();
+    if (!p || (!voorbeeld && !zichtbaar(p, nu))) return fout("Deze preek is niet (meer) beschikbaar.", 404);
+    const inhoud = openbareInhoud(parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud), nu, voorbeeld);
+    return json({ ok: true, voorbeeld, preek: { ...kaart(p, inhoud), status: voorbeeld ? p.status : undefined, predikant: p.predikant, inhoud } });
+  }
+
+  if (rest === "kleurplaten" && methode === "GET") {
+    if (!open) return json({ ok: true, kleurplaten: [] });
+    const { results } = await db.prepare("SELECT k.id, k.titel, p.slug AS preek FROM gm_kleurplaat k LEFT JOIN gm_preek p ON p.id = k.preek_id WHERE k.kerk = ?1 AND k.soort = 'vooraf' AND k.status = 'actief' ORDER BY k.id DESC LIMIT 60").bind(kerk.slug).all();
+    return json({ ok: true, kleurplaten: results });
+  }
+
+  const km = /^kleurplaat\/(\d+)\.(jpg|png)$/.exec(rest);
+  if (km && methode === "GET") {
+    const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +km[1]).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
+    if (!r || (r.status !== "actief" && !beheerder) || !open) return new Response("Niet gevonden", { status: 404 });
+    return new Response(r.beeld, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+  }
+
+  if (rest === "kleurplaat/maak" && methode === "POST") {
+    if (!open) return fout("Nog niet openbaar.", 404);
+    if (!inst.ai_kleurplaat) return fout("Tekenen met AI staat uit. Gebruik de tekenset hieronder.", 403);
+    const body = await leesJson(request, 2000);
+    if (body instanceof Response) return body;
+    const woorden = Array.isArray(body.woorden) ? body.woorden.map((w) => String(w).toLowerCase().trim()).filter((w) => BEELDWOORDEN[w]).slice(0, 4) : [];
+    const opdracht = beeldOpdracht(woorden);
+    if (!opdracht) return fout("Kies minstens één woord uit de lijst.", 422);
+    const sleutel = `ai|${MODELLEN.kleurplaat}|${[...woorden].sort().join("+")}`;
+    const bestaand = await db.prepare("SELECT id FROM gm_kleurplaat WHERE kerk = ?1 AND sleutel = ?2 AND status = 'actief' ORDER BY id DESC LIMIT 1").bind(kerk.slug, sleutel).first<{ id: number }>();
+    if (bestaand) return json({ ok: true, id: bestaand.id, uit_cache: true });
+    const wie = await bezoeker(request, env, nu);
+    if (!beheerder && !(await begrens(db, "kp-wie", wie, 3, 86400, nu))) return fout("Je hebt vandaag al drie kleurplaten laten maken. Morgen kan het weer; de tekenset werkt altijd.", 429);
+    if (!(await begrens(db, `kp-dag-${kerk.slug}`, "alle", Math.max(1, inst.ai_kleurplaat_per_dag), 86400, nu))) return fout("Er zijn vandaag al veel kleurplaten gemaakt. Morgen kan het weer; de tekenset werkt altijd.", 429);
+    try {
+      const beeld = await tekenKleurplaat(env, db, kerk.slug, inst.ai_dagbudget, opdracht, nu);
+      const r = await db.prepare("INSERT INTO gm_kleurplaat (kerk, sleutel, soort, titel, mime, beeld) VALUES (?1, ?2, 'ai', ?3, 'image/jpeg', ?4) RETURNING id").bind(kerk.slug, sleutel, woorden.join(", "), beeld).first<{ id: number }>();
+      return json({ ok: true, id: r?.id });
+    } catch (e) {
+      if (e instanceof BudgetOp) return fout(e.message, 429);
+      return fout("Het tekenen lukte nu niet. Gebruik de tekenset; die werkt altijd.", 502);
+    }
+  }
+
+  if (rest === "prikbord" && methode === "GET") {
+    if (!open || !(inst.prikbord_open || beheerder)) return json({ ok: true, open: false, tekeningen: [] });
+    const { results } = await db
+      .prepare("SELECT i.id, i.breedte, i.hoogte, i.beoordeeld, p.slug AS preek, p.datum, p.titel FROM gm_inzending i LEFT JOIN gm_preek p ON p.id = i.preek_id WHERE i.kerk = ?1 AND i.status = 'goedgekeurd' ORDER BY i.beoordeeld DESC LIMIT 120")
+      .bind(kerk.slug)
+      .all();
+    return json({ ok: true, open: true, tekeningen: results });
+  }
+
+  const im = /^prikbord\/(\d+)\.jpg$/.exec(rest);
+  if (im && methode === "GET") {
+    const r = await db.prepare("SELECT status, beeld FROM gm_inzending WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +im[1]).first<{ status: string; beeld: ArrayBuffer | null }>();
+    const mag = r?.beeld && (beheerder || (r.status === "goedgekeurd" && inst.prikbord_open && inst.openbaar));
+    if (!mag) return new Response("Niet gevonden", { status: 404, headers: { "Cache-Control": "no-store" } });
+    return new Response(r!.beeld, { headers: { "Content-Type": "image/jpeg", "Cache-Control": beheerder ? "private, no-store" : "public, max-age=3600", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
+  }
+
+  if (rest === "inzending" && methode === "POST") {
+    if (!open || !(inst.inzenden_open || beheerder)) return fout("Inzenden is nu niet mogelijk.", 403);
+    const body = await leesJson(request, 2_400_000);
+    if (body instanceof Response) return body;
+    if (body.bevestigd !== true) return fout("Bevestig dat op de foto alleen de tekening staat.", 422, { veld: "bevestigd" });
+    const ruw = typeof body.beeld === "string" ? vanB64(body.beeld) : null;
+    if (!ruw) return fout("Er is geen foto meegestuurd.", 422);
+    if (ruw.length > 1_700_000) return fout("De foto is te groot (meer dan 1,7 MB). Probeer het opnieuw; de site verkleint hem vanzelf.", 413);
+    const schoon = schoonJpeg(ruw);
+    if (!schoon.ok) return fout(schoon.reden, 422);
+    const wie = await bezoeker(request, env, nu);
+    if (!beheerder && !(await begrens(db, "inz-uur", wie, 5, 3600, nu))) return fout("Je hebt al een paar tekeningen ingestuurd. Probeer het over een uur opnieuw.", 429);
+    if (!beheerder && !(await begrens(db, "inz-dag", wie, 12, 86400, nu))) return fout("Voor vandaag zijn er genoeg tekeningen van dit adres. Morgen kan het weer.", 429);
+    if (!(await begrens(db, `inz-alle-${kerk.slug}`, "alle", 300, 86400, nu))) return fout("Er zijn vandaag veel tekeningen binnengekomen. Probeer het morgen opnieuw.", 429);
+    let preekId: number | null = null;
+    if (typeof body.preek === "string" && /^[a-z0-9-]{4,60}$/.test(body.preek)) {
+      const p = await db.prepare("SELECT id FROM gm_preek WHERE kerk = ?1 AND slug = ?2").bind(kerk.slug, body.preek).first<{ id: number }>();
+      preekId = p?.id ?? null;
+    }
+    const code = willekeurig(12);
+    const r = await db
+      .prepare("INSERT INTO gm_inzending (kerk, preek_id, status, beeld, breedte, hoogte, bytes, verwijder_hash, melding, ingezonden) VALUES (?1, ?2, 'wacht', ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id")
+      .bind(kerk.slug, preekId, schoon.bytes, schoon.breedte, schoon.hoogte, schoon.bytes.length, await sha256Hex(`inz|${code}`), schoon.verwijderd ? `metadata verwijderd (${schoon.verwijderd} blok)` : "", nu)
+      .first<{ id: number }>();
+    return json({ ok: true, id: r?.id, code, melding: "Dank je wel! De tekening wordt eerst bekeken. Pas daarna komt hij op het prikbord." });
+  }
+
+  if (rest === "inzending/verwijder" && methode === "POST") {
+    const body = await leesJson(request, 1000);
+    if (body instanceof Response) return body;
+    const id = Number(body.id);
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    if (!(await begrens(db, "inz-weg", await bezoeker(request, env, nu), 30, 3600, nu))) return fout("Te veel pogingen. Probeer het later opnieuw.", 429);
+    if (!Number.isInteger(id) || code.length < 8) return fout("Vul het nummer en de code in.", 422);
+    const r = await db.prepare("DELETE FROM gm_inzending WHERE kerk = ?1 AND id = ?2 AND verwijder_hash = ?3").bind(kerk.slug, id, await sha256Hex(`inz|${code}`)).run();
+    if (!r.meta.changes) return fout("Dit nummer en deze code horen niet bij elkaar, of de tekening is al verwijderd.", 404);
+    await log(db, kerk.slug, "inzending verwijderd door inzender", `#${id}`);
+    return json({ ok: true, melding: "De tekening is verwijderd." });
+  }
+
+  if (rest === "inzending/meld" && methode === "POST") {
+    const body = await leesJson(request, 1000);
+    if (body instanceof Response) return body;
+    const id = Number(body.id);
+    if (!(await begrens(db, "inz-meld", await bezoeker(request, env, nu), 10, 3600, nu))) return fout("Te veel meldingen. Probeer het later opnieuw.", 429);
+    if (!Number.isInteger(id)) return fout("Ongeldig nummer.", 422);
+    // Een gemelde tekening verdwijnt meteen van het prikbord en komt terug in de wachtrij van de beheerder.
+    await db.prepare("UPDATE gm_inzending SET status = 'wacht', melding = TRIM(melding || ' · gemeld door bezoeker') WHERE kerk = ?1 AND id = ?2 AND status = 'goedgekeurd'").bind(kerk.slug, id).run();
+    await log(db, kerk.slug, "inzending gemeld", `#${id}`);
+    return json({ ok: true, melding: "Dank je wel. De tekening is weggehaald en wordt opnieuw bekeken." });
+  }
+
+  if (rest === "even-stilstaan.ics" && methode === "GET") {
+    return new Response(ICS(kerk, new URL(request.url).origin), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="even-stilstaan-${kerk.slug}.ics"`, "Cache-Control": "public, max-age=86400" } });
+  }
+
+  return fout("Niet gevonden.", 404);
+}
+
+// ================= beheer =================
+
+async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, rest: string, nu: number): Promise<Response> {
+  const methode = request.method;
+  const geheim = env.HASH_SECRET || "bijbelreis-gemeente";
+  if (methode !== "GET" && request.headers.get("X-Bijbelreis") !== "beheer") return fout("Niet toegestaan.", 403);
+
+  if (rest === "inloggen" && methode === "POST") {
+    const wie = await bezoeker(request, env, nu);
+    if (!(await begrens(db, "inlog", wie, 8, 3600, nu))) return fout("Te veel pogingen. Probeer het over een uur opnieuw.", 429, {}, { "Retry-After": "3600" });
+    const body = await leesJson(request, 2000);
+    if (body instanceof Response) return body;
+    const sleutel = typeof body.sleutel === "string" ? body.sleutel : "";
+    if (!kerk.beheer_hash || !sleutel || !(await controleerSleutel(sleutel, kerk.beheer_hash))) {
+      await log(db, kerk.slug, "mislukte inlogpoging");
+      return fout("Deze beheersleutel klopt niet.", 401);
+    }
+    const token = willekeurig(36);
+    await db.batch([
+      db.prepare("DELETE FROM gm_sessie WHERE verloopt < ?1").bind(nu),
+      db.prepare("INSERT INTO gm_sessie (token_hash, kerk, aangemaakt, verloopt) VALUES (?1, ?2, ?3, ?4)").bind(await hmacHex(geheim, `sessie|${token}`), kerk.slug, nu, nu + SESSIE_GELDIG),
+    ]);
+    await log(db, kerk.slug, "ingelogd");
+    const lokaal = new URL(request.url).protocol === "http:";
+    return json({ ok: true }, 200, { "Set-Cookie": `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSIE_GELDIG}${lokaal ? "" : "; Secure"}` });
+  }
+
+  const token = leesCookie(request, COOKIE);
+  if (!(await isBeheerder(request, env, kerk.slug, nu))) return fout("Log eerst in.", 401);
+
+  if (rest === "uitloggen" && methode === "POST") {
+    await db.prepare("DELETE FROM gm_sessie WHERE token_hash = ?1").bind(await hmacHex(geheim, `sessie|${token}`)).run();
+    return json({ ok: true }, 200, { "Set-Cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` });
+  }
+
+  if (rest === "overzicht" && methode === "GET") {
+    const preken = (await db.prepare("SELECT id, slug, datum, dienst, titel, schrift, status, publiceer_op, gepubliceerd_op, versie, gewijzigd, serie_id, (gepubliceerd_inhoud IS NOT NULL) AS heeft_publicatie FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst").bind(kerk.slug).all<PreekRij & { heeft_publicatie: number }>()).results.map((p) => ({ ...p, zichtbaar: !!p.heeft_publicatie && p.status !== "ingetrokken" && (!p.publiceer_op || p.publiceer_op <= nu) }));
+    const wachtrij = await db.prepare("SELECT COUNT(*) AS n FROM gm_inzending WHERE kerk = ?1 AND status = 'wacht'").bind(kerk.slug).first<{ n: number }>();
+    const series = (await db.prepare("SELECT * FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
+    const periodes = (await db.prepare("SELECT * FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
+    return json({
+      ok: true, kerk: { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats }, instellingen: kerk.instellingen, preken, series, periodes, wachtrij: wachtrij?.n ?? 0,
+      ai: { vandaag: Math.round(await verbruikVandaag(db, kerk.slug, nu)), account_vandaag: Math.round(await verbruikVandaag(db, null, nu)), dagbudget: kerk.instellingen.ai_dagbudget, plafond: ACCOUNT_PLAFOND, gekoppeld: !!env.AI },
+    });
+  }
+
+  if (rest === "instellingen" && methode === "PUT") {
+    const body = await leesJson(request, 4000);
+    if (body instanceof Response) return body;
+    const nieuw: Instellingen = { ...kerk.instellingen };
+    for (const k of ["openbaar", "prikbord_open", "inzenden_open", "ai_kleurplaat"] as const) if (typeof body[k] === "boolean") nieuw[k] = body[k] as boolean;
+    if (Number.isFinite(Number(body.ai_dagbudget))) nieuw.ai_dagbudget = Math.max(0, Math.min(ACCOUNT_PLAFOND, Math.round(Number(body.ai_dagbudget))));
+    if (Number.isFinite(Number(body.ai_kleurplaat_per_dag))) nieuw.ai_kleurplaat_per_dag = Math.max(0, Math.min(100, Math.round(Number(body.ai_kleurplaat_per_dag))));
+    if (Number.isFinite(Number(body.bewaar_dagen))) nieuw.bewaar_dagen = Math.max(7, Math.min(730, Math.round(Number(body.bewaar_dagen))));
+    await db.prepare("UPDATE gm_kerk SET instellingen = ?1 WHERE slug = ?2").bind(JSON.stringify(nieuw), kerk.slug).run();
+    await log(db, kerk.slug, "instellingen gewijzigd", JSON.stringify(nieuw));
+    return json({ ok: true, instellingen: nieuw });
+  }
+
+  if (rest === "sleutel" && methode === "POST") {
+    const body = await leesJson(request, 2000);
+    if (body instanceof Response) return body;
+    const huidig = typeof body.huidig === "string" ? body.huidig : "";
+    const nieuw = typeof body.nieuw === "string" ? body.nieuw : "";
+    if (!(await controleerSleutel(huidig, kerk.beheer_hash))) return fout("De huidige sleutel klopt niet.", 401);
+    if (nieuw.length < 16) return fout("Kies een nieuwe sleutel van minstens 16 tekens (bijvoorbeeld vier losse woorden).", 422);
+    await db.batch([
+      db.prepare("UPDATE gm_kerk SET beheer_hash = ?1 WHERE slug = ?2").bind(await maakSleutelHash(nieuw), kerk.slug),
+      db.prepare("DELETE FROM gm_sessie WHERE kerk = ?1 AND token_hash != ?2").bind(kerk.slug, await hmacHex(geheim, `sessie|${token}`)),
+    ]);
+    await log(db, kerk.slug, "beheersleutel gewijzigd");
+    return json({ ok: true, melding: "De sleutel is gewijzigd. Andere apparaten zijn uitgelogd." });
+  }
+
+  if (rest === "opdracht" && methode === "GET") return json({ ok: true, opdracht: OPDRACHT });
+
+  // ---- preken ----
+  if (rest === "preek" && methode === "POST") {
+    const body = await leesJson(request, 200_000);
+    if (body instanceof Response) return body;
+    const datum = typeof body.datum === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.datum) ? body.datum : "";
+    const dienst = ["ochtend", "middag", "avond", "extra"].includes(String(body.dienst)) ? String(body.dienst) : "ochtend";
+    if (!datum) return fout("Kies de datum van de dienst.", 422, { veld: "datum" });
+    const slug = `${datum}-${dienst}`;
+    const bestaat = await db.prepare("SELECT id FROM gm_preek WHERE kerk = ?1 AND slug = ?2").bind(kerk.slug, slug).first();
+    if (bestaat) return fout("Voor deze dienst bestaat al een preek.", 409);
+    const bron = { tekst: typeof body.bron === "string" ? body.bron.slice(0, 200_000) : "", soort: String(body.bron_soort ?? "tekst").slice(0, 30), opname: typeof body.opname === "string" && body.opname.startsWith("https://") ? body.opname.slice(0, 400) : "" };
+    const r = await db
+      .prepare("INSERT INTO gm_preek (kerk, slug, datum, dienst, titel, schrift, predikant, status, bron, gewijzigd) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'concept', ?8, ?9) RETURNING id")
+      .bind(kerk.slug, slug, datum, dienst, String(body.titel ?? "").slice(0, 160), String(body.schrift ?? "").slice(0, 160), String(body.predikant ?? "").slice(0, 120), JSON.stringify(bron), nu)
+      .first<{ id: number }>();
+    await log(db, kerk.slug, "preek aangemaakt", slug);
+    return json({ ok: true, id: r?.id, slug });
+  }
+
+  const pr = /^preek\/(\d+)(?:\/([a-z]+)(?:\/(\d+))?)?$/.exec(rest);
+  if (pr) {
+    const id = +pr[1];
+    const actie = pr[2] ?? "";
+    const p = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, id).first<PreekRij>();
+    if (!p) return fout("Preek niet gevonden.", 404);
+    const bron = parse(p.bron) as { tekst?: string; soort?: string; opname?: string };
+
+    if (!actie && methode === "GET") {
+      const versies = (await db.prepare("SELECT versie, status, notitie, tijd FROM gm_preek_versie WHERE preek_id = ?1 ORDER BY versie DESC LIMIT 50").bind(id).all()).results;
+      const inhoud = parse(p.inhoud);
+      return json({ ok: true, preek: { ...p, inhoud, bron, gepubliceerd_inhoud: undefined, heeft_publicatie: !!p.gepubliceerd_inhoud, zichtbaar: zichtbaar(p, nu) }, versies, waarschuwingen: controleerInhoud(inhoud, bron.tekst ?? "") });
+    }
+
+    if (!actie && methode === "PUT") {
+      const body = await leesJson(request, 400_000);
+      if (body instanceof Response) return body;
+      const sets: string[] = [];
+      const waarden: unknown[] = [];
+      const zet = (kol: string, v: unknown) => (sets.push(`${kol} = ?${waarden.length + 1}`), waarden.push(v));
+      for (const k of ["titel", "schrift", "predikant"] as const) if (typeof body[k] === "string") zet(k, (body[k] as string).slice(0, 160));
+      if (body.serie_id === null || Number.isInteger(body.serie_id)) zet("serie_id", body.serie_id);
+      if (body.bron && typeof body.bron === "object") {
+        const b = body.bron as Record<string, unknown>;
+        zet("bron", JSON.stringify({ tekst: String(b.tekst ?? "").slice(0, 200_000), soort: String(b.soort ?? bron.soort ?? "tekst").slice(0, 30), opname: typeof b.opname === "string" && b.opname.startsWith("https://") ? b.opname.slice(0, 400) : "" }));
+      }
+      let fouten: string[] = [];
+      let nieuweStatus: Status = p.status;
+      if (body.inhoud !== undefined) {
+        const n = normaliseerInhoud(body.inhoud);
+        fouten = n.fouten;
+        zet("inhoud", JSON.stringify(n.inhoud));
+        zet("versie", p.versie + 1);
+        // Een wijziging aan goedgekeurde of gepubliceerde inhoud moet opnieuw worden goedgekeurd; de gepubliceerde
+        // versie blijft tot dan staan.
+        if (["goedgekeurd", "ingepland", "gepubliceerd"].includes(p.status)) nieuweStatus = "gecontroleerd";
+        else if (p.status === "concept" || p.status === "gegenereerd") nieuweStatus = body.markeer_gecontroleerd ? "gecontroleerd" : p.status;
+        zet("status", nieuweStatus);
+      }
+      if (!sets.length) return fout("Niets om op te slaan.", 422);
+      zet("gewijzigd", nu);
+      await db.prepare(`UPDATE gm_preek SET ${sets.join(", ")} WHERE id = ?${waarden.length + 1}`).bind(...waarden, id).run();
+      if (body.inhoud !== undefined) {
+        const r = await db.prepare("SELECT inhoud, versie FROM gm_preek WHERE id = ?1").bind(id).first<{ inhoud: string; versie: number }>();
+        await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(id, r!.versie, nieuweStatus, r!.inhoud, String(body.notitie ?? "handmatig bewerkt").slice(0, 200), nu).run();
+      }
+      await log(db, kerk.slug, "preek bewerkt", `${p.slug}`);
+      return json({ ok: true, status: nieuweStatus, fouten });
+    }
+
+    if (actie === "status" && methode === "POST") {
+      const body = await leesJson(request, 2000);
+      if (body instanceof Response) return body;
+      const naar = String(body.status) as Status;
+      if (!STATUSSEN.includes(naar)) return fout("Onbekende status.", 422);
+      const mag: Record<Status, Status[]> = {
+        concept: ["gegenereerd", "gecontroleerd", "goedgekeurd", "ingepland", "gepubliceerd", "ingetrokken"],
+        gegenereerd: ["concept", "gecontroleerd", "goedgekeurd", "ingepland", "gepubliceerd", "ingetrokken"],
+        gecontroleerd: ["concept", "gegenereerd", "goedgekeurd", "ingetrokken"],
+        goedgekeurd: ["gecontroleerd", "ingepland", "gepubliceerd", "ingetrokken"],
+        ingepland: ["goedgekeurd", "gepubliceerd", "ingetrokken", "gecontroleerd"],
+        gepubliceerd: ["gecontroleerd", "ingetrokken", "ingepland"],
+        ingetrokken: ["concept", "gecontroleerd", "goedgekeurd"],
+      };
+      // Vanaf concept/gegenereerd kan niet rechtstreeks naar goedgekeurd/gepubliceerd: eerst controleren.
+      if (["concept", "gegenereerd"].includes(p.status) && ["goedgekeurd", "ingepland", "gepubliceerd"].includes(naar)) return fout("Controleer de inhoud eerst (status Gecontroleerd) voordat je goedkeurt.", 409);
+      if (!mag[p.status].includes(naar) && naar !== p.status) return fout(`Van ‘${p.status}’ naar ‘${naar}’ kan niet.`, 409);
+      if ((naar === "gepubliceerd" || naar === "ingepland") && !["goedgekeurd", "ingepland", "gepubliceerd"].includes(p.status)) return fout("Keur de inhoud eerst goed.", 409);
+      let publiceerOp: number | null = p.publiceer_op;
+      let sql = "UPDATE gm_preek SET status = ?1, gewijzigd = ?2";
+      const w: unknown[] = [naar, nu];
+      if (naar === "gepubliceerd") {
+        publiceerOp = nu;
+        sql += ", gepubliceerd_inhoud = inhoud, gepubliceerd_op = ?3, publiceer_op = ?3";
+        w.push(nu);
+      } else if (naar === "ingepland") {
+        const t = Number(body.publiceer_op);
+        if (!Number.isFinite(t) || t <= nu) return fout("Kies een moment in de toekomst.", 422, { veld: "publiceer_op" });
+        publiceerOp = t;
+        sql += ", gepubliceerd_inhoud = inhoud, gepubliceerd_op = ?3, publiceer_op = ?4";
+        w.push(nu, t);
+      } else if (naar === "ingetrokken") {
+        sql += ", gepubliceerd_inhoud = NULL";
+      }
+      sql += ` WHERE id = ?${w.length + 1}`;
+      await db.prepare(sql).bind(...w, id).run();
+      await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, ?1, inhoud, ?2, ?3 FROM gm_preek WHERE id = ?4").bind(naar, `status: ${naar}`, nu, id).run();
+      await log(db, kerk.slug, `status ${naar}`, p.slug);
+      return json({ ok: true, status: naar, publiceer_op: publiceerOp });
+    }
+
+    if (actie === "versie" && pr[3] && methode === "GET") {
+      const v = await db.prepare("SELECT versie, status, inhoud, notitie, tijd FROM gm_preek_versie WHERE preek_id = ?1 AND versie = ?2 ORDER BY id DESC LIMIT 1").bind(id, +pr[3]).first<{ inhoud: string }>();
+      if (!v) return fout("Versie niet gevonden.", 404);
+      return json({ ok: true, versie: { ...v, inhoud: parse(v.inhoud) } });
+    }
+
+    if (actie === "herstel" && methode === "POST") {
+      const body = await leesJson(request, 1000);
+      if (body instanceof Response) return body;
+      const v = await db.prepare("SELECT inhoud FROM gm_preek_versie WHERE preek_id = ?1 AND versie = ?2 ORDER BY id DESC LIMIT 1").bind(id, Number(body.versie)).first<{ inhoud: string }>();
+      if (!v) return fout("Versie niet gevonden.", 404);
+      const status: Status = ["goedgekeurd", "ingepland", "gepubliceerd"].includes(p.status) ? "gecontroleerd" : p.status;
+      await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = ?2, gewijzigd = ?3 WHERE id = ?4").bind(v.inhoud, status, nu, id).run();
+      await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(`hersteld uit versie ${Number(body.versie)}`, nu, id).run();
+      await log(db, kerk.slug, "versie hersteld", `${p.slug} v${Number(body.versie)}`);
+      return json({ ok: true, status });
+    }
+
+    if (actie === "opdracht" && methode === "GET") {
+      return json({ ok: true, opdracht: `${OPDRACHT}\n\n${opdrachtVoorPreek(p, bron.tekst ?? "")}` });
+    }
+
+    if ((actie === "genereer" || actie === "importeer") && methode === "POST") {
+      let ruw: unknown;
+      let door: string;
+      if (actie === "genereer") {
+        if (!bron.tekst || bron.tekst.length < 400) return fout("Voeg eerst de transcriptie of aantekeningen toe (minstens een paar alinea's).", 422);
+        try {
+          ruw = await genereer(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, OPDRACHT, opdrachtVoorPreek(p, bron.tekst), nu);
+        } catch (e) {
+          if (e instanceof BudgetOp) return fout(e.message, 429);
+          return fout(`Het genereren lukte niet: ${String((e as Error).message ?? e).slice(0, 200)}. Je kunt het opnieuw proberen of de opdracht kopiëren naar een eigen AI-assistent.`, 502);
+        }
+        door = `workers-ai:${MODELLEN.generatie}`;
+      } else {
+        const body = await leesJson(request, 400_000);
+        if (body instanceof Response) return body;
+        ruw = typeof body.json === "string" ? (() => { try { return JSON.parse(body.json as string); } catch { return null; } })() : body.json;
+        if (!ruw || typeof ruw !== "object") return fout("Dit is geen geldige JSON. Plak het hele antwoord, van { tot }.", 422);
+        door = "extern (geplakt)";
+      }
+      const n = normaliseerInhoud(ruw);
+      const inhoud = { ...n.inhoud, meta: { ...(n.inhoud.meta as object), gegenereerd_door: door, bron_soort: bron.soort ?? "" } } as Record<string, any>;
+      // Bijbelcitaten van een taalmodel worden nooit overgenomen (worker/gemeente/hsv.ts).
+      const citaten = zuiverCitaten(inhoud);
+      // Het woensdagmoment verschijnt standaard woensdag 07:00 na de zondag (de redactie kan dit aanpassen).
+      if (inhoud.woensdag && !inhoud.woensdag.vanaf) {
+        const d = new Date(Date.parse(p.datum + "T12:00:00Z") + 3 * 86400000).toISOString().slice(0, 10);
+        inhoud.woensdag.datum = d;
+        inhoud.woensdag.vanaf = `${d}T07:00:00${Number(d.slice(5, 7)) >= 4 && Number(d.slice(5, 7)) <= 10 ? "+02:00" : "+01:00"}`;
+      }
+      // Status 'gegenereerd'. Was er al een gepubliceerde versie, dan blijft die zichtbaar tot de nieuwe is goedgekeurd.
+      await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = 'gegenereerd', gewijzigd = ?2 WHERE id = ?3").bind(JSON.stringify(inhoud), nu, id).run();
+      await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(door, nu, id).run();
+      await log(db, kerk.slug, actie === "genereer" ? "inhoud gegenereerd" : "inhoud geïmporteerd", p.slug);
+      return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...citaten, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
+    }
+
+    if (actie === "verwijder" && methode === "POST") {
+      if (p.gepubliceerd_inhoud) return fout("Trek de preek eerst in voordat je hem verwijdert.", 409);
+      await db.prepare("DELETE FROM gm_preek WHERE id = ?1").bind(id).run();
+      await log(db, kerk.slug, "preek verwijderd", p.slug);
+      return json({ ok: true });
+    }
+  }
+
+  if (rest === "transcribeer" && methode === "POST") {
+    const body = await leesJson(request, 4_000_000);
+    if (body instanceof Response) return body;
+    const audio = typeof body.audio === "string" ? body.audio.replace(/^data:[^,]*,/, "") : "";
+    const seconden = Math.max(1, Math.min(120, Number(body.seconden) || 60));
+    if (audio.length < 1000) return fout("Geen geluid ontvangen.", 422);
+    try {
+      return json({ ok: true, tekst: await transcribeer(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, audio, seconden, nu) });
+    } catch (e) {
+      if (e instanceof BudgetOp) return fout(e.message, 429);
+      return fout(`Uitschrijven lukte niet: ${String((e as Error).message ?? e).slice(0, 160)}`, 502);
+    }
+  }
+
+  // ---- inzendingen (moderatie) ----
+  if (rest === "inzendingen" && methode === "GET") {
+    const status = new URL(request.url).searchParams.get("status") ?? "wacht";
+    const { results } = await db
+      .prepare("SELECT i.id, i.status, i.breedte, i.hoogte, i.bytes, i.melding, i.ingezonden, i.beoordeeld, i.bewaar_tot, p.slug AS preek, p.titel FROM gm_inzending i LEFT JOIN gm_preek p ON p.id = i.preek_id WHERE i.kerk = ?1 AND i.status = ?2 ORDER BY i.id DESC LIMIT 200")
+      .bind(kerk.slug, ["wacht", "goedgekeurd", "afgewezen"].includes(status) ? status : "wacht")
+      .all();
+    return json({ ok: true, inzendingen: results });
+  }
+  const iz = /^inzending\/(\d+)$/.exec(rest);
+  if (iz && methode === "POST") {
+    const body = await leesJson(request, 1000);
+    if (body instanceof Response) return body;
+    const id = +iz[1];
+    const actie = String(body.actie);
+    if (actie === "goedkeuren") {
+      await db.prepare("UPDATE gm_inzending SET status = 'goedgekeurd', beoordeeld = ?1, bewaar_tot = ?2, melding = '' WHERE kerk = ?3 AND id = ?4 AND beeld IS NOT NULL").bind(nu, nu + kerk.instellingen.bewaar_dagen * 86400, kerk.slug, id).run();
+    } else if (actie === "afwijzen") {
+      // Het beeld wordt meteen gewist; alleen een kale regel blijft (voor het overzicht), die na 30 dagen verdwijnt.
+      await db.prepare("UPDATE gm_inzending SET status = 'afgewezen', beeld = NULL, beoordeeld = ?1, bewaar_tot = ?2 WHERE kerk = ?3 AND id = ?4").bind(nu, nu + 30 * 86400, kerk.slug, id).run();
+    } else if (actie === "verwijderen") {
+      await db.prepare("DELETE FROM gm_inzending WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, id).run();
+    } else return fout("Onbekende actie.", 422);
+    await log(db, kerk.slug, `inzending ${actie}`, `#${id}`);
+    return json({ ok: true });
+  }
+
+  // ---- kleurplaten (vooraf goedgekeurd) ----
+  if (rest === "kleurplaten" && methode === "GET") {
+    const { results } = await db.prepare("SELECT k.id, k.titel, k.soort, k.status, k.aangemaakt, p.slug AS preek FROM gm_kleurplaat k LEFT JOIN gm_preek p ON p.id = k.preek_id WHERE k.kerk = ?1 ORDER BY k.id DESC LIMIT 200").bind(kerk.slug).all();
+    return json({ ok: true, kleurplaten: results });
+  }
+  if (rest === "kleurplaat" && methode === "POST") {
+    const body = await leesJson(request, 3_000_000);
+    if (body instanceof Response) return body;
+    const beeld = typeof body.beeld === "string" ? vanB64(body.beeld) : null;
+    const mime = String(body.beeld).startsWith("data:image/png") ? "image/png" : "image/jpeg";
+    if (!beeld || beeld.length < 500) return fout("Geen afbeelding ontvangen.", 422);
+    const png = beeld[0] === 0x89 && beeld[1] === 0x50;
+    const jpg = beeld[0] === 0xff && beeld[1] === 0xd8;
+    if (!png && !jpg) return fout("Alleen PNG of JPEG.", 422);
+    let preekId: number | null = null;
+    if (typeof body.preek === "string") preekId = (await db.prepare("SELECT id FROM gm_preek WHERE kerk = ?1 AND slug = ?2").bind(kerk.slug, body.preek).first<{ id: number }>())?.id ?? null;
+    const r = await db.prepare("INSERT INTO gm_kleurplaat (kerk, preek_id, sleutel, soort, titel, mime, beeld) VALUES (?1, ?2, ?3, 'vooraf', ?4, ?5, ?6) RETURNING id").bind(kerk.slug, preekId, `vooraf|${Date.now()}`, String(body.titel ?? "Kleurplaat").slice(0, 120), png ? "image/png" : mime, beeld).first<{ id: number }>();
+    await log(db, kerk.slug, "kleurplaat toegevoegd", String(r?.id));
+    return json({ ok: true, id: r?.id });
+  }
+  const kz = /^kleurplaat\/(\d+)$/.exec(rest);
+  if (kz && methode === "POST") {
+    const body = await leesJson(request, 1000);
+    if (body instanceof Response) return body;
+    if (body.actie === "verwijderen") await db.prepare("DELETE FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +kz[1]).run();
+    else if (body.actie === "verbergen" || body.actie === "tonen") await db.prepare("UPDATE gm_kleurplaat SET status = ?1 WHERE kerk = ?2 AND id = ?3").bind(body.actie === "tonen" ? "actief" : "verborgen", kerk.slug, +kz[1]).run();
+    else if (body.actie === "vooraf") await db.prepare("UPDATE gm_kleurplaat SET soort = 'vooraf', status = 'actief' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +kz[1]).run();
+    else return fout("Onbekende actie.", 422);
+    return json({ ok: true });
+  }
+
+  // ---- series en perioden ----
+  if (rest === "serie" && methode === "POST") {
+    const body = await leesJson(request, 4000);
+    if (body instanceof Response) return body;
+    const naam = String(body.naam ?? "").trim().slice(0, 120);
+    if (!naam) return fout("Geef de serie een naam.", 422);
+    if (Number.isInteger(body.id)) await db.prepare("UPDATE gm_serie SET naam = ?1, omschrijving = ?2, kleur = ?3, volgorde = ?4 WHERE kerk = ?5 AND id = ?6").bind(naam, String(body.omschrijving ?? "").slice(0, 600), String(body.kleur ?? "").slice(0, 20), Number(body.volgorde) || 0, kerk.slug, body.id).run();
+    else await db.prepare("INSERT INTO gm_serie (kerk, naam, omschrijving, kleur, volgorde) VALUES (?1, ?2, ?3, ?4, ?5)").bind(kerk.slug, naam, String(body.omschrijving ?? "").slice(0, 600), String(body.kleur ?? "").slice(0, 20), Number(body.volgorde) || 0).run();
+    return json({ ok: true });
+  }
+  const sz = /^serie\/(\d+)\/verwijder$/.exec(rest);
+  if (sz && methode === "POST") {
+    await db.batch([db.prepare("UPDATE gm_preek SET serie_id = NULL WHERE kerk = ?1 AND serie_id = ?2").bind(kerk.slug, +sz[1]), db.prepare("DELETE FROM gm_serie WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +sz[1])]);
+    return json({ ok: true });
+  }
+  if (rest === "periode" && methode === "POST") {
+    const body = await leesJson(request, 4000);
+    if (body instanceof Response) return body;
+    const d = /^\d{4}-\d{2}-\d{2}$/;
+    const van = String(body.van ?? "");
+    const tot = String(body.tot ?? "");
+    const naam = String(body.naam ?? "").trim().slice(0, 120);
+    if (!naam || !d.test(van) || !d.test(tot) || tot < van) return fout("Vul naam, begin- en einddatum goed in.", 422);
+    const sleutel = String(body.sleutel ?? "").replace(/[^a-z0-9-]/g, "").slice(0, 40) || "eigen";
+    if (Number.isInteger(body.id)) await db.prepare("UPDATE gm_periode SET sleutel = ?1, naam = ?2, van = ?3, tot = ?4, kleur = ?5, omschrijving = ?6 WHERE kerk = ?7 AND id = ?8").bind(sleutel, naam, van, tot, String(body.kleur ?? "").slice(0, 20), String(body.omschrijving ?? "").slice(0, 600), kerk.slug, body.id).run();
+    else await db.prepare("INSERT INTO gm_periode (kerk, sleutel, naam, van, tot, kleur, omschrijving) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(kerk.slug, sleutel, naam, van, tot, String(body.kleur ?? "").slice(0, 20), String(body.omschrijving ?? "").slice(0, 600)).run();
+    return json({ ok: true });
+  }
+  const pz = /^periode\/(\d+)\/verwijder$/.exec(rest);
+  if (pz && methode === "POST") {
+    await db.prepare("DELETE FROM gm_periode WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +pz[1]).run();
+    return json({ ok: true });
+  }
+
+  if (rest === "ai" && methode === "GET") {
+    const { results } = await db.prepare("SELECT dag, soort, COUNT(*) AS aantal, ROUND(SUM(neurons)) AS neurons, SUM(ok = 0) AS mislukt FROM gm_ai_log WHERE kerk = ?1 AND dag >= ?2 GROUP BY dag, soort ORDER BY dag DESC").bind(kerk.slug, new Date((nu - 31 * 86400) * 1000).toISOString().slice(0, 10)).all();
+    return json({ ok: true, verbruik: results, plafond: ACCOUNT_PLAFOND, dagbudget: kerk.instellingen.ai_dagbudget, tarief: "$0,011 per 1.000 neurons boven 10.000 per dag (account)" });
+  }
+
+  if (rest === "logboek" && methode === "GET") {
+    const { results } = await db.prepare("SELECT tijd, actie, detail FROM gm_logboek WHERE kerk = ?1 ORDER BY id DESC LIMIT 100").bind(kerk.slug).all();
+    return json({ ok: true, logboek: results });
+  }
+
+  return fout("Niet gevonden.", 404);
+}
+
+/** Dagelijks opruimen (cron): verlopen inzendingen en sessies, oude tellers en logregels. */
+export async function ruimGemeenteOp(env: GmEnv, nu: number): Promise<void> {
+  const db = env.GDB;
+  if (!db) return;
+  await db.batch([
+    db.prepare("DELETE FROM gm_inzending WHERE bewaar_tot IS NOT NULL AND bewaar_tot < ?1").bind(nu),
+    db.prepare("DELETE FROM gm_inzending WHERE status = 'wacht' AND ingezonden < ?1").bind(nu - 30 * 86400),
+    db.prepare("DELETE FROM gm_sessie WHERE verloopt < ?1").bind(nu),
+    db.prepare("DELETE FROM gm_begrenzing WHERE window_start < ?1").bind(nu - 2 * 86400),
+    db.prepare("DELETE FROM gm_ai_log WHERE tijd < ?1").bind(nu - 400 * 86400),
+    db.prepare("DELETE FROM gm_logboek WHERE tijd < ?1").bind(nu - 400 * 86400),
+    db.prepare("DELETE FROM gm_kleurplaat WHERE soort = 'ai' AND aangemaakt < ?1").bind(nu - 120 * 86400),
+  ]);
+}
+
+export { STANDAARD };

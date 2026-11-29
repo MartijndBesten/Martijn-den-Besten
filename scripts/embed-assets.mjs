@@ -59,7 +59,7 @@ for (const line of readFileSync(join(root, "_headers"), "utf8").split("\n")) {
 mkdirSync("worker/generated", { recursive: true });
 // De geschiedenispagina's (scripts/bijbelreis-verhalen.mjs) horen alleen bij bijbelreis.nl; de hoofdsite krijgt ze niet mee.
 // Ook de andere talen (docs/bijbelreis-talen/README.md: /bijbelreis/<taal>/, /bijbelreis/taal/ en bijbelreis-sw-<taal>.js).
-const alleenReis = (p) => p.startsWith("/bijbelreis/verhaal/") || p === "/bijbelreis/verhalen.html" || /^\/bijbelreis\/([a-z]{2}|taal)\//.test(p) || /^\/bijbelreis-sw-[a-z]{2}\.js$/.test(p);
+const alleenReis = (p) => p.startsWith("/bijbelreis/gemeente/") || p.startsWith("/bijbelreis/verhaal/") || p === "/bijbelreis/verhalen.html" || /^\/bijbelreis\/([a-z]{2}|taal)\//.test(p) || /^\/bijbelreis-sw-[a-z]{2}\.js$/.test(p);
 const hoofdFiles = Object.fromEntries(Object.entries(files).filter(([p]) => !alleenReis(p)));
 writeFileSync(
   "worker/generated/files.ts",

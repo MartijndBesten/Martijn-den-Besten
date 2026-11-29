@@ -1,0 +1,233 @@
+// Gemeenteomgeving (bijbelreis.nl/sionkerk): de belangrijkste risico's met echte SQL.
+// Workflow en zichtbaarheid, beheer alleen met sessie, woensdagmoment pas op tijd, foto's zonder EXIF en pas na
+// goedkeuring zichtbaar, verwijderen met code, AI-dagbudget.
+import { describe, expect, it, beforeEach } from "vitest";
+import { createD1 } from "./d1-shim";
+import { behandelGemeente } from "../worker/gemeente/api";
+import { maakSleutelHash } from "../worker/gemeente/basis";
+import { schoonJpeg, heeftMetadata } from "../worker/gemeente/beeld";
+import { reserveer, boek, BudgetOp } from "../worker/gemeente/ai";
+import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing } from "../worker/gemeente/inhoud";
+
+const ORIGIN = "https://bijbelreis.nl";
+const SLEUTEL = "test-sleutel-van-voldoende-lengte";
+type Env = { GDB: D1Database; HASH_SECRET: string; AI?: { run: (m: string, i: unknown) => Promise<unknown> } };
+let env: Env;
+let nu = 1_796_000_000; // eind november 2026
+let cookie = "";
+
+async function vraag(methode: string, pad: string, body?: unknown, extra: Record<string, string> = {}) {
+  const headers: Record<string, string> = { ...extra };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (pad.startsWith("beheer") && methode !== "GET" && !("X-Bijbelreis" in extra)) headers["X-Bijbelreis"] = "beheer";
+  if (cookie) headers.Cookie = cookie;
+  const r = await behandelGemeente(new Request(`${ORIGIN}/api/g/sionkerk/${pad}`, { method: methode, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env, "sionkerk", pad, nu);
+  const zet = r.headers.get("Set-Cookie");
+  if (zet) cookie = zet.split(";")[0];
+  const type = r.headers.get("Content-Type") ?? "";
+  return { status: r.status, json: type.includes("json") ? ((await r.json()) as Record<string, any>) : null, r };
+}
+
+function jpegMetExif(): Uint8Array {
+  const seg = (m: number, inhoud: number[]) => [0xff, m, ((inhoud.length + 2) >> 8) & 255, (inhoud.length + 2) & 255, ...inhoud];
+  const jfif = seg(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
+  const exif = seg(0xe1, [0x45, 0x78, 0x69, 0x66, 0, 0, ...Array.from("GPS 52.03N 5.17E", (c) => c.charCodeAt(0)), ...new Array(40).fill(7)]);
+  const dqt = seg(0xdb, [0, ...new Array(64).fill(1)]);
+  const sof = seg(0xc0, [8, 0x01, 0x2c, 0x01, 0x90, 1, 1, 0x11, 0]); // 300 hoog, 400 breed
+  const sos = seg(0xda, [1, 1, 0, 0, 0x3f, 0]);
+  return new Uint8Array([0xff, 0xd8, ...jfif, ...exif, ...dqt, ...sof, ...sos, ...new Array(120).fill(0x55), 0xff, 0xd9]);
+}
+const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+
+beforeEach(async () => {
+  env = { GDB: createD1(["migrations-gemeente/0001_gemeente.sql"]) as unknown as D1Database, HASH_SECRET: "test" };
+  await env.GDB.prepare("UPDATE gm_kerk SET beheer_hash = ?1 WHERE slug = 'sionkerk'").bind(await maakSleutelHash(SLEUTEL)).run();
+  cookie = "";
+  nu = 1_796_000_000;
+});
+
+async function inloggen() {
+  const r = await vraag("POST", "beheer/inloggen", { sleutel: SLEUTEL });
+  expect(r.status).toBe(200);
+}
+async function preekKlaar(inhoud: Record<string, unknown>) {
+  const p = await vraag("POST", "beheer/preek", { datum: "2026-11-29", dienst: "ochtend", titel: "Proef", schrift: "2 Petrus 3:3-13", bron: "De predikant zei: God stelt Zijn toorn uit, maar Hij stelt die niet af." });
+  expect(p.status).toBe(200);
+  const id = p.json!.id as number;
+  expect((await vraag("PUT", `beheer/preek/${id}`, { inhoud })).status).toBe(200);
+  return id;
+}
+
+describe("gemeente: beheer en workflow", () => {
+  it("is afgeschermd zolang de omgeving niet openbaar is", async () => {
+    const r = await vraag("GET", "start");
+    expect(r.json!.binnenkort).toBe(true);
+    expect((await vraag("GET", "preek/2026-11-29-ochtend")).status).toBe(404);
+  });
+
+  it("weigert beheer zonder sessie, zonder kop of van een andere site", async () => {
+    expect((await vraag("GET", "beheer/overzicht")).status).toBe(401);
+    expect((await vraag("POST", "beheer/inloggen", { sleutel: "fout-fout-fout-fout" })).status).toBe(401);
+    expect((await vraag("POST", "beheer/inloggen", { sleutel: SLEUTEL }, { "X-Bijbelreis": "" })).status).toBe(403);
+    expect((await vraag("POST", "beheer/inloggen", { sleutel: SLEUTEL }, { Origin: "https://kwaadwillend.example" })).status).toBe(403);
+    await inloggen();
+    expect((await vraag("GET", "beheer/overzicht")).status).toBe(200);
+  });
+
+  it("volgt de workflow en toont pas na publicatie; wijziging wacht op goedkeuring", async () => {
+    await inloggen();
+    const id = await preekKlaar({ thema: "Versie één", kort: "Eerste", woensdag: { thema: "Woensdag", vanaf: "2026-12-02T07:00:00+01:00", groepen: { kinderen: { kern: "Kern" } } } });
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" })).status).toBe(409); // eerst controleren
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(409);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" })).status).toBe(200);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" })).status).toBe(200);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(200);
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    await vraag("POST", "beheer/uitloggen");
+    cookie = "";
+    // bezoeker: zichtbaar, woensdag nog niet
+    const start = await vraag("GET", "start");
+    expect(start.json!.preken.map((p: { titel: string }) => p.titel)).toEqual(["Versie één"]);
+    let p = await vraag("GET", "preek/2026-11-29-ochtend");
+    expect(p.json!.preek.inhoud.woensdag.thema).toBeUndefined();
+    expect(p.json!.preek.inhoud.woensdag.verschijnt).toBe("2026-12-02T07:00:00+01:00");
+    nu = Math.floor(Date.parse("2026-12-02T06:01:00Z") / 1000);
+    p = await vraag("GET", "preek/2026-11-29-ochtend");
+    expect(p.json!.preek.inhoud.woensdag.thema).toBe("Woensdag");
+    // wijziging door beheerder: status terug naar gecontroleerd, bezoeker ziet nog versie één
+    await inloggen();
+    const w = await vraag("PUT", `beheer/preek/${id}`, { inhoud: { thema: "Versie twee" } });
+    expect(w.json!.status).toBe("gecontroleerd");
+    cookie = "";
+    p = await vraag("GET", "preek/2026-11-29-ochtend");
+    expect(p.json!.preek.titel).toBe("Versie één");
+    // intrekken
+    await inloggen();
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "ingetrokken" })).status).toBe(200);
+    cookie = "";
+    expect((await vraag("GET", "preek/2026-11-29-ochtend")).status).toBe(404);
+  });
+
+  it("plant in en herstelt een eerdere versie", async () => {
+    await inloggen();
+    const id = await preekKlaar({ thema: "A" });
+    await vraag("PUT", `beheer/preek/${id}`, { inhoud: { thema: "B" } });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "ingepland", publiceer_op: nu + 3600 })).status).toBe(200);
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    const anon = async () => { const c = cookie; cookie = ""; const r = await vraag("GET", "preek/2026-11-29-ochtend"); cookie = c; return r.status; };
+    expect(await anon()).toBe(404);
+    nu += 3601;
+    expect(await anon()).toBe(200);
+    const herstel = await vraag("POST", `beheer/preek/${id}/herstel`, { versie: 2 });
+    expect(herstel.status).toBe(200);
+    const d = await vraag("GET", `beheer/preek/${id}`);
+    expect(d.json!.preek.inhoud.thema).toBe("A");
+    expect(d.json!.preek.status).toBe("gecontroleerd");
+  });
+});
+
+describe("gemeente: inhoud", () => {
+  it("normaliseert, weigert ongeldige activiteiten en signaleert toeschrijving", () => {
+    const n = normaliseerInhoud({
+      thema: "T", onbekend: "weg", uitspraken: [{ tekst: "Dit heeft niemand gezegd hoor", herkomst: "predikant" }],
+      groepen: { kinderen: { jong: { activiteiten: [{ type: "woordzoeker", titel: "W", woorden: ["ab", "advent", "geduld", "belofte", "noach"] }, { type: "quiz", titel: "Q", vragen: [{ vraag: "?", opties: ["a"], goed: 3 }] }, { type: "script" }] } } },
+    });
+    expect((n.inhoud as Record<string, unknown>).onbekend).toBeUndefined();
+    const acts = (n.inhoud as any).groepen.kinderen.jong.activiteiten;
+    expect(acts).toHaveLength(1);
+    expect(acts[0].woorden).toEqual(["ADVENT", "GEDULD", "BELOFTE", "NOACH"]);
+    expect(n.fouten.length).toBe(2);
+    const w = controleerInhoud(n.inhoud, "De predikant sprak over geduld.");
+    expect(w.some((x) => x.includes("niet in de bron teruggevonden"))).toBe(true);
+    expect(geldigeVerwijzing("2 Petrus 3:3-13")).toBe(true);
+    expect(geldigeVerwijzing("Openbaring 21")).toBe(true);
+    expect(geldigeVerwijzing("Petrus 3")).toBe(false);
+  });
+});
+
+describe("gemeente: prikbord", () => {
+  it("haalt EXIF weg, toont pas na goedkeuring en verwijdert met code", async () => {
+    const ruw = jpegMetExif();
+    expect(heeftMetadata(ruw)).toBe(true);
+    const s = schoonJpeg(ruw);
+    expect(s.ok).toBe(true);
+    if (s.ok) {
+      expect(heeftMetadata(s.bytes)).toBe(false);
+      expect([s.breedte, s.hoogte]).toEqual([400, 300]);
+      expect(Buffer.from(s.bytes).includes(Buffer.from("GPS"))).toBe(false);
+    }
+    expect(schoonJpeg(new Uint8Array(500).fill(1)).ok).toBe(false);
+
+    await inloggen();
+    await vraag("PUT", "beheer/instellingen", { openbaar: true, prikbord_open: true });
+    cookie = "";
+    expect((await vraag("POST", "inzending", { beeld: b64(ruw) })).status).toBe(422); // zonder bevestiging
+    const inz = await vraag("POST", "inzending", { beeld: b64(ruw), bevestigd: true });
+    expect(inz.status).toBe(200);
+    const { id, code } = inz.json!;
+    expect((await vraag("GET", "prikbord")).json!.tekeningen).toHaveLength(0);
+    expect((await vraag("GET", `prikbord/${id}.jpg`)).status).toBe(404);
+    const opgeslagen = await env.GDB.prepare("SELECT beeld FROM gm_inzending WHERE id = ?1").bind(id).first<{ beeld: ArrayBuffer }>();
+    expect(heeftMetadata(new Uint8Array(opgeslagen!.beeld))).toBe(false);
+    await inloggen();
+    expect((await vraag("POST", `beheer/inzending/${id}`, { actie: "goedkeuren" })).status).toBe(200);
+    cookie = "";
+    expect((await vraag("GET", "prikbord")).json!.tekeningen).toHaveLength(1);
+    expect((await vraag("GET", `prikbord/${id}.jpg`)).status).toBe(200);
+    // melden haalt hem direct weg
+    await vraag("POST", "inzending/meld", { id });
+    expect((await vraag("GET", "prikbord")).json!.tekeningen).toHaveLength(0);
+    expect((await vraag("POST", "inzending/verwijder", { id, code: "verkeerde-code" })).status).toBe(404);
+    expect((await vraag("POST", "inzending/verwijder", { id, code })).status).toBe(200);
+    expect(await env.GDB.prepare("SELECT COUNT(*) AS n FROM gm_inzending").first<{ n: number }>()).toEqual({ n: 0 });
+  });
+
+  it("afwijzen wist het beeld meteen", async () => {
+    await inloggen();
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    const inz = await vraag("POST", "inzending", { beeld: b64(jpegMetExif()), bevestigd: true });
+    await vraag("POST", `beheer/inzending/${inz.json!.id}`, { actie: "afwijzen" });
+    const r = await env.GDB.prepare("SELECT status, beeld FROM gm_inzending WHERE id = ?1").bind(inz.json!.id).first<{ status: string; beeld: unknown }>();
+    expect(r).toEqual({ status: "afgewezen", beeld: null });
+  });
+});
+
+describe("gemeente: AI-dagbudget", () => {
+  it("weigert boven het budget van de kerk en boven het accountplafond", async () => {
+    await reserveer(env.GDB, "sionkerk", 1000, 900, nu);
+    await boek(env.GDB, "sionkerk", "generatie", "m", 900, true, "", nu);
+    await expect(reserveer(env.GDB, "sionkerk", 1000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
+    await boek(env.GDB, "andere", "generatie", "m", 8000, true, "", nu);
+    await expect(reserveer(env.GDB, "derde", 9000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
+  });
+
+  it("kleurplaat met AI staat standaard uit", async () => {
+    await inloggen();
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    expect((await vraag("POST", "kleurplaat/maak", { woorden: ["licht"] })).status).toBe(403);
+  });
+});
+
+describe("gemeente: Bijbelcitaten van een taalmodel", () => {
+  it("vervangt een afwijkend geverifieerd vers en haalt onbekende citaten en aanvulopdrachten weg", async () => {
+    await inloggen();
+    const p = await vraag("POST", "beheer/preek", { datum: "2026-11-29", dienst: "ochtend", bron: "x".repeat(10) });
+    const ai = {
+      thema: "T",
+      kerntekst: { ref: "2 Petrus 3:13", tekst: "Maar wij, naar haar belofte, verwachten nieuwe hemelen en een nieuwe aarde, waarin gerechtigheid woont." },
+      groepen: { kinderen: { oud: { onthoudtekst: { ref: "1 Johannes 1:9", tekst: "Verzonnen tekst." }, activiteiten: [{ type: "aanvullen", titel: "A", ref: "2 Petrus 3:13", tekst: "Maar wij [verwachten], naar Zijn belofte" }] } } },
+      woensdag: { thema: "W", groepen: { kinderen: { kern: "k", tekst: { ref: "Efeze 4:25", tekst: "Fout" } } } },
+    };
+    const r = await vraag("POST", `beheer/preek/${p.json!.id}/importeer`, { json: JSON.stringify(ai) });
+    expect(r.status).toBe(200);
+    expect(r.json!.waarschuwingen.join(" ")).toMatch(/vervangen door de geverifieerde tekst/);
+    const d = (await vraag("GET", `beheer/preek/${p.json!.id}`)).json!.preek.inhoud;
+    expect(d.kerntekst.tekst).toBe("Maar wij verwachten, overeenkomstig Zijn belofte, nieuwe hemelen en een nieuwe aarde, waar gerechtigheid woont.");
+    expect(d.groepen.kinderen.oud.onthoudtekst.tekst).toBe("");
+    expect(d.groepen.kinderen.oud.activiteiten).toHaveLength(0);
+    expect(d.woensdag.groepen.kinderen.tekst.tekst).toMatch(/^Leg daarom de leugen af/);
+    expect(d.woensdag.vanaf).toBe("2026-12-02T07:00:00+01:00");
+  });
+});

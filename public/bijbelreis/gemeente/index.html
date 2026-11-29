@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nl" data-kerk="sionkerk" data-periode="advent">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Reis met ons mee — Bijbelreis · Sionkerk Houten</title>
+    <meta name="description" content="Samen ontdekken wat God ons door Zijn Woord leert. De zondagse preek van de Sionkerk in Houten, uitgewerkt voor kinderen, tieners, volwassenen en wie verder wil lezen." />
+    <meta name="theme-color" content="#241638" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bijbelreis" />
+    <meta property="og:title" content="Reis met ons mee — Sionkerk Houten" />
+    <meta property="og:description" content="Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg." />
+    <meta property="og:image" content="https://bijbelreis.nl/bijbelreis/og.jpg" />
+    <link rel="icon" href="/bijbelreis/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/bijbelreis/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/bijbelreis/gemeente/gemeente.css" />
+  </head>
+  <body>
+    <a class="skip" href="#hoofd">Direct naar de inhoud</a>
+    <header class="kop">
+      <div class="wrap">
+        <div class="kop-rij">
+          <a class="merk" href="/sionkerk" data-nav="">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" stroke-opacity=".35"/><path d="M16 4l2.6 8.6L27 16l-8.4 3.4L16 28l-2.6-8.6L5 16l8.4-3.4z" fill="#d4a94b"/></svg>
+            <span class="merk-naam">Bijbel<em>reis</em></span>
+            <span class="merk-kerk" id="kerkNaam">Sionkerk Houten</span>
+          </a>
+          <div class="kop-acties">
+            <button type="button" class="kop-knop" id="tekstKnop" aria-haspopup="true" aria-expanded="false" aria-controls="tekstMenu"><span aria-hidden="true">Aa</span><span class="lang">Tekstgrootte</span></button>
+          </div>
+        </div>
+        <nav class="nav" aria-label="Onderdelen" id="nav"></nav>
+      </div>
+      <div class="tekstmenu" id="tekstMenu" role="group" aria-label="Tekstgrootte" hidden>
+        <button type="button" data-tekst="1" aria-label="Normale tekst">A</button>
+        <button type="button" data-tekst="2" aria-label="Grotere tekst" style="font-size:1.15em">A</button>
+        <button type="button" data-tekst="3" aria-label="Grote tekst" style="font-size:1.3em">A</button>
+        <button type="button" data-tekst="4" aria-label="Heel grote tekst" style="font-size:1.5em">A</button>
+      </div>
+    </header>
+    <div id="voorbeeldbalk" class="voorbeeldbalk" hidden></div>
+    <main id="hoofd" tabindex="-1"><div class="laden">Even laden…</div></main>
+    <footer class="voet">
+      <div class="wrap voet-rij">
+        <div>
+          <p style="margin:0 0 6px"><strong style="color:#fff">Bijbelreis – Reis met ons mee</strong> · Sionkerk Houten</p>
+          <p style="margin:0">Bijbelteksten: Herziene Statenvertaling © Stichting HSV en Royal Jongbloed 2010–2017. <a href="/sionkerk/over" data-nav="over">Over deze site en privacy</a></p>
+        </div>
+        <a class="denckh" href="https://denckh.nl" rel="noopener">Gemaakt door <img src="/bijbelreis/denckh-logo-signature.svg" alt="Denckh" /></a>
+      </div>
+    </footer>
+    <dialog class="detail" id="detail"></dialog>
+    <script src="/bijbelreis/gemeente/kerkjaar.js"></script>
+    <script src="/bijbelreis/gemeente/tekenset.js"></script>
+    <script src="/bijbelreis/gemeente/activiteiten.js"></script>
+    <script src="/bijbelreis/gemeente/pdf.js"></script>
+    <script src="/bijbelreis/gemeente/app.js"></script>
+  </body>
+</html>
