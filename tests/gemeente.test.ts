@@ -270,3 +270,54 @@ describe("gemeente: voorvertoningscode", () => {
     expect((await vraag("GET", "start", undefined, { "X-Voorbeeld": code })).json!.binnenkort).toBe(true);
   });
 });
+
+describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwaliteitsronde 29-11-2026)", () => {
+  it("tekent een kandidaat via FLUX.2 klein (multipart, binnen het budget), kiest hem en toont hem pas daarna openbaar", async () => {
+    const opdrachten: string[] = [];
+    env.AI = {
+      run: async (model: string, input: any) => {
+        expect(model).toBe("@cf/black-forest-labs/flux-2-klein-4b");
+        const tekst = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
+        opdrachten.push(String(tekst.get("prompt")));
+        return { image: b64(jpegMetExif()) };
+      },
+    };
+    await inloggen();
+    const blad = { tekst: "Het is advent.", beeld: "kaars", plaat: { beschrijving: "Een gezin aan tafel", prompt: "A family at a table with an advent wreath", referentie: false } };
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [blad] } } } });
+    const t = await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "jong", n: 0 });
+    expect(t.status).toBe(200);
+    expect(opdrachten[0]).toMatch(/advent wreath/);
+    expect(opdrachten[0]).toMatch(/no text, no letters/i);
+    expect(opdrachten[0]).toMatch(/Do not show God, Jesus Christ or angels/);
+    // Kandidaat: alleen voor de beheerder zichtbaar.
+    const beeldId = t.json!.id as number;
+    const bewaard = cookie; cookie = "";
+    expect((await vraag("GET", `kleurplaat/${beeldId}.jpg`)).status).toBe(404);
+    cookie = bewaard;
+    const k = await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: beeldId });
+    expect(k.status).toBe(200);
+    const p = await vraag("GET", `beheer/preek/${id}`);
+    expect(p.json!.preek.inhoud.groepen.kinderen.jong.verhaal[0].plaat.beeld_id).toBe(beeldId);
+    // Een plaat van een andere preek kan niet gekozen worden.
+    expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: 99999 })).status).toBe(422);
+  });
+
+  it("bewaart een ingesproken opname per bladzijde en weigert onbekende formaten", async () => {
+    await inloggen();
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [{ tekst: "Het is advent.", beeld: "kaars" }] } } } });
+    const audio = b64(new Uint8Array(4000).fill(9));
+    expect((await vraag("POST", `beheer/preek/${id}/stem`, { niveau: "jong", n: 0, mime: "text/html", audio })).status).toBe(422);
+    const s = await vraag("POST", `beheer/preek/${id}/stem`, { niveau: "jong", n: 0, mime: "audio/webm;codecs=opus", audio });
+    expect(s.status).toBe(200);
+    const m = await vraag("GET", `media/${s.json!.id}`);
+    expect(m.status).toBe(200);
+    expect(m.r.headers.get("Content-Type")).toBe("audio/webm");
+  });
+
+  it("een berekende periode van het kerkelijk jaar kan verborgen worden (zonder naam)", async () => {
+    await inloggen();
+    expect((await vraag("POST", "beheer/periode", { naam: "", van: "2027-01-06", tot: "2027-02-14", sleutel: "verborgen" })).status).toBe(200);
+    expect((await vraag("POST", "beheer/periode", { naam: "", van: "2027-01-06", tot: "2027-02-14", sleutel: "eigen" })).status).toBe(422);
+  });
+});

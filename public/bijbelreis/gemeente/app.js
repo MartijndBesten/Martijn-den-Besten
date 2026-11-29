@@ -743,11 +743,8 @@
     var uit = (i.uitspraken || []).filter(function (u) { return u.herkomst === "predikant"; });
     if (uit.length) w.appendChild(blok("Om te onthouden", [herkomst("predikant", "Uit de preek")].concat(uit.map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))));
     if (v.punten && v.punten.length) w.appendChild(blok("De belangrijkste punten", [herkomst("samenvatting", "Samenvatting"), lijst(v.punten, "ol")]));
-    if (i.verbanden && i.verbanden.length) {
-      var vb = blok("Bijbelse verbanden", [herkomst("uitleg", "Verbanden in de Schrift")]);
-      i.verbanden.forEach(function (x) { vb.appendChild(el("div", { klas: "verband" }, [el("div", {}, [el("span", { klas: "ref", tekst: x.ref }), el("span", { klas: "testament", tekst: (x.testament === "NT" ? "Nieuwe Testament" : "Oude Testament") + (x.herkomst === "preek" ? " · genoemd in de preek" : " · aanvulling") })]), el("div", {}, [el("strong", { tekst: x.titel }), el("p", { tekst: x.uitleg, style: "margin:4px 0 0" })])])); });
-      w.appendChild(vb);
-    }
+    // Schriftverbanden staan uitgebreid bij Verdieping; hier alleen een verwijzing (geen dubbele teksten).
+    if (i.verbanden && i.verbanden.length) w.appendChild(el("p", { klas: "klein" }, ["Verder lezen in de Bijbel: " + i.verbanden.slice(0, 4).map(function (x) { return x.ref; }).join(" · ") + ". ", nav("verdieping/" + p.slug, "Meer bij Verdieping →")]));
     var rij = el("div", { klas: "blok-rij" });
     if (v.bezinning && v.bezinning.length) rij.appendChild(blok("Voor jezelf", [herkomst("verwerking", "Bezinning"), lijst(v.bezinning)]));
     if (v.toepassing && v.toepassing.length) rij.appendChild(blok("In de praktijk", [herkomst("verwerking", "Toepassing"), lijst(v.toepassing)]));

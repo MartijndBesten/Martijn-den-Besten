@@ -47,7 +47,7 @@ const PAGINAS = { "index.html": "bijbelreis.html", "bijbelreis/lessen.html": "bi
 export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 // De gemeenteomgeving (docs/gemeente/README.md) haalt haar inhoud op van bijbelreis.nl (één bron voor website en app) en
 // kan daar een kleurplaat-foto naartoe sturen. Alleen voor die pagina, alleen naar bijbelreis.nl.
-export const CSP_GEMEENTE = CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://bijbelreis.nl").replace("connect-src 'self'", "connect-src 'self' https://bijbelreis.nl");
+export const CSP_GEMEENTE = CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://bijbelreis.nl").replace("connect-src 'self'", "connect-src 'self' https://bijbelreis.nl").replace("media-src 'self'", "media-src 'self' https://bijbelreis.nl");
 
 // Netwerkaanroepen die bekend en gecontroleerd zijn, per bestand. Komt er één bij, dan faalt het script: kijk dan of de
 // aanroep in de app werkt (alleen eigen bestanden, offline) en werk deze lijst bij.

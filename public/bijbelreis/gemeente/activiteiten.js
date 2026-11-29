@@ -158,7 +158,7 @@
     a.paren.forEach(function (p, i) { kaarten.push({ paar: i, tekst: p[0] }); kaarten.push({ paar: i, tekst: p[1] }); });
     kaarten = schud(kaarten, r);
     var wrap = el("section", { klas: "act act-memory" });
-    wrap.appendChild(kop(a, "Draai twee kaarten om. Horen ze bij elkaar? Dan blijven ze liggen."));
+    wrap.appendChild(kop(a, a.plaatjes ? "Draai twee kaarten om. Zijn het dezelfde plaatjes? Dan blijven ze liggen." : "Draai twee kaarten om. Horen ze bij elkaar? Dan blijven ze liggen."));
     var grid = el("div", { klas: "mem-grid" });
     var meld = melder(), open = [], klaar = 0, beurten = 0, slot = false;
     kaarten.forEach(function (k, i) {

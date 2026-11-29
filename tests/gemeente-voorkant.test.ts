@@ -59,3 +59,22 @@ describe("taalregel (besluit Martijn 29-11-2026)", () => {
     expect(fout).toEqual([]);
   });
 });
+
+describe("voorlezen: uitspraak en alleen aangeleverde tekst", () => {
+  it("spreekt Bijbelverwijzingen, HEERE en afkortingen uit zoals een voorlezer", () => {
+    const w = laad("voorlezen.js");
+    const u = w.GM.voorlees.uitspraak;
+    expect(u("Lees 2 Petrus 3:3-13 samen.")).toBe("Lees tweede Petrus, hoofdstuk drie, vers drie tot dertien samen.");
+    expect(u("Psalm 90:12")).toBe("Psalm negentig, vers twaalf");
+    expect(u("Genesis 6-9")).toBe("Genesis, hoofdstuk zes tot negen");
+    expect(u("de HEERE en de Heere Jezus")).toBe("de Here en de Here Jezus");
+    expect(u("‘Uw Koninkrijk kome.’ (Mattheüs 6:10)")).toBe("Uw Koninkrijk kome., Matteüs, hoofdstuk zes, vers tien,");
+    expect(w.GM.voorlees.zinnen("Het is advent. Hij komt! Wacht maar")).toEqual(["Het is advent.", "Hij komt!", "Wacht maar"]);
+  });
+  it("een periode kan in het beheer verborgen worden: die zondagen hebben geen naam", () => {
+    const w = laad("kerkjaar.js");
+    const p = w.GM.kerkjaar.periodeOp("2027-01-17", [{ sleutel: "verborgen", naam: "", van: "2027-01-06", tot: "2027-02-14" }]);
+    expect(p.naam).toBe("");
+    expect(p.verborgen).toBe(true);
+  });
+});
