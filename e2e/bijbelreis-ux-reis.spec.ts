@@ -21,7 +21,9 @@ zonderVoorscherm(test);
 
 test.use({ reducedMotion: "reduce" });
 
-const open = async (page: Page, hash = "") => { await page.goto("about:blank"); await page.goto("/bijbelreis" + (hash ? "#" + hash : "")); await expect(page.locator("#map .land").first()).toBeAttached(); };
+// Buiten advent en kersttijd (1 september): dan staat op het welkom ‘Begin de reis’ en niet het adventsdeel van die week.
+const klok = new WeakSet<Page>();
+const open = async (page: Page, hash = "") => { if (!klok.has(page)) { klok.add(page); await page.clock.install({ time: new Date("2026-09-01T10:00:00") }); } await page.goto("about:blank"); await page.goto("/bijbelreis" + (hash ? "#" + hash : "")); await expect(page.locator("#map .land").first()).toBeAttached(); };
 function watchErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));

@@ -1049,6 +1049,7 @@ test("meer reizen: elk nieuw deel opent via een diepe link, met kaart, stappen e
 });
 
 test("meer reizen: de brieven staan in de boekenkast en de boekenrij schuift naar het gekozen boek", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-09-01T10:00:00") }); // buiten advent (zie bijbelreis-start.spec.ts)
   await page.goto("/bijbelreis#brieven");
   if (await page.locator("#kiesBtn").isVisible()) { await expect(page.locator("#kiesBtn")).toContainText("De brieven"); await page.locator("#kiesBtn").click(); } // telefoon: de boekenrij staat in het keuzeblad
   const gekozen = page.locator('#boeken .boek[aria-pressed="true"]');
