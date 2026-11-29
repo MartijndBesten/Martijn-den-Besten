@@ -457,3 +457,36 @@ na openbaar zetten een extra beeld uit de simulator (workflow iOS-app) van de st
 **Volgorde bij openbaar maken:** 1 preek goedkeuren en publiceren → 2 omgeving openbaar → 3 vraag 6 beantwoorden →
 4 privacylabel + `PrivacyInfo.xcprivacy` aanpassen → 5 notities aanvullen → 6 nieuwe TestFlight-build controleren →
 7 indienen (Martijn).
+
+## 13. Publicatie via de API (29-11-2026, besluit Martijn: indienen en automatisch vrijgeven)
+
+Martijn gaf op 29-11-2026 toestemming om in te dienen en **na goedkeuring automatisch te publiceren**. Daarmee vervallen
+‘handmatig vrijgeven’ (§2, metadata) en de keuze ‘Nederland en België’: de app staat in **alle landen**, gratis.
+
+**Route (zonder Mac, zonder browser):** workflow **iOS-app → Run workflow → App Store** met
+`apps/ios/scripts/appstore.py`, op de bestaande API-sleutel (Environment `testflight`). Geen nieuwe app, bundel-ID
+`nl.bijbelreis.app` blijft.
+
+| Invoer | Wat er gebeurt |
+|---|---|
+| `status` | Leest alles uit (versies, builds, teksten, screenshots, review-gegevens als ‘ingevuld ja/nee’, prijs, landen, indieningen). Wijzigt niets. Artefact `appstore-status`. |
+| `voorbereiden` | Versienummer gelijk aan de build (1.0.0), vrijgave **na goedkeuring automatisch**, auteursrecht, inhoud van derden (HSV-citaten met bronvermelding, Wikimedia-foto's met licentie), naam/ondertitel (alleen als leeg), privacy-URL, categorie Onderwijs, beschrijving, trefwoorden, promotietekst, support- en marketing-URL, reviewnotities, landen (als nog niet ingesteld), screenshots (alleen als een set ontbreekt), nieuwste geldige build koppelen. |
+| `indienen` | `voorbereiden` + daadwerkelijk indienen voor App Store Review. |
+
+**Stand 29-11-2026 21:22 (status-run 80):** versie 1.0 in voorbereiding, vrijgave stond op handmatig, nog geen build
+gekoppeld; builds 74/70/40 geldig (1.0.0); leeftijd 12+/13+, categorie Onderwijs, review-contact en notities ingevuld,
+screenshots iPhone (5) en iPad (5); gratis (basis VS); **landen nog niet ingesteld**.
+
+**De app is alleen-lezen** (vanaf build 83): geen kleurplaten insturen, geen prikbord, geen AI-kleurplaat, geen camera- of
+fototoestemming. Het gemeentedeel haalt alleen openbare inhoud op (GET, zonder opslag van bezoekersgegevens). Daarmee
+blijft het privacylabel ‘Geen gegevens verzameld’ juist en is richtlijn 1.2 (gebruikersinhoud) niet van toepassing op
+de app; insturen en het prikbord blijven op de website (met moderatie vooraf, melden en verwijderen). Dit vervangt §12
+voor de eerste publicatie; §12 geldt pas als insturen ooit in de app komt.
+
+**Wat de API niet kan** (alleen in App Store Connect, door de accounthouder): het **privacylabel publiceren** (App-privacy)
+en de **DSA-handelaarsstatus** (§8). Als een van beide ontbreekt, weigert Apple het indienen met een melding; die staat
+dan in het log van de run.
+
+**Bijbelteksten:** de HSV mag zonder voorafgaande toestemming worden geciteerd tot een maximum, met bronvermelding
+(colofon van HSV-uitgaven). Per preek staan er enkele verzen met de vermelding in de voettekst; ruim binnen die ruimte.
+Schriftelijke bevestiging van Stichting HSV blijft wenselijk (projectvraag 4). De atlas gebruikt eigen navertellingen.
