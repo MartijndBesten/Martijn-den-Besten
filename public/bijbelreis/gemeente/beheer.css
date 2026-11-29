@@ -72,3 +72,8 @@ body.beheer { background: #f3f1ec; }
   .bh-lijst .c-zicht::before { content: attr(data-label); color: var(--inkt-3); }
   .bh-lijst .c-actie { grid-area: actie; align-self: center; }
 }
+/* Telefoon: alle beheer-tabs in beeld (geen zijwaarts schuivende balk, zoals in L-247). */
+@media (max-width: 760px) {
+  .beheer .nav { flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 10px; }
+  .beheer .nav a, .beheer .nav button { min-height: 40px; padding: 6px 12px; font-size: 0.92rem; }
+}
