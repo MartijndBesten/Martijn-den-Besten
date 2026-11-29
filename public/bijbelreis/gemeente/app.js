@@ -986,7 +986,7 @@
       "Daarvan wordt een samenvatting en een uitwerking per leeftijd gemaakt, soms met hulp van AI.",
       "Alles wordt gecontroleerd en goedgekeurd vóór het verschijnt. Pas dan staat het hier.",
       "We maken steeds zichtbaar wat Bijbeltekst is, wat uit de preek komt, wat samenvatting is en wat uitleg of verwerking. AI schrijft nooit iets toe aan de predikant.",
-      "Bijbelteksten zijn uit de Herziene Statenvertaling © 2010/2016 Stichting HSV. Lees ook in uw eigen Bijbel.",
+      "Bijbelteksten zijn uit de Herziene Statenvertaling © Stichting HSV en Royal Jongbloed 2010–2017. Lees ook in uw eigen Bijbel.",
     ])]));
     w.appendChild(blok("Privacy", [lijst([
       "Je hebt geen account nodig en we gebruiken geen cookies voor bezoekers, geen advertenties en geen volgsoftware.",

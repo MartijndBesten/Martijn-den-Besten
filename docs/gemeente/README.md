@@ -1,0 +1,109 @@
+# Bijbelreis – Reis met ons mee (gemeenteomgeving)
+
+Eerste gemeente: **Sionkerk Houten** op `https://bijbelreis.nl/sionkerk`, beheer op `https://bijbelreis.nl/sionkerk/beheer`.
+Ontwikkeld door Denckh. Begonnen 29 november 2026 (eerste adventszondag). Status en open punten: [HANDOFF.md](HANDOFF.md).
+
+## Wat het is
+
+De zondagse preek, door de week uitgewerkt voor vier groepen: **Kinderen** (4–7 en 8–11), **Tieners**, **Volwassenen**
+en **Verdieping** (ook voor ouderen: grote letters, voorlezen, printbaar). Daarnaast het woensdagmoment **Even
+stilstaan**, **De reis** (kerkelijk jaar en Bijbelse tijdlijn), een **kleurplaatmaker** en een gemodereerd **prikbord**.
+Geen account nodig voor bezoekers.
+
+## Architectuur
+
+| Onderdeel | Waar |
+| --- | --- |
+| Pagina's | `public/bijbelreis/gemeente/` (vanilla JS, geen framework, zelfde CSP als de atlas). `index.html` (alle openbare routes), `beheer.html` |
+| Routering | Worker `bijbelreis` (`worker/bijbelreis-app.ts`): `/<kerk>` en `/<kerk>/…` → `gemeente/index.html`; `/<kerk>/beheer` → `beheer.html`; `/api/g/<kerk>/…` → `worker/gemeente/api.ts` |
+| Gemeenten | `BIJBELREIS_GEMEENTEN` in `shared/bijbelreis.ts` + een rij in `gm_kerk`. Een nieuwe kerk krijgt een eigen adres, beheersleutel, instellingen, preken en prikbord; alle query's filteren op `kerk` |
+| Database | Eigen D1 **`bijbelreis-gemeente`** (binding `GDB`, EU-jurisdictie), los van `martijndenbesten` (webshopgegevens). Migraties: `migrations-gemeente/` |
+| AI | Workers AI (binding `AI`): transcriptie `whisper-large-v3-turbo`, uitwerking `gpt-oss-120b`, kleurplaat `flux-1-schnell` (standaard uit). Hard dagbudget in `worker/gemeente/ai.ts` |
+| Inhoud | JSON per preek (`gm_preek.inhoud`), schema en controles in `worker/gemeente/inhoud.ts`. De opdracht voor een taalmodel: `worker/gemeente/opdracht.ts` |
+| iOS-app | De gemeentepagina zit in de app (`apps/ios/scripts/maak-webmap.mjs`, eigen CSP: alleen `https://bijbelreis.nl`), ingang onder ‘Voor ouders en leiders’ → Gemeente. Inhoud komt live van de API: geen nieuwe build per preek |
+| Opruimen | Cron `23 2 * * *` op de Worker `bijbelreis` → `ruimGemeenteOp` |
+
+### Zichtbaarheid en workflow
+
+`Concept → Gegenereerd → Gecontroleerd → Goedgekeurd → Ingepland → Gepubliceerd` (+ `Ingetrokken`). Server-side
+afgedwongen: van Concept/Gegenereerd kan niet rechtstreeks naar Goedgekeurd of Gepubliceerd. Publiceren kopieert de
+inhoud naar `gepubliceerd_inhoud`; een latere wijziging zet de status terug op Gecontroleerd en de gepubliceerde versie
+blijft zichtbaar tot opnieuw is gepubliceerd. Elke wijziging en statusovergang is een versie (`gm_preek_versie`) en kan
+worden hersteld. Het woensdagmoment wordt door de API pas meegestuurd vanaf `woensdag.vanaf`.
+
+Zolang `instellingen.openbaar` uit staat, ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte
+adres); bezoekers zien ‘Binnenkort’ en de pagina's hebben `noindex`.
+
+### Herkomst van tekst
+
+Elke tekst heeft een zichtbaar label: **Bijbeltekst** (letterlijk HSV, met verwijzing), **Uit de preek** (alleen
+uitspraken die in de bron staan; `controleerInhoud` waarschuwt als een ‘predikant’-uitspraak niet in de bron voorkomt),
+**Samenvatting van de preek**, **Uitleg** (aanvullend) en **Verwerking** (vragen, opdrachten, gebeden). Elke pagina sluit
+af met een verantwoording (en, als het zo is, dat AI is gebruikt).
+
+## Beheer: een preek toevoegen
+
+1. `bijbelreis.nl/sionkerk/beheer` → inloggen met de beheersleutel → **Nieuwe preek** (datum, dienst, Schriftgedeelte).
+2. **Bron**: plak een transcriptie of aantekeningen, of kies een audiobestand / neem op. Audio wordt in de browser naar
+   16 kHz mono omgezet, in stukken van 60 s via Workers AI uitgeschreven en in het tekstvak gezet. **Bron opslaan.**
+3. **Uitwerking**: A. *Genereer met Workers AI*, of B. *Kopieer de opdracht* → plak in Claude/ChatGPT → plak het antwoord
+   terug → *Antwoord inlezen*. Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
+4. **Controleren**: alle velden staan als formulier (of als JSON). Bekijk per groep met de knoppen *Bekijk: …* (je ziet als
+   beheerder ook concepten). Opslaan met ‘Ik heb alles gecontroleerd’ → **Gecontroleerd**.
+5. **Goedkeuren** → **Nu publiceren** of **Inplannen** (datum/tijd). Het woensdagmoment verschijnt daarna vanzelf op
+   `woensdag.vanaf` (standaard woensdag 07:00).
+6. Terugdraaien: **Intrekken**, of een eerdere versie **Herstellen** (daarna opnieuw goedkeuren).
+
+Twee diensten op één zondag: maak twee preken met dezelfde datum (ochtend/middag). Ze verschijnen naast elkaar, met een
+keuze per groep, en als twee etappes op de reis.
+
+Klaarzetten vanuit een bestand (ontwikkelaar): `GM_SLEUTEL=… node scripts/gemeente-vul.mjs <url> sionkerk inhoud.json bron.txt <datum> <dienst> "<schrift>"` (status hoogstens Gecontroleerd).
+
+## Prikbord en privacy
+
+- Ouders sturen een foto in (camera of fotokiezer, ook in de app), snijden bij, bevestigen drie punten (alleen de tekening,
+  geen namen/personen, toestemming als ouder) en versturen. De browser maakt een nieuwe JPEG; de server
+  (`worker/gemeente/beeld.ts`) accepteert alleen een geldige JPEG ≤ 1,7 MB, ≤ 4096 px, en verwijdert alle APPn-blokken
+  behalve JFIF en commentaar (EXIF/GPS, XMP, ICC, IPTC).
+- Elke inzending gaat naar de **wachtrij**. Goedkeuren, afwijzen (beeld direct gewist) of verwijderen in het beheer.
+- Bezoekers kunnen een tekening **melden**: die verdwijnt meteen en komt terug in de wachtrij. Geen reacties, profielen of
+  berichten.
+- Inzenders krijgen een **nummer en verwijdercode** (ook lokaal bewaard onder ‘Mijn inzendingen’) en kunnen zelf
+  verwijderen.
+- Bewaren: niet beoordeeld 30 dagen; afgewezen direct zonder beeld, regel na 30 dagen weg; goedgekeurd 365 dagen
+  (instelbaar). Opruimen dagelijks via cron.
+- Misbruik: begrenzing per bezoeker met een HMAC van IP + dag (het IP-adres zelf wordt niet bewaard).
+- Het prikbord zelf staat **uit** tot de beheerder het opent (`prikbord_open`).
+
+## Kosten
+
+- Hosting, Worker, D1: binnen het bestaande Cloudflare-account (Workers Paid). Geen nieuwe diensten.
+- Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. De code weigert boven het
+  dagbudget per kerk (standaard 8.000) en boven 9.000 voor het hele account. Schatting per aanroep: transcriptie 46,6
+  per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat ≈ 58. Zichtbaar onder Beheer → AI-verbruik.
+- Kleurplaten uit de eigen tekenset (`public/bijbelreis/gemeente/tekenset.js`) kosten niets en werken altijd.
+
+## Bijbeltekst (HSV)
+
+Citaten uit de Herziene Statenvertaling © Stichting HSV en Royal Jongbloed. Beperkt tot enkele korte verzen per week,
+met vermelding; voor het hele gedeelte verwijst de site naar de eigen Bijbel. Een algemene toestemming van Stichting HSV
+voor citaten op de website is nog niet gevraagd: zie HANDOFF (open beslissing).
+
+## Testen
+
+- `npx vitest run tests/gemeente.test.ts tests/gemeente-voorkant.test.ts`: workflow, zichtbaarheid, beheer alleen met
+  sessie/kop/zelfde oorsprong, woensdag op tijd, EXIF weg, moderatie en verwijderen, AI-budget, kerkelijk jaar, woordzoeker
+  altijd oplosbaar.
+- Lokaal draaien: `npx wrangler d1 migrations apply bijbelreis-gemeente --local -c wrangler.bijbelreis.jsonc --persist-to .wrangler/gm`
+  en `npx wrangler dev -c wrangler.bijbelreis.jsonc --local --port 8790 --local-upstream localhost:8790 --persist-to .wrangler/gm --var HASH_SECRET:lokaal`.
+  Zet een beheersleutel met een PBKDF2-hash in `gm_kerk.beheer_hash` (formaat `pbkdf2$100000$<zout>$<hash>`, zie
+  `maakSleutelHash` in `worker/gemeente/basis.ts`).
+
+## Uitrol
+
+```
+npx wrangler d1 migrations apply bijbelreis-gemeente --remote -c wrangler.bijbelreis.jsonc
+npm run build && node scripts/embed-assets.mjs && npx tsc -p worker/tsconfig.embedded.json --noEmit && npx wrangler deploy -c wrangler.bijbelreis.jsonc
+```
+Terugdraaien: `npx wrangler rollback <vorige-versie-id> -c wrangler.bijbelreis.jsonc` (de database blijft staan; een oudere
+Worker gebruikt de gemeentetabellen niet).
