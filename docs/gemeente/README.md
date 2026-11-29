@@ -50,7 +50,16 @@ af met een verantwoording (en, als het zo is, dat AI is gebruikt).
    terug → *Antwoord inlezen*. Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
 4. **Controleren**: alle velden staan als formulier (of als JSON). Bekijk per groep met de knoppen *Bekijk: …* (je ziet als
    beheerder ook concepten). Opslaan met ‘Ik heb alles gecontroleerd’ → **Gecontroleerd**.
-5. **Goedkeuren** → **Nu publiceren** of **Inplannen** (datum/tijd). Het woensdagmoment verschijnt daarna vanzelf op
+   **Controlelijst** (vaste 10 punten, kwaliteitsronde 29-11-2026): theologie, Bijbelverwijzingen en citaten, niets
+   verzonnen van de predikant, herkomst, taal, kinderen 4–7 en 8–11, tieners/volwassenen/verdieping, Even stilstaan,
+   prentenboek en voorlezen, kleurplaten. Afvinken maakt geen nieuwe versie; het beheer toont of er daarna nog iets is
+   gewijzigd. Automatische meldingen bovenaan (verwijzingen, toeschrijving, taalregel, Engelse woorden, prentenboek zonder
+   plaat of met te lange bladzijde, geen kleurplaat gekozen, gelijke teksten volwassenen/verdieping).
+   **Eén onderdeel opnieuw** laten schrijven (met een aanwijzing): de rest blijft staan, de vorige versie blijft bewaard,
+   de status gaat terug naar Gegenereerd. Platen en kleurplaten opnieuw tekenen kan per bladzijde/scène; voorlezen kan per
+   bladzijde worden ingesproken.
+5. **Goedkeuren** (staat er in de controlelijst nog iets open, dan vraagt het beheer eerst of je zeker bent; de beslissing
+   blijft bij de redactie) → **Nu publiceren** of **Inplannen** (datum/tijd). Het woensdagmoment verschijnt daarna vanzelf op
    `woensdag.vanaf` (standaard woensdag 07:00).
 6. Terugdraaien: **Intrekken**, of een eerdere versie **Herstellen** (daarna opnieuw goedkeuren).
 
