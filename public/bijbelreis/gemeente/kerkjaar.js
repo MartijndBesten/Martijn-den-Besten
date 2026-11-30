@@ -35,7 +35,6 @@
   var PERIODES = {
     advent: { naam: "Advent", kleur: "paars", thema: "advent", uitleg: "Verwachten en voorbereiden: uitzien naar de komst van Christus — in Bethlehem en bij Zijn wederkomst." },
     kerst: { naam: "Kerst", kleur: "wit", thema: "kerst", uitleg: "Het Woord is vlees geworden: God komt in Christus naar ons toe." },
-    epifanie: { naam: "Epifanie", kleur: "groen", thema: "epifanie", uitleg: "Christus wordt bekend gemaakt als het Licht voor de volken." },
     lijdenstijd: { naam: "Lijdenstijd", kleur: "paars", thema: "lijdenstijd", uitleg: "Op weg naar het kruis: stilstaan bij het lijden van Christus voor onze zonden." },
     "goede-vrijdag": { naam: "Goede Vrijdag", kleur: "zwart", thema: "goede-vrijdag", uitleg: "Christus sterft aan het kruis. Het is volbracht." },
     pasen: { naam: "Pasen", kleur: "wit", thema: "pasen", uitleg: "De Heere is waarlijk opgestaan: de dood is overwonnen." },
@@ -51,7 +50,8 @@
     var lijst = [
       { sleutel: "advent", van: a1, tot: d(y, 12, 24) },
       { sleutel: "kerst", van: d(y, 12, 25), tot: d(y + 1, 1, 5) },
-      { sleutel: "epifanie", van: d(y + 1, 1, 6), tot: plus(p, -47) },
+      // Geen Epifanie: de Sionkerk kent die periode niet (besluit Martijn, 30-11-2026). De weken tussen Kerst en de
+      // lijdenstijd zijn gewone tijd zonder naam (zie periodeOp).
       { sleutel: "lijdenstijd", van: plus(p, -46), tot: plus(p, -3) },
       { sleutel: "goede-vrijdag", van: plus(p, -2), tot: plus(p, -1) },
       { sleutel: "pasen", van: p, tot: plus(p, 38) },
@@ -104,7 +104,10 @@
       var info = PERIODES[e.sleutel] || {};
       return { sleutel: e.sleutel, naam: e.naam, kleur: e.kleur || info.kleur || (basis && basis.kleur), thema: info.thema || (basis && basis.thema) || "groen", uitleg: e.omschrijving || info.uitleg || "", van: e.van, tot: e.tot, eigen: true };
     }
-    return basis;
+    if (basis) return basis;
+    // Buiten de berekende perioden (de weken tussen Kerst en de lijdenstijd): gewone tijd zonder naam.
+    var y = jaarVan(datum);
+    return { sleutel: "gewoon", naam: "", kleur: "groen", thema: "groen", uitleg: "", van: iso(d(y + 1, 1, 6)), tot: iso(plus(pasen(y + 1), -47)) };
   }
 
   /** ‘Eerste zondag van advent’, ‘3e zondag na Trinitatis’ enz. voor een zondag. */
@@ -120,7 +123,6 @@
     if (per.sleutel === "trinitatis") return n + "e zondag na Trinitatis";
     if (per.sleutel === "lijdenstijd") return n + "e zondag van de lijdenstijd";
     if (per.sleutel === "pasen") return n + "e zondag na Pasen";
-    if (per.sleutel === "epifanie") return n + "e zondag na Epifanie";
     return per.naam;
   }
 

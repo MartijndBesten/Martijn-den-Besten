@@ -648,7 +648,7 @@
     var pk = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Kerkelijk jaar" }), el("p", { klas: "hint", tekst: "De perioden worden berekend. Pas een periode aan (naam, data, kleur), verberg hem, of voeg een eigen periode toe. Een aanpassing geldt voor dit kerkelijk jaar en gaat voor op de berekening." })]);
     var y = K.jaarVan(K.vandaag());
     var eigenLijst = data.periodes || [];
-    var SLEUTELS = [["eigen", "Eigen (groen)"], ["advent", "Advent (paars)"], ["kerst", "Kerst (wit)"], ["epifanie", "Epifanie (wit/groen)"], ["lijdenstijd", "Lijdenstijd (paars)"], ["goede-vrijdag", "Goede Vrijdag (zwart)"], ["pasen", "Pasen (wit)"], ["hemelvaart", "Hemelvaart (wit)"], ["pinksteren", "Pinksteren (rood)"], ["trinitatis", "Gewone tijd (groen)"], ["dankdag", "Dankdag"], ["biddag", "Biddag"]];
+    var SLEUTELS = [["eigen", "Eigen (groen)"], ["advent", "Advent (paars)"], ["kerst", "Kerst (wit)"], ["lijdenstijd", "Lijdenstijd (paars)"], ["goede-vrijdag", "Goede Vrijdag (zwart)"], ["pasen", "Pasen (wit)"], ["hemelvaart", "Hemelvaart (wit)"], ["pinksteren", "Pinksteren (rood)"], ["trinitatis", "Gewone tijd (groen)"], ["dankdag", "Dankdag"], ["biddag", "Biddag"]];
     // Bewerkvak: één formulier voor toevoegen en aanpassen (van een eigen periode, of een berekende periode overschrijven).
     var form = { id: null };
     var naam = el("input", { type: "text", placeholder: "bijv. Zomerserie Psalmen" }), van = el("input", { type: "date" }), tot = el("input", { type: "date" });

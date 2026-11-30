@@ -1,6 +1,7 @@
 /* Bijbelreis – Reis met ons mee: het sfeerbeeld bovenaan de startpagina (verzoek Martijn, 30-11-2026: ‘mooier’).
    Eén getekend landschap per periode van het kerkelijk jaar: verlopende lucht, gelaagde heuvels, zacht licht.
    Los van tekenset.js (dat blijft voor kleurplaten en spellen). Puur SVG-tekst, geen afbeeldingen, geen netwerk.
+   ‘winter’ is de gewone tijd in december tot en met februari (de weken tussen Kerst en de lijdenstijd).
    Gebruik: GM.heldbeeld(sleutelVanPeriode, adventsweek) → SVG-tekst (viewBox 800×600, vult het kader). */
 (function () {
   "use strict";
@@ -69,7 +70,7 @@
     return s;
   }
 
-  // ---------- avond en nacht: advent, kerst, epifanie, lijdenstijd, goede vrijdag ----------
+  // ---------- avond en nacht: advent, kerst, lijdenstijd, goede vrijdag ----------
   var NACHT = {
     advent: { lucht: [[0, "#0e0b26"], [0.4, "#221748"], [0.72, "#4a2b66"], [0.9, "#8d4f70"], [1, "#e09a62"]], ver: "#3a2a5c", mid: "#291d48", voor: "#17112c", stadA: "#41305f", stadV: "#2a1e47", gloed: "#ffc978" },
     kerst: { lucht: [[0, "#070c26"], [0.45, "#13205a"], [0.8, "#2c4283"], [1, "#7d86b8"]], ver: "#24356e", mid: "#182654", voor: "#0d1634", stadA: "#2b3c78", stadV: "#1b2a5c", gloed: "#ffe7a6" },
@@ -117,6 +118,7 @@
     pasen: { lucht: [[0, "#5d9bd0"], [0.5, "#a9d1ea"], [0.8, "#fbe2b0"], [1, "#ffd27a"]], ver: "#9cc48a", mid: "#6fa863", voor: "#3f7f49", zon: "#fff2c0" },
     hemelvaart: { lucht: [[0, "#3f7fc6"], [0.6, "#8fc1ea"], [1, "#dff0fa"]], ver: "#a5cf9a", mid: "#74b06c", voor: "#43874f", zon: "#fff6d2" },
     pinksteren: { lucht: [[0, "#b3402e"], [0.4, "#e2763c"], [0.75, "#f6b25c"], [1, "#ffe2a6"]], ver: "#c98a5c", mid: "#a5603f", voor: "#6e3626", zon: "#fff0c0" },
+    winter: { lucht: [[0, "#5f86b4"], [0.55, "#b9cfe2"], [0.85, "#f3e3d2"], [1, "#fbd9b0"]], ver: "#dbe6ee", mid: "#c3d3df", voor: "#9fb5c6", zon: "#fff6dc" },
     gewoon: { lucht: [[0, "#4f97d3"], [0.6, "#a6d3ee"], [1, "#e6f4f8"]], ver: "#a9d39b", mid: "#77b46b", voor: "#44894e", zon: "#fff4c4" },
     eeuwigheid: { lucht: [[0, "#2a2a5e"], [0.4, "#7a4f7e"], [0.75, "#e08a62"], [1, "#ffd98c"]], ver: "#8a7a62", mid: "#5f6a4a", voor: "#32452f", zon: "#fff0c0" },
   };
@@ -153,6 +155,7 @@
     }
     s += heuvel(o.voorgrond || [[0, 548], [180, 520], [400, 540], [620, 514], [800, 534]], k.voor);
     if (o.weg) s += weg(o.weg[0], o.weg[1], o.weg[2], 230, "hbW");
+    if (o.kaal) { var t = o.kaal, tk = "#4a3b34"; s += '<path d="M' + (t[0] - 9) + " " + t[1] + "C" + (t[0] - 5) + " " + (t[1] - 50) + " " + (t[0] - 6) + " " + (t[1] - 100) + " " + (t[0] - 3) + " " + (t[1] - 150) + "h7C" + (t[0] + 7) + " " + (t[1] - 100) + " " + (t[0] + 7) + " " + (t[1] - 50) + " " + (t[0] + 11) + " " + t[1] + 'Z" fill="' + tk + '"/><g fill="none" stroke="' + tk + '" stroke-linecap="round">' + [[0, -150, -6, -232, 6], [0, -130, -62, -196, 5], [0, -124, 60, -190, 5], [-30, -164, -52, -222, 3], [-34, -168, -84, -186, 3], [32, -158, 50, -220, 3], [34, -160, 86, -178, 3], [-3, -196, -30, -240, 2.5], [-3, -200, 22, -246, 2.5], [0, -100, -44, -130, 3.5], [0, -96, 42, -124, 3.5]].map(function (q) { return '<path d="M' + (t[0] + q[0]) + " " + (t[1] + q[1]) + "Q" + n(t[0] + (q[0] + q[2]) / 2) + " " + n(t[1] + (q[1] + q[3]) / 2 + 8) + " " + (t[0] + q[2]) + " " + (t[1] + q[3]) + '" stroke-width="' + q[4] + '"/>'; }).join("") + "</g>"; }
     if (o.boom) { var b = o.boom, st = o.avond ? "#2a2018" : "#6b4a2c", bl = o.avond ? "#263a26" : "#2f6f3d", bl2 = o.avond ? "#33492f" : "#4c9150"; s += '<path d="M' + (b[0] - 9) + " " + b[1] + "C" + (b[0] - 5) + " " + (b[1] - 50) + " " + (b[0] - 7) + " " + (b[1] - 90) + " " + (b[0] - 3) + " " + (b[1] - 130) + "h8C" + (b[0] + 8) + " " + (b[1] - 90) + " " + (b[0] + 7) + " " + (b[1] - 50) + " " + (b[0] + 11) + " " + b[1] + 'Z" fill="' + st + '"/>'; [[0, -190, 62], [-58, -150, 50], [56, -152, 52], [-24, -120, 44], [30, -118, 44]].forEach(function (c) { s += '<circle cx="' + (b[0] + c[0]) + '" cy="' + (b[1] + c[1]) + '" r="' + c[2] + '" fill="' + bl + '"/>'; }); [[-18, -206, 34], [-66, -164, 26], [38, -170, 30]].forEach(function (c) { s += '<circle cx="' + (b[0] + c[0]) + '" cy="' + (b[1] + c[1]) + '" r="' + c[2] + '" fill="' + bl2 + '" opacity="0.75"/>'; }); }
     if (o.bloemen) s += bloemen(o.bloemen, 21, 520, ["#fff7e0", "#ffd75e", "#f6a6c0", "#ffffff"]);
     return [d, s];
@@ -163,13 +166,13 @@
     var nr = ++teller, w = Math.max(1, Math.min(4, week || 1)), r;
     if (sleutel === "advent") r = nacht({ kleur: "advent", maan: [170, 128], gx: 560, gy: 352, gr: 250 + w * 22, gs: 0.5 + w * 0.09, stad: [540, 372, 1.55], weg: [520, 378, 470], bomen: [[352, 404, 86], [322, 408, 56], [742, 398, 74]] });
     else if (sleutel === "kerst") r = nacht({ kleur: "kerst", ster: [470, 118], straalTot: 392, gx: 470, gy: 380, gr: 230, gs: 0.45, stal: [470, 452], stad: [150, 372, 0.6], bomen: [[640, 400, 72], [668, 404, 48]], voorgrond: [[0, 500], [200, 470], [470, 448], [700, 470], [800, 462]] });
-    else if (sleutel === "epifanie") r = nacht({ kleur: "kerst", ster: [540, 110], straalTot: 330, gx: 540, gy: 352, gr: 240, gs: 0.5, stad: [540, 372, 1.45], weg: [521, 378, 540], bomen: [[362, 404, 80], [730, 398, 70]] });
     else if (sleutel === "lijdenstijd") r = nacht({ kleur: "lijdenstijd", maan: [640, 120], gx: 300, gy: 356, gr: 220, gs: 0.4, stad: [300, 372, 1.5], weg: [282, 378, 500], bomen: [[492, 404, 82], [104, 404, 60]] });
     else if (sleutel === "goede-vrijdag") r = nacht({ kleur: "vrijdag", gx: 400, gy: 400, gr: 330, gs: 0.5, kruisen: true });
     else if (sleutel === "pasen") r = dag({ kleur: "pasen", zon: [300, 372, 58], stralen: [16, 0.16, Math.PI, Math.PI * 2], graf: [560, 440], weg: [540, 446, 430], bloemen: 46, vogels: [[150, 150, 1.2], [205, 122, 0.9], [640, 110, 1]], wolken: [[650, 190, 0.8, 0.7]] });
     else if (sleutel === "hemelvaart") r = dag({ kleur: "hemelvaart", zon: [400, 96, 46], stralen: [14, 0.2, 0.12 * Math.PI, 0.88 * Math.PI], wolken: [[170, 210, 1.3], [610, 170, 1.5], [420, 268, 0.9, 0.8], [730, 290, 0.8, 0.75]], weg: [400, 400, 400], bloemen: 30, vogels: [[250, 120, 1], [300, 96, 0.8]] });
     else if (sleutel === "pinksteren") r = dag({ kleur: "pinksteren", zon: [400, 150, 1], duif: [400, 150], stralen: [18, 0.14, 0.05 * Math.PI, 0.95 * Math.PI], stad: [400, 388, 1.5] });
     else if (sleutel === "eeuwigheid") r = dag({ kleur: "eeuwigheid", avond: true, zon: [540, 352, 46], stralen: [14, 0.1, Math.PI, Math.PI * 2], kerk: [300, 398], weg: [300, 404, 470], boom: [690, 520], vogels: [[420, 150, 1], [470, 128, 0.8]] });
+    else if (sleutel === "winter") r = dag({ kleur: "winter", zon: [600, 300, 40], wolken: [[190, 170, 1.2, 0.85], [520, 140, 0.9, 0.7]], kerk: [430, 384], weg: [430, 390, 400], kaal: [160, 532], vogels: [[330, 130, 1], [372, 110, 0.8]] });
     else r = dag({ kleur: "gewoon", zon: [640, 110, 44], wolken: [[200, 150, 1.2], [470, 210, 0.8, 0.8]], kerk: [470, 384], weg: [470, 390, 420], boom: [150, 530], bloemen: 34, vogels: [[330, 120, 1], [380, 98, 0.8], [560, 170, 0.7]] });
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><defs>' + r[0].join("") + "</defs><style>.hb-tw{animation:hbtw 4.5s ease-in-out infinite}@keyframes hbtw{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.hb-tw{animation:none}}</style>" + r[1] + "</svg>").replace(/hb([A-Z][a-z]?)(?=["\)])/g, "hb" + nr + "$1");
   }

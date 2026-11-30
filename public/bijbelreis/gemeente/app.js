@@ -266,7 +266,8 @@
     var woorden = per.sleutel === "advent" ? ["weg", "stad", "sterren", "maan"] : per.sleutel === "kerst" ? ["kribbe", "ster", "sterren"] : per.sleutel === "pasen" || per.sleutel === "hemelvaart" ? ["zon", "weg", "bloemen", "vogels"] : per.sleutel === "pinksteren" ? ["duif", "kerk", "zon"] : per.sleutel === "lijdenstijd" || per.sleutel === "goede-vrijdag" ? ["weg", "stad", "maan"] : ["boom", "weg", "zon", "vogels"];
     var d = el("div", { klas: "held-beeld", "aria-hidden": "true" });
     // Het getekende landschap per periode (heldbeeld.js); de tekenset blijft de terugval.
-    d.innerHTML = GM.heldbeeld ? GM.heldbeeld(per.sleutel, week) : GM.teken.svg(GM.teken.scene({ woorden: woorden, breedte: 800, hoogte: 600, modus: "kleur", kaarsen: week, verte: per.sleutel === "advent" || per.sleutel === "lijdenstijd", horizon: 0.58 }), 800, 600, "kleur");
+    var mnd = +K.vandaag().slice(5, 7), sl = per.sleutel === "gewoon" && (mnd === 12 || mnd <= 2) ? "winter" : per.sleutel;
+    d.innerHTML = GM.heldbeeld ? GM.heldbeeld(sl, week) : GM.teken.svg(GM.teken.scene({ woorden: woorden, breedte: 800, hoogte: 600, modus: "kleur", kaarsen: week, verte: per.sleutel === "advent" || per.sleutel === "lijdenstijd", horizon: 0.58 }), 800, 600, "kleur");
     var sv = d.querySelector("svg"); if (sv) sv.setAttribute("preserveAspectRatio", "xMidYMid slice");
     return d;
   }

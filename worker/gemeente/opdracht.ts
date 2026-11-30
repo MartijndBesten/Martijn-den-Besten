@@ -31,7 +31,7 @@ ANTWOORD: uitsluitend één JSON-object, zonder uitleg ervoor of erna, met deze 
 {
  "thema": "korte titel van de week",
  "kort": "één of twee uitnodigende zinnen",
- "periode": "advent | kerst | epifanie | lijdenstijd | goede-vrijdag | pasen | hemelvaart | pinksteren | trinitatis | dankdag | biddag | oudjaar | nieuwjaar | gewoon",
+ "periode": "advent | kerst | lijdenstijd | goede-vrijdag | pasen | hemelvaart | pinksteren | trinitatis | dankdag | biddag | oudjaar | nieuwjaar | gewoon",
  "schrift": [{"ref": "2 Petrus 3:3-13", "hoofd": true}],
  "kerntekst": {"ref": "…", "tekst": "letterlijk HSV of leeg", "vertaling": "HSV"},
  "uitspraken": [{"tekst": "…", "herkomst": "predikant"}],

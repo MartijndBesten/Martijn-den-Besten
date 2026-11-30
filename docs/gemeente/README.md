@@ -115,7 +115,7 @@ wat er is. Geldt het hele kerkelijk jaar, op de website en in de app (zelfde cod
 - **Nog niets gepubliceerd deze week** (zondagochtend, maandag): ‘De laatste preek’ blijft bereikbaar met **Lees de
   laatste preek**; er verschijnt geen lege of aangekondigde sectie.
 - **Sfeerbeeld** (verzoek Martijn 30-11, ‘mooier’): `heldbeeld.js` tekent per periode één landschap in SVG (advent met
-  per week meer licht boven de stad, Kerst met de stal, Epifanie, lijdenstijd, Goede Vrijdag met drie kruisen op de
+  per week meer licht boven de stad, Kerst met de stal, een winterlandschap voor de weken daarna (geen Epifanie: die periode kent de Sionkerk niet), lijdenstijd, Goede Vrijdag met drie kruisen op de
   heuvel, Pasen met het lege graf, Hemelvaart, Pinksteren met de duif, gewone tijd, laatste zondag). Geen tekst in beeld,
   geen afbeelding van de Heere Jezus; sterren twinkelen niet bij ‘minder beweging’. De tekenset is de terugval.
 - Tests: `tests/gemeente-voorkant.test.ts` (alle weekdagen, nieuwe zondag zonder publicatie, woensdag vóór/na 07:00,

@@ -157,6 +157,7 @@ describe("startpagina: het beeld van de week (Europe/Amsterdam)", () => {
     expect(naam("2027-05-30")).toBe("Week van de 1e zondag na Trinitatis");
     expect(naam("2027-05-09")).toBe("Week van de zondag na Hemelvaart");
     expect(naam("2026-12-27")).toBe("Week van de zondag na Kerst");
+    expect(naam("2027-01-19")).toBe("Week van 17 januari"); // gewone tijd zonder naam (geen Epifanie)
     expect(naam("2027-11-21")).toBe("Week van de laatste zondag van het kerkelijk jaar");
     expect(wb.bereik("2026-12-27", "2027-01-02")).toBe("27 december 2026 – 2 januari 2027");
     expect(wb.bereik("2026-12-06", "2026-12-12")).toBe("6 – 12 december");
@@ -168,9 +169,26 @@ describe("startpagina: het beeld van de week (Europe/Amsterdam)", () => {
   });
 });
 
+describe("geen Epifanie (de Sionkerk kent die periode niet)", () => {
+  const w = laad("kerkjaar.js", "weekbeeld.js") as any;
+  const K = w.GM.kerkjaar;
+  it("de weken tussen Kerst en de lijdenstijd zijn gewone tijd zonder naam", () => {
+    const p = K.periodeOp("2027-01-17");
+    expect(p.sleutel).toBe("gewoon");
+    expect(p.naam).toBe("");
+    expect(K.zondagNaam("2027-01-17")).toBe("");
+    expect(K.jaar(2026).some((x: any) => /pifanie/i.test(x.sleutel + x.naam))).toBe(false);
+    expect(K.zondagen(2026).some((z: any) => /pifanie/i.test(z.naam + z.periode))).toBe(false);
+  });
+  it("Kerst en de lijdenstijd zelf blijven", () => {
+    expect(K.periodeOp("2027-01-03").sleutel).toBe("kerst");
+    expect(K.periodeOp("2027-02-14").sleutel).toBe("lijdenstijd");
+  });
+});
+
 describe("sfeerbeeld bovenaan de startpagina (heldbeeld.js)", () => {
   const w = laad("kerkjaar.js", "heldbeeld.js") as any;
-  const perioden = ["advent", "kerst", "epifanie", "lijdenstijd", "goede-vrijdag", "pasen", "hemelvaart", "pinksteren", "trinitatis", "eeuwigheid", "eigen-periode"];
+  const perioden = ["advent", "kerst", "winter", "lijdenstijd", "goede-vrijdag", "pasen", "hemelvaart", "pinksteren", "trinitatis", "eeuwigheid", "eigen-periode"];
   it("geeft voor elke periode geldige SVG zonder tekst, met unieke verloop-id's per tekening", () => {
     for (const p of perioden) {
       const a = w.GM.heldbeeld(p, 2), b = w.GM.heldbeeld(p, 2);

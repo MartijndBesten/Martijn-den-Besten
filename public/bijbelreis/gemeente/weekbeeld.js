@@ -82,7 +82,8 @@
 
     return {
       nu: nu, vandaag: vandaag, weekdag: wd, zondag: zondag, eind: eind, bereik: bereik(zondag, eind),
-      zondagTitel: titel, weekNaam: weekNaam(titel), periode: K.periodeOp(vandaag, opt.eigen || []),
+      // Een zondag zonder naam (gewone tijd): ‘Week van 17 januari’ in plaats van ‘Week van de zondag’.
+      zondagTitel: titel, weekNaam: titel === "Zondag" ? "Week van " + dt(zondag).getUTCDate() + " " + MAANDEN[dt(zondag).getUTCMonth()] : weekNaam(titel), periode: K.periodeOp(vandaag, opt.eigen || []),
       modus: modus, deze: deze, hoofd: hoofd, vorige: vorige, vandaagDienst: vandaagDienst,
       woensdag: ws, woensdagZichtbaar: wsZichtbaar,
       morgen: morgen, morgenDatum: morgenDatum, morgenTitel: wd === 6 ? zondagTitel(morgenDatum) : "",
