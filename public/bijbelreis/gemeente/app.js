@@ -127,6 +127,9 @@
     verdieping: { naam: "Verdieping", sub: "Rustig en uitgebreid lezen, met de Schrift erbij.", beeld: "lantaarn", label: "Rustig verder lezen", tekst: "Opbouw van de preek, Schriftverbanden en uitleg. Grote letters, ook om te printen." },
   };
   var DIENST = { ochtend: "Ochtenddienst", middag: "Middagdienst", avond: "Avonddienst", extra: "Dienst" };
+  // Diensten op dezelfde dag in de volgorde van de dag: ochtend, middag, avond, overige.
+  var DIENSTORDE = { ochtend: 0, middag: 1, avond: 2 };
+  function opDienst(a, b) { return (DIENSTORDE[a.dienst] != null ? DIENSTORDE[a.dienst] : 9) - (DIENSTORDE[b.dienst] != null ? DIENSTORDE[b.dienst] : 9); }
   function herkomst(soort, tekst) { return el("span", { klas: "herkomst " + soort, tekst: tekst }); }
   function bijbeltekst(t) {
     if (!t || (!t.tekst && !t.ref)) return null;
@@ -152,9 +155,7 @@
     var vandaag = K.vandaag();
     var verleden = p.filter(function (x) { return x.datum <= vandaag; });
     var datum = (verleden[0] || p[p.length - 1]).datum;
-    // Diensten in de volgorde van de dag: ochtend, middag, avond (daarna overige).
-    var ORDE = { ochtend: 0, middag: 1, avond: 2 };
-    return p.filter(function (x) { return x.datum === datum; }).sort(function (a, b) { return (ORDE[a.dienst] != null ? ORDE[a.dienst] : 9) - (ORDE[b.dienst] != null ? ORDE[b.dienst] : 9); });
+    return p.filter(function (x) { return x.datum === datum; }).sort(opDienst);
   }
   function periodeNu(datum) { return K.periodeOp(datum || K.vandaag(), (staat.start && staat.start.periodes) || []) || { sleutel: "trinitatis", naam: "", thema: "groen", uitleg: "" }; }
   function adventWeek(datum) {
@@ -475,7 +476,7 @@
       el("h1", { tekst: G ? G.naam : p.titel }),
       el("p", { tekst: (G ? p.titel + " · " : "") + p.schrift + " · " + K.lang(p.datum) + " (" + (DIENST[p.dienst] || "dienst").toLowerCase() + ")" }),
     ])]);
-    var zelfde = (staat.start.preken || []).filter(function (x) { return x.datum === p.datum; });
+    var zelfde = (staat.start.preken || []).filter(function (x) { return x.datum === p.datum; }).sort(opDienst);
     if (zelfde.length > 1 || groep) {
       var keuze = el("div", { klas: "preekkeuze" });
       if (zelfde.length > 1) zelfde.forEach(function (x) { keuze.appendChild(nav((groep ? groep : "preek") + "/" + x.slug, (DIENST[x.dienst] || "") + ": " + x.titel, { "aria-current": x.slug === p.slug ? "true" : "false" })); });
