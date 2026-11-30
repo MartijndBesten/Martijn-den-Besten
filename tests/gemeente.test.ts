@@ -142,6 +142,20 @@ describe("gemeente: inhoud", () => {
     expect(zuiverTaal({ kort: "Gewone tekst" })).toEqual([]);
   });
 
+  it("taalregel: altijd ‘Heere’, nooit ‘Here’, behalve in de Engelse opdrachten aan het beeldmodel", () => {
+    const inhoud: Record<string, any> = { gebed: "Here, dank U. Here Jezus, kom.", groepen: { kinderen: { jong: { tekenstijl: "Here is the family", verhaal: [{ tekst: "Zij bidden: Here, help ons.", plaat: { prompt: "Here we see a river", beschrijving: "Een rivier" } }] } } } };
+    const meld = zuiverTaal(inhoud);
+    expect(meld).toEqual(["Taal: 3 keer ‘Here’ vervangen door ‘Heere’."]);
+    expect(inhoud.gebed).toBe("Heere, dank U. Heere Jezus, kom.");
+    expect(inhoud.groepen.kinderen.jong.verhaal[0].tekst).toBe("Zij bidden: Heere, help ons.");
+    expect(inhoud.groepen.kinderen.jong.verhaal[0].plaat.prompt).toBe("Here we see a river");
+    expect(inhoud.groepen.kinderen.jong.tekenstijl).toBe("Here is the family");
+    expect(zuiverTaal({ kort: "De Heere is goed. Hier is het." })).toEqual([]);
+    // Handmatig ingevoerd: het beheer waarschuwt.
+    expect(controleerInhoud({ gebed: "Here, wij danken U." }).some((x) => x.includes("Schrijf altijd ‘Heere’"))).toBe(true);
+    expect(controleerInhoud({ gebed: "Heere, wij danken U.", plaat: { prompt: "Here we go" } }).some((x) => x.includes("‘Here’"))).toBe(false);
+  });
+
   it("normaliseert, weigert ongeldige activiteiten en signaleert toeschrijving", () => {
     const n = normaliseerInhoud({
       thema: "T", onbekend: "weg", uitspraken: [{ tekst: "Dit heeft niemand gezegd hoor", herkomst: "predikant" }],

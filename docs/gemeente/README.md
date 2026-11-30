@@ -77,6 +77,9 @@ Geldt voor website, app, beheer en alle (automatisch) gegenereerde teksten:
   ‘reis met ons mee’. Geen marketingtaal of modewoorden.
 - **Korter in de eerste instantie**: eerst de kern in één of twee zinnen, met ‘Lees meer’ voor wie verder wil
   (Verdieping blijft bewust uitgebreid).
+- **Altijd ‘Heere’, nooit ‘Here’** (besluit Martijn 30-11-2026). Verder: ‘daarom wordt’, ‘is getrouwd met’, ‘Hij vergeeft
+  zonden’, ‘gevangenzetten’ en verwanten aaneen (taalregel in de AI-opdracht). ‘Here’ wordt na genereren automatisch
+  ‘Heere’ (niet in de Engelse opdrachten aan het beeldmodel); bij handmatige tekst waarschuwt het beheer.
 
 Borging: regel 12 in de AI-opdracht (`worker/gemeente/opdracht.ts`), automatische vervanging plus melding na genereren
 (`zuiverTaal` in `worker/gemeente/inhoud.ts`), een waarschuwing in het beheer bij handmatige tekst (`controleerInhoud`),

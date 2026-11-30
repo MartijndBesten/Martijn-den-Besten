@@ -311,6 +311,10 @@ export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""
   const vermeden = new Set<string>();
   loopTeksten(inhoud, (t) => { for (const [re, , naam] of VERMEDEN) if (re.test(t)) vermeden.add(naam); re0(); return t; });
   if (vermeden.size) w.push("De tekst bevat een woord dat we binnen Bijbelreis bewust niet gebruiken (zie de taalregels in docs/gemeente/README.md). Kies gewone kerkelijke taal: ‘deze zondag’, ‘deze week’, ‘samen verder’.");
+  // ‘Here’ in plaats van ‘Heere’ (bijvoorbeeld na handmatig bewerken)
+  let here = 0;
+  loopNederlands(structuredClone(inhoud), (t) => { here += (t.match(/\bHere\b/g) || []).length; return t; });
+  if (here) w.push(`Er staat ${here} keer ‘Here’ in de tekst. Schrijf altijd ‘Heere’.`);
   // Engelse woorden
   const engels = new Set<string>();
   // (niet in de Engelse opdrachten aan het beeldmodel)
@@ -358,13 +362,26 @@ function loopTeksten(x: unknown, f: (t: string) => string): unknown {
   if (x && typeof x === "object") { for (const k of Object.keys(x)) (x as Record<string, unknown>)[k] = loopTeksten((x as Record<string, unknown>)[k], f); return x; }
   return x;
 }
+/** Teksten in Nederlandse velden (niet de Engelse opdrachten aan het beeldmodel). */
+function loopNederlands(x: unknown, f: (t: string) => string, sleutel = ""): unknown {
+  if (sleutel === "prompt" || sleutel === "tekenstijl") return x;
+  if (typeof x === "string") return f(x);
+  if (Array.isArray(x)) { for (let n = 0; n < x.length; n++) x[n] = loopNederlands(x[n], f, sleutel); return x; }
+  if (x && typeof x === "object") { for (const k of Object.keys(x)) (x as Record<string, unknown>)[k] = loopNederlands((x as Record<string, unknown>)[k], f, k); return x; }
+  return x;
+}
 /** Vervangt vermeden woorden in alle teksten van een (gegenereerde) uitwerking; geeft meldingen voor het beheer. */
 export function zuiverTaal(inhoud: Record<string, unknown>): string[] {
-  let aantal = 0;
+  let aantal = 0, heere = 0;
   loopTeksten(inhoud, (t) => {
     let u = t;
     for (const [re, door] of VERMEDEN) u = u.replace(re, (_m, h: string) => { aantal++; return (h === "E" ? door[0].toUpperCase() : door[0]) + door.slice(1); });
     return u;
   });
-  return aantal ? [`Taal: ${aantal} woord(en) die we binnen Bijbelreis niet gebruiken zijn vervangen door ‘stap’ of ‘stappen’. Lees die zinnen even na of ze natuurlijk lopen.`] : [];
+  // Altijd ‘Heere’, nooit ‘Here’ (besluit Martijn 30-11-2026; ook de HSV en de Statenvertaling schrijven ‘Heere’).
+  loopNederlands(inhoud, (t) => t.replace(/\bHere\b/g, () => { heere++; return "Heere"; }));
+  const uit: string[] = [];
+  if (aantal) uit.push(`Taal: ${aantal} woord(en) die we binnen Bijbelreis niet gebruiken zijn vervangen door ‘stap’ of ‘stappen’. Lees die zinnen even na of ze natuurlijk lopen.`);
+  if (heere) uit.push(`Taal: ${heere} keer ‘Here’ vervangen door ‘Heere’.`);
+  return uit;
 }
