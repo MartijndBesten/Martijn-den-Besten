@@ -167,3 +167,22 @@ describe("startpagina: het beeld van de week (Europe/Amsterdam)", () => {
     expect(b.knop).toBe(null);
   });
 });
+
+describe("sfeerbeeld bovenaan de startpagina (heldbeeld.js)", () => {
+  const w = laad("kerkjaar.js", "heldbeeld.js") as any;
+  const perioden = ["advent", "kerst", "epifanie", "lijdenstijd", "goede-vrijdag", "pasen", "hemelvaart", "pinksteren", "trinitatis", "eeuwigheid", "eigen-periode"];
+  it("geeft voor elke periode geldige SVG zonder tekst, met unieke verloop-id's per tekening", () => {
+    for (const p of perioden) {
+      const a = w.GM.heldbeeld(p, 2), b = w.GM.heldbeeld(p, 2);
+      const doc = new w.DOMParser().parseFromString(a, "image/svg+xml");
+      expect(doc.getElementsByTagName("parsererror").length, p).toBe(0);
+      expect(doc.documentElement.getAttribute("viewBox"), p).toBe("0 0 800 600");
+      expect(doc.getElementsByTagName("text").length, p).toBe(0);
+      const ids = (s: string) => [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+      expect(ids(a).filter((x) => ids(b).includes(x)), p).toEqual([]); // twee tekeningen op één pagina botsen niet
+    }
+  });
+  it("respecteert ‘minder beweging’", () => {
+    expect(w.GM.heldbeeld("advent", 1)).toMatch(/prefers-reduced-motion:reduce\)\{\.hb-tw\{animation:none\}/);
+  });
+});
