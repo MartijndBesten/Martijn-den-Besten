@@ -4154,10 +4154,10 @@ BR.niveaus.voegToe("a", {
       { t: "Rhode hoort Petrus aan de deur. Ze is zo blij dat ze niet opendoet, maar naar binnen rent om het te vertellen." },
       { t: "Petrus blijft kloppen. Als ze opendoen, zien ze hem echt staan. Wat zijn ze verbaasd!" },
     ],
-    samen: "Aan het eind van Handelingen 12 sterft koning Herodes in Caesarea: een engel van de Heere slaat hem, ‘daarom dat hij Gode de eer niet gaf’ (Handelingen 12:23). Dat is hier weggelaten. De dood van Jakobus vertelt de Bijbel in één zin (12:2); meer hoeft u er ook niet over te zeggen. Vraag samen: wat deed de gemeente terwijl Petrus gevangen zat? (12:5, 12)",
+    samen: "Aan het eind van Handelingen 12 sterft koning Herodes in Caesarea: een engel van de Heere slaat hem, ‘daarom dat hij Gode de eer niet gaf’ (Handelingen 12:23). Dat is hier weggelaten. De dood van Jakobus vertelt de Bijbel in één zin (12:2); meer hoeft u er ook niet over te zeggen. Vraag samen: wat deed de gemeente terwijl Petrus gevangenzat? (12:5, 12)",
     vragen: [
       {
-        q: "Wat doet de gemeente als Petrus gevangen zit?",
+        q: "Wat doet de gemeente als Petrus gevangenzit?",
         a: ["Ze bidden tot God voor hem", "Ze gaan naar de koning"],
         why: "Handelingen 12:5",
       },

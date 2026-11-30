@@ -43,7 +43,7 @@ BR.vandaag = {
       bronnen: ["https://whc.unesco.org/en/list/1687"] },
     { id: "gaza", n: "Gaza", plaats: "gaza", land: "Gazastrook", streek: "Israël en de Palestijnse gebieden", soort: "stad",
       vandaag: "Gaza is de grootste stad van de Gazastrook, een smalle strook land aan zee waar ongeveer twee miljoen Palestijnen wonen. Op 7 oktober 2023 viel Hamas, de gewapende beweging die Gaza bestuurde, Israël aan; daar kwamen veel mensen om en werden mensen als gijzelaar meegenomen. In de oorlog tussen Israël en Hamas viel het Israëlische leger Gaza aan; daar kwamen zeer veel mensen om, de meeste inwoners moesten hun huis verlaten en een groot deel van de stad is verwoest. In oktober 2025 is een staakt-het-vuren afgesproken; het geweld is niet helemaal gestopt en over het bestuur van het gebied is geen overeenstemming.",
-      bijbel: "In Gaza werd Simson gevangen gehouden. Op de weg van Jeruzalem naar Gaza legde Filippus het Evangelie uit aan een man uit Ethiopië.",
+      bijbel: "In Gaza werd Simson gevangengehouden. Op de weg van Jeruzalem naar Gaza legde Filippus het Evangelie uit aan een man uit Ethiopië.",
       refs: ["Richteren 16:21–30", "Handelingen 8:26–39"],
       bronnen: ["https://www.unrwa.org/where-we-work/our-locations/gaza-strip", "https://www.un.org/unispal/history/", "https://nos.nl/artikel/2493241-bijlezen-dit-gebeurde-er-tot-nu-toe-na-de-massale-aanval-van-hamas-op-israel", "https://www.nederlandwereldwijd.nl/reisadvies/palestijnse-gebieden"] },
     { id: "telaviv", n: "Tel Aviv-Jaffa (Joppe)", plaats: "joppe", land: "Israël", streek: "Israël en de Palestijnse gebieden", soort: "stad",

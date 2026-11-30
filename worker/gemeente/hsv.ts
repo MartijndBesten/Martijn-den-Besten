@@ -13,6 +13,9 @@ export const HSV: Record<string, string> = {
   "Psalm 90:12": "Leer ons zó onze dagen tellen, dat wij een wijs hart verkrijgen.",
   "Psalm 90:14": "Verzadig ons in de morgen met Uw goedertierenheid, dan zullen wij juichen en verblijd zijn, tijdens al onze dagen.",
   "2 Korinthe 5:17": "Daarom, als iemand in Christus is, is hij een nieuwe schepping: het oude is voorbijgegaan, zie, alles is nieuw geworden.",
+  // Toegevoegd 30-11-2026, letterlijk van bible.com/bible/1990/MAT.11.HSV (het vers begint in de HSV met ‘en’).
+  "Mattheüs 11:3": "en zei tegen Hem: Bent U het Die komen zou, of verwachten wij een ander?",
+  "Mattheüs 11:6": "en zalig is hij die aan Mij geen aanstoot neemt.",
   "Mattheüs 6:9": "Bidt u dan zo: Onze Vader, Die in de hemelen zijt. Uw Naam worde geheiligd.",
   "Mattheüs 6:10": "Uw Koninkrijk kome. Uw wil geschiede, zoals in de hemel zo ook op de aarde.",
   "Genesis 9:13": "Mijn boog heb Ik in de wolken gegeven; die zal dienen als teken van het verbond tussen Mij en de aarde.",

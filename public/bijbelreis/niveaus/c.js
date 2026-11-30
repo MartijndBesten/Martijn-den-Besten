@@ -3029,7 +3029,7 @@ BR.niveaus.voegToe("c", {
       },
       {
         kop: "Agagiet en Benjaminiet",
-        t: "Haman wordt ‘den Agagiet’ genoemd (3:1). De naam Agag staat ook in 1 Samuël 15:8: Agag, ‘den koning der Amalekieten’, werd door koning Saul levend gevangen genomen. Mordechai is een Benjaminiet (2:5), uit dezelfde stam als koning Saul (1 Samuël 9:1–2).",
+        t: "Haman wordt ‘den Agagiet’ genoemd (3:1). De naam Agag staat ook in 1 Samuël 15:8: Agag, ‘den koning der Amalekieten’, werd door koning Saul levend gevangengenomen. Mordechai is een Benjaminiet (2:5), uit dezelfde stam als koning Saul (1 Samuël 9:1–2).",
         refs: ["Esther 3:1", "1 Samuël 15:8", "Esther 2:5", "1 Samuël 9:1–2"],
       },
       {

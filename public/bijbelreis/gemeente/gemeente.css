@@ -118,10 +118,16 @@ p { margin: 0 0 1em; }
 .held-beeld { position: relative; border-radius: 28px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.12); aspect-ratio: 4 / 3; }
 .held-beeld svg { display: block; width: 100%; height: 100%; }
 .held-kaarsen { position: absolute; right: 14px; top: 14px; background: rgba(16, 12, 30, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 0.88rem; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); }
-.kaarsrij { display: flex; gap: 6px; align-items: flex-end; height: 34px; }
-.kaarsrij span { width: 8px; height: 22px; background: #efe6f5; border-radius: 2px; position: relative; }
-.kaarsrij span.aan::before { content: ""; position: absolute; left: 50%; top: -11px; width: 8px; height: 11px; transform: translateX(-50%); background: radial-gradient(circle at 50% 70%, #fff6d0 0 30%, #f0c058 31% 70%, transparent 71%); border-radius: 50% 50% 45% 45%; animation: vlam 2.4s ease-in-out infinite; }
-@keyframes vlam { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.08, 0.94); } }
+/* Adventskaarsen: roomwitte kaars met lont; een brandende kaars heeft een druppelvormige vlam met gloed die zacht flakkert. */
+.kaarsrij { display: flex; gap: 7px; align-items: flex-end; height: 44px; }
+.kaarsrij span { width: 9px; height: 22px; background: linear-gradient(90deg, #cfc3df 0%, #fbf7ff 42%, #e6dcf2 70%, #c3b6d6 100%); border-radius: 3px 3px 1px 1px; position: relative; }
+.kaarsrij span::after { content: ""; position: absolute; left: 50%; top: -3px; width: 1.5px; height: 4px; margin-left: -0.75px; background: #2a2026; border-radius: 1px; }
+.kaarsrij span.aan { box-shadow: 0 -3px 8px -2px rgba(255, 196, 96, 0.7); }
+.kaarsrij span.aan::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 1px); width: 10px; height: 17px; margin-left: -5px; background: radial-gradient(ellipse 46% 40% at 50% 74%, #fffdf0 0 38%, rgba(255, 253, 240, 0) 100%), linear-gradient(180deg, #ff8a1f 0%, #ffb53a 34%, #ffd86b 62%, #fff0b0 100%); border-radius: 50% 50% 50% 50% / 72% 72% 28% 28%; transform-origin: 50% 100%; box-shadow: 0 0 9px 3px rgba(255, 184, 82, 0.6), 0 -4px 18px 6px rgba(255, 150, 50, 0.28); animation: vlam 1.7s ease-in-out infinite; }
+.kaarsrij span.aan:nth-child(2)::before { animation-delay: -0.6s; }
+.kaarsrij span.aan:nth-child(3)::before { animation-delay: -1.1s; }
+.kaarsrij span.aan:nth-child(4)::before { animation-delay: -0.3s; }
+@keyframes vlam { 0%, 100% { transform: rotate(-2deg) scale(1, 1); } 20% { transform: rotate(3deg) scale(0.94, 1.08); } 45% { transform: rotate(-3deg) scale(1.05, 0.93); } 70% { transform: rotate(2deg) scale(0.97, 1.05); } 85% { transform: rotate(-1deg) scale(1.03, 0.97); } }
 .held-knoppen { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ===== Knoppen ===== */
@@ -430,8 +436,9 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
   .held-binnen { grid-template-columns: 1fr; padding-top: 28px; padding-bottom: 36px; gap: 24px; }
   .held-beeld { aspect-ratio: 16 / 10; }
   .held-kaarsen { right: 10px; top: 10px; padding: 7px 11px; gap: 8px; font-size: 0.78rem; border-radius: 12px; }
-  .held-kaarsen .kaarsrij { height: 26px; gap: 4px; }
-  .held-kaarsen .kaarsrij span { width: 6px; height: 16px; }
+  .held-kaarsen .kaarsrij { height: 34px; gap: 5px; }
+  .held-kaarsen .kaarsrij span { width: 7px; height: 17px; }
+  .held-kaarsen .kaarsrij span.aan::before { width: 8px; height: 14px; margin-left: -4px; }
   .kp-opbouw { grid-template-columns: 1fr; }
   .wz-wrap { grid-template-columns: 1fr; }
 }
@@ -457,7 +464,10 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* De kaars blijft branden, zonder beweging: alleen de gloed ademt heel rustig. */
+  .kaarsrij span.aan::before { animation: vlamrustig 3s ease-in-out infinite !important; }
 }
+@keyframes vlamrustig { 50% { opacity: 0.82; } }
 
 /* ===== Afdrukken (A4) ===== */
 @page { size: A4; margin: 16mm; }

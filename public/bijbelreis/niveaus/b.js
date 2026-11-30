@@ -863,7 +863,7 @@ BR.niveaus.voegToe("b", {
       },
       {
         q: "Wat gebeurde er het eerst?",
-        a: ["Simeon werd gevangen gehouden", "De beker werd gevonden", "Jakob kwam in Gosen"],
+        a: ["Simeon werd gevangengehouden", "De beker werd gevonden", "Jakob kwam in Gosen"],
         why: "Genesis 42:24; Genesis 44:12; Genesis 46:29",
       },
       { q: "Waar sprak God in de nacht tot Jakob?", a: ["In Berseba", "In Gosen", "In Sichem"], why: "Genesis 46:1–2" },
