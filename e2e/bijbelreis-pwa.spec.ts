@@ -54,13 +54,14 @@ test.describe("installeerbaar en offline (tegen de testserver)", () => {
     expect(r.headers()["content-type"]).toContain("application/manifest+json");
     const m = await r.json();
     expect(m).toMatchObject({ id: "/", name: "Op reis door de Bijbel", short_name: "Bijbelreis", lang: "nl", start_url: "/", scope: "/", display: "standalone" });
-    // Kleuren uit de huisstijl (bijbelreis.css): achtergrond = papier, thema = nacht (zoals meta theme-color).
-    expect(m.background_color).toBe("#f5f0e5");
+    // Kleuren uit de huisstijl: het openingsscherm in het dieppaars van het beeldmerk (merk/kleuren.js, sinds H3: het
+    // pictogram staat daar naadloos op), de balk in de papierkleur van de kop (bijbelreis.css, zoals meta theme-color).
+    expect(m.background_color).toBe("#241638");
     expect(m.theme_color).toBe("#f5f0e5"); // de lichte kop (papier)
     expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe(m.theme_color);
     const css = readFileSync("public/bijbelreis/bijbelreis.css", "utf8");
     expect(css).toContain(`--papier: ${m.theme_color}`);
-    expect(css).toContain(`--papier: ${m.background_color}`);
+    expect(readFileSync("merk/kleuren.js", "utf8")).toContain(`nacht: "${m.background_color}"`);
     // Pictogrammen: 192 en 512, gewoon en maskable, echte PNG's van die maat.
     const soorten = m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`).sort();
     expect(soorten).toEqual(["192x192 any", "192x192 maskable", "512x512 any", "512x512 maskable"]);
