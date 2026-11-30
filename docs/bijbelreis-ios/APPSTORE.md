@@ -515,9 +515,14 @@ en gaat pas live als de app echt in de winkel staat.
 Toepassen: `git apply docs/bijbelreis-ios/appstore-link.patch`, daarna `node apps/ios/scripts/maak-webmap.mjs`,
 `node apps/ios/scripts/controleer-ios.mjs`, de tests, en uitrollen.
 
-**Vervolgversie 1.0.1 (voorbereid 30-11-2026):** de nieuwe startpagina (‘beweegt mee met de week’), de kleurplaten bij de
-preek en de prentenboeken zitten in de appbundel en komen dus pas met een nieuwe build in de app. 1.0.0 (build 83) blijft
-ongemoeid in review. Na vrijgave van 1.0.0:
+**Vervolgversie 1.0.1 (voorbereid 30-11-2026, bijgewerkt dezelfde avond):** de nieuwe startpagina (‘beweegt mee met de
+week’), het beeldmerk H3 (pictogram en opstartscherm), de kleurplaten bij de preek en de verbeterde prentenboeken (elke
+plaat volledig geladen vóór hij in beeld komt, snelle WebP-versies, voorlezen gelijk met de platen, de opname van de
+volgende bladzijde vooraf geladen) zitten in de appbundel en komen dus pas met een nieuwe build in de app. Ingesproken
+voorleesaudio komt van de website (`/api/g/<kerk>/media/<id>`, met HTTP 206 voor Safari) en werkt dus ook in 1.0.1
+zodra een stem is gekozen; ‘Wat is er nieuw’ noemt de professionele stem pas als die gekozen en doorgevoerd is.
+Controle in de motor van Safari: `scripts/test-prentenboek.mjs` in de job `webkit`. Een echte iPhone blijft handwerk
+(geen toestel aan deze omgeving gekoppeld). 1.0.0 (build 83) blijft ongemoeid in review. Na vrijgave van 1.0.0:
 
 1. iOS-app → Run workflow met `testflight` = aan en `app_versie` = `1.0.1` (MARKETING_VERSION wordt alleen voor die build
    overschreven; het project blijft op 1.0.0).
