@@ -514,3 +514,13 @@ en gaat pas live als de app echt in de winkel staat.
 
 Toepassen: `git apply docs/bijbelreis-ios/appstore-link.patch`, daarna `node apps/ios/scripts/maak-webmap.mjs`,
 `node apps/ios/scripts/controleer-ios.mjs`, de tests, en uitrollen.
+
+**Vervolgversie 1.0.1 (voorbereid 30-11-2026):** de nieuwe startpagina (‘beweegt mee met de week’), de kleurplaten bij de
+preek en de prentenboeken zitten in de appbundel en komen dus pas met een nieuwe build in de app. 1.0.0 (build 83) blijft
+ongemoeid in review. Na vrijgave van 1.0.0:
+
+1. iOS-app → Run workflow met `testflight` = aan en `app_versie` = `1.0.1` (MARKETING_VERSION wordt alleen voor die build
+   overschreven; het project blijft op 1.0.0).
+2. Daarna iOS-app → Run workflow met `appstore` = `indienen`, `app_versie` = `1.0.1` en `asc_build` = het nieuwe
+   buildnummer. Het script maakt versie 1.0.1 aan zodra 1.0.0 in de winkel staat, zet ‘Wat is er nieuw’
+   (`watIsErNieuw` in `metadata.nl.json`) en koppelt alleen een build met hetzelfde versienummer.

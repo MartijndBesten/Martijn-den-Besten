@@ -43,6 +43,10 @@ on:
         description: "App Store: dit buildnummer koppelen (leeg = nieuwste geldige build)"
         type: string
         default: ""
+      app_versie:
+        description: "Versienummer voor TestFlight-build en App Store (leeg = 1.0.0 uit het project), bijv. 1.0.1"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -315,7 +319,10 @@ jobs:
             -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Bijbelreis.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILDNUMMER"
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILDNUMMER" \
+            ${APP_VERSIE:+MARKETING_VERSION="$APP_VERSIE"}
+        env:
+          APP_VERSIE: ${{ inputs.app_versie }}
 
       - name: Exporteren en uploaden naar App Store Connect
         if: inputs.groep_build == ''
@@ -418,6 +425,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
           ASC_BUILD: ${{ inputs.asc_build }}
+          ASC_VERSIE: ${{ inputs.app_versie }}
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check pyjwt cryptography

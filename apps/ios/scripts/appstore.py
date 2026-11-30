@@ -21,7 +21,7 @@ TAAL = "nl-NL"
 HIER = Path(__file__).resolve().parent
 STORE = HIER.parent / "store"
 META = json.loads((STORE / "metadata.nl.json").read_text())
-VERSIE = os.environ.get("ASC_VERSIE", "1.0.0")
+VERSIE = (os.environ.get("ASC_VERSIE") or "1.0.0").strip()  # workflow-invoer app_versie; leeg = 1.0.0
 # Schermformaten: map in apps/ios/store/screenshots → displayType in App Store Connect.
 SCHERMEN = {"iphone-6.9": "APP_IPHONE_67", "ipad-13": "APP_IPAD_PRO_3GEN_129"}
 BEWERKBAAR = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
@@ -168,6 +168,10 @@ def versie_klaar(app, s):
     bewerk = next((v for v in s["versies"] if v["staat"] in BEWERKBAAR), None)
     if not bewerk:
         live = [v for v in s["versies"] if v["staat"] in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PROCESSING_FOR_APP_STORE", "READY_FOR_SALE", "PENDING_APPLE_RELEASE")]
+        # Een vervolgversie (bijv. 1.0.1) mag pas als de vorige in de winkel staat en niets anders in behandeling is.
+        bezig = [v for v in live if v["staat"] != "READY_FOR_SALE"]
+        if live and not bezig and all(v["versie"] != VERSIE for v in live):
+            live = []
         if live:
             print(f"Er is al een versie in behandeling of in de winkel: {live[0]['versie']} ({live[0]['staat']}). Niets aangemaakt.")
             return None
@@ -211,6 +215,8 @@ def voorbereiden(app, s):
     st, locs = api(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
     loc = next((l for l in locs.get("data", []) if l["attributes"].get("locale") == TAAL), None)
     attrs = {"description": META["beschrijving"], "keywords": META["trefwoorden"], "promotionalText": META["promotietekst"], "supportUrl": META["supportUrl"], "marketingUrl": META["marketingUrl"]}
+    if VERSIE != "1.0.0":
+        attrs["whatsNew"] = META["watIsErNieuw"]  # alleen bij een vervolgversie; Apple weigert dit veld bij de eerste versie
     if loc:
         api(f"/v1/appStoreVersionLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": attrs}})
         loc_id = loc["id"]
@@ -233,7 +239,7 @@ def voorbereiden(app, s):
 
     kop("Build koppelen (nieuwste geldige build van deze versie)")
     gewenst = os.environ.get("ASC_BUILD", "").strip()
-    kandidaten = [b for b in s["builds"] if b["verwerking"] == "VALID" and not b["verlopen"] and (not gewenst or b["nummer"] == gewenst)]
+    kandidaten = [b for b in s["builds"] if b["verwerking"] == "VALID" and not b["verlopen"] and b.get("versie") == VERSIE and (not gewenst or b["nummer"] == gewenst)]
     if not kandidaten:
         print("::warning::Geen geldige build gevonden om te koppelen.")
     else:
