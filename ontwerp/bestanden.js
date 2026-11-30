@@ -1,6 +1,6 @@
 // Bijbelreis – beeldmerk: de losse bestanden per ontwerp, als tekst (SVG). Gebruikt door de ontwerpstudio (downloaden)
 // en door scripts/ontwerp-export.mjs (wegschrijven). PNG's maakt de studio in de browser uit dezelfde SVG.
-import { beeldmerk, icoon, favicon, ONTWERPEN, K, baanDoorSter } from "./merk.js";
+import { beeldmerk, icoon, favicon, ONTWERPEN, K, SLOT, baanDoorSter } from "./merk.js";
 import { kameel, loopCss, POSE, LOOP } from "./kameel.js";
 
 const KOP = `<?xml version="1.0" encoding="UTF-8"?>\n`;
@@ -12,6 +12,15 @@ export const svgBeeldmerk = (letter, thema = "donker") => KOP + beeldmerk(letter
 export const svgIcoon = (letter) => KOP + icoon(letter, { id: `ic-${letter}`, ...metMaat(1024) });
 /** Favicon: afgeronde tegel met de versie voor kleine formaten. */
 export const svgFavicon = (letter) => KOP + favicon(letter, { id: `fv-${letter}`, ...metMaat(64) });
+
+/** De ster zonder dromedaris, voor de kleinste toepassingen (slotronde). */
+export const svgSter = (letter, thema = "donker") => KOP + beeldmerk(letter, { thema, alleenSter: true, id: `st-${letter}-${thema}`, ...metMaat(512) });
+/** Afgeronde tegel met de dromedaris met iets dikkere poten: voor 48 tot 64 pixels. */
+export const svgIcoonKlein = (letter) => KOP + icoon(letter, { klein: true, rond: true, id: `ik-${letter}`, ...metMaat(128) });
+/** Volle tegel met de versie voor kleine maten (apple-touch-icon, 180 pixels). */
+export const svgAppleTouch = (letter) => KOP + icoon(letter, { klein: true, id: `at-${letter}`, ...metMaat(180) });
+/** Volle tegel met het beeldmerk binnen de veilige zone (80 %), voor ‘maskable’ iconen op Android. */
+export const svgMaskable = (letter) => KOP + icoon(letter, { klein: true, schaal: 0.74, id: `mk-${letter}`, ...metMaat(512) });
 
 /** De wandelende reisgenoot als los SVG-bestand met CSS-animatie (geen JavaScript). Staat stil bij ‘verminder beweging’. */
 export function svgReisgenoot(thema = "donker", duur = 1.75) {
@@ -61,6 +70,11 @@ export function bestandenVan(letter) {
     [`favicon-${letter}.svg`]: svgFavicon(letter),
   };
   if (letter !== "a") uit[`beeldmerk-${letter}-wandelend.svg`] = svgLevend(letter, "donker");
+  if (SLOT.includes(letter)) {
+    uit[`ster-${letter}-goud.svg`] = svgSter(letter, "donker");
+    uit[`ster-${letter}-licht.svg`] = svgSter(letter, "licht");
+    uit[`ster-${letter}-eenkleur.svg`] = svgSter(letter, "inkt");
+  }
   return uit;
 }
 

@@ -7,7 +7,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { maakBijbelreisWorker, type Bestanden } from "../worker/bijbelreis-app";
 // @ts-expect-error gewone JavaScript-modules zonder typen
-import { beeldmerk, icoon, favicon, LETTERS, RONDE1, RONDE2, ONTWERPEN, baanDoorSter, sterSlank } from "../ontwerp/merk.js";
+import { beeldmerk, icoon, favicon, LETTERS, RONDE1, RONDE2, SLOT, DROMEDARIS_VANAF, ONTWERPEN, baanDoorSter, sterSlank } from "../ontwerp/merk.js";
+// @ts-expect-error gewone JavaScript-modules zonder typen
+import { ANIMATIES } from "../ontwerp/animatie.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
 import { houding, kogel, loopCss, LOOP, POSE } from "../ontwerp/kameel.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
@@ -88,13 +90,14 @@ describe("de ontwerpen (ronde 1: A–E, ronde 2: F–J): geldige, losstaande SVG
       expect((svg.match(new RegExp(`<${tag}[ >]`, "g")) ?? []).length).toBe((svg.match(new RegExp(`</${tag}>`, "g")) ?? []).length);
     }
   };
-  it("zijn er tien: A tot en met E en F tot en met J", () => {
-    expect(LETTERS).toEqual(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]);
+  it("zijn er dertien: A tot en met E, F tot en met J en de slotronde H1, H2, H3", () => {
+    expect(LETTERS).toEqual(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "h1", "h2", "h3"]);
+    expect(SLOT).toEqual(["h", "h1", "h2", "h3"]);
     expect(RONDE1).toEqual(["a", "b", "c", "d", "e"]);
     expect(RONDE2).toEqual(["f", "g", "h", "i", "j"]);
     for (const l of LETTERS) expect(ONTWERPEN[l].naam.length).toBeGreaterThan(5);
   });
-  it.each(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"])("ontwerp %s: beeldmerk in drie kleurstellingen, app-icoon en favicon", (l) => {
+  it.each(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "h1", "h2", "h3"])("ontwerp %s: beeldmerk in drie kleurstellingen, app-icoon en favicon", (l) => {
     for (const thema of ["donker", "licht", "inkt"]) goed(beeldmerk(l, { thema }));
     goed(beeldmerk(l, { klein: true }));
     goed(beeldmerk(l, { anim: true }));
@@ -121,7 +124,7 @@ describe("de ontwerpen (ronde 1: A–E, ronde 2: F–J): geldige, losstaande SVG
   });
   it("de losse bestanden per ontwerp, met de wandelende versie voor de ontwerpen met een kameel", () => {
     expect(Object.keys(bestandenVan("a"))).toEqual(["beeldmerk-a-goud.svg", "beeldmerk-a-licht.svg", "beeldmerk-a-eenkleur.svg", "app-icoon-a.svg", "favicon-a.svg"]);
-    for (const l of ["b", "c", "d", "e", "f", "g", "h", "i", "j"]) {
+    for (const l of ["b", "c", "d", "e", "f", "g", "h", "i", "j", "h1", "h2", "h3"]) {
       const b = bestandenVan(l);
       expect(Object.keys(b)).toContain(`beeldmerk-${l}-wandelend.svg`);
       expect(b[`beeldmerk-${l}-wandelend.svg`]).toContain("@media (prefers-reduced-motion:reduce)");
@@ -132,7 +135,7 @@ describe("de ontwerpen (ronde 1: A–E, ronde 2: F–J): geldige, losstaande SVG
 
 describe("ronde 2: ster en kameel als één beeldmerk", () => {
   it("de kameel is een echte uitsparing (masker), zonder cirkel, horizon of kader", () => {
-    for (const l of RONDE2) {
+    for (const l of [...RONDE2, "h1", "h2", "h3"]) {
       const svg = beeldmerk(l);
       expect(svg).toMatch(/<mask id="[^"]+-m"/);
       expect(svg).toMatch(/<g mask="url\(#[^)]+-m\)"><g class="m-ster"/);
@@ -182,6 +185,65 @@ describe("ronde 2: ster en kameel als één beeldmerk", () => {
       const wandelend = bestandenVan(l)[`beeldmerk-${l}-wandelend.svg`] as string;
       expect(wandelend).toContain("@keyframes lv-door");
       expect(wandelend).toContain("@keyframes lv-zicht{0%{opacity:0}30%{opacity:1}70%{opacity:1}100%{opacity:0}}");
+    }
+  });
+});
+
+describe("slotronde: H1, H2 en H3 als verfijning van H", () => {
+  const ster = (l: string) => /class="m-stervorm" d="M256,([-\d.]+) /.exec(beeldmerk(l))![1];
+  const schaal = (l: string) => +/class="m-kameel" data-x="[^"]+" data-y="[^"]+" data-s="([\d.]+)"/.exec(beeldmerk(l))![1];
+  const facet = (l: string) => /class="m-facet" d="[^"]+" fill="[^"]+" fill-opacity="([\d.]+)"/.exec(beeldmerk(l))![1];
+
+  it("H1 en H3: de bovenste en onderste punt 10 % langer, de facetten zachter; H en H2 houden de ster van H", () => {
+    // De ster is 240 breed (halve breedte) en 240 hoog; 10 % langer is 264. De bovenpunt ligt dus op 256 − 264 = −8.
+    expect(ster("h")).toBe("16");
+    expect(ster("h2")).toBe("16");
+    expect(ster("h1")).toBe("-8");
+    expect(ster("h3")).toBe("-8");
+    expect(+facet("h")).toBe(0.42);
+    expect(+facet("h2")).toBe(0.42);
+    expect(+facet("h1")).toBeLessThan(0.42);
+    expect(facet("h3")).toBe(facet("h1"));
+  });
+
+  it("H2 en H3: de dromedaris 5 % groter; H1 houdt de maat van H", () => {
+    expect(schaal("h1")).toBe(schaal("h"));
+    expect(schaal("h2") / schaal("h")).toBeCloseTo(1.05, 2);
+    expect(schaal("h3")).toBe(schaal("h2"));
+  });
+
+  it("alleen H3 heeft het zachte licht uit het hart: een verloop binnen de ster, niet in één kleur", () => {
+    expect(beeldmerk("h3")).toMatch(/<radialGradient id="[^"]+-l"[^>]*>.*<path class="m-licht"/s);
+    for (const l of ["h", "h1", "h2"]) expect(beeldmerk(l)).not.toContain("m-licht");
+    expect(beeldmerk("h3", { thema: "inkt" })).not.toContain("m-licht");
+    // Zeer zacht: nergens meer dan 40 % dekking.
+    for (const m of beeldmerk("h3").matchAll(/stop-opacity="([\d.]+)"/g)) expect(+m[1]).toBeLessThanOrEqual(0.4);
+  });
+
+  it("kleinste maten: onder de 48 pixels alleen de ster, zonder dromedaris", () => {
+    expect(DROMEDARIS_VANAF).toBe(48);
+    for (const l of SLOT) {
+      expect(favicon(l)).not.toContain("kameel");
+      expect(favicon(l)).not.toContain("<mask");
+      expect(icoon(l)).toContain('class="kameel"');
+      expect(beeldmerk(l, { alleenSter: true })).not.toContain("kameel");
+      const b = bestandenVan(l);
+      for (const naam of [`ster-${l}-goud.svg`, `ster-${l}-licht.svg`, `ster-${l}-eenkleur.svg`]) expect(b[naam]).not.toContain("kameel");
+    }
+    // De eerdere ontwerpen houden hun eigen kleine versie.
+    expect(favicon("g")).toContain("kameel");
+  });
+
+  it("geen cirkel, horizon of kader; en elk heeft een opening en een doorlopende animatie door de ster", () => {
+    for (const l of ["h1", "h2", "h3"]) {
+      expect(beeldmerk(l)).not.toMatch(/<circle class="m-(rand|venster)"|class="m-(weg|duin|keien)"/);
+      expect(typeof ANIMATIES[l].teken).toBe("function");
+      expect(typeof ANIMATIES[l].loop).toBe("function");
+      const b = baanDoorSter(l);
+      expect(b.rust - b.start).toBeCloseTo(b.eind - b.rust, 6);
+      // De baan blijft binnen de punten van de ster (halve breedte 240): de ster zelf is de begrenzing.
+      expect(b.start).toBeGreaterThan(256 - 240);
+      expect(b.eind).toBeLessThan(256 + 240);
     }
   });
 });

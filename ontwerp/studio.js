@@ -1,6 +1,6 @@
 // Ontwerpstudio beeldmerk Bijbelreis: toont de vijf ontwerpen in hun echte omgeving (app-icoon, startscherm, winkel,
 // websitekop, favicon), in beweging, naast elkaar en als downloadbaar bestand. Alle beelden komen uit merk.js.
-import { beeldmerk, icoon, favicon, ONTWERPEN, LETTERS, RONDE1, RONDE2, BESTAAND, K } from "./merk.js";
+import { beeldmerk, icoon, favicon, ONTWERPEN, RONDE1, RONDE2, SLOT, DROMEDARIS_VANAF, BESTAAND, K } from "./merk.js";
 import { KAMEEL_RONDE1 } from "./kameel-ronde1.js";
 import { kameel, houding, zetHouding, POSE, GROND, LOOP, MIDDEN } from "./kameel.js";
 import { speel, ANIMATIES, wilRust, SCHREDE_DUUR } from "./animatie.js";
@@ -40,6 +40,18 @@ const OORDEEL = {
   h: {
     sterk: "Het rijkst van deze ronde: de facetten geven diepte, als geslepen goud. Vier gelijke punten, dus rustig en in balans.",
     letop: "De lijnen van de facetten lopen achter de kameel door. Op klein formaat vallen de facetten weg en is hij gelijk aan G.",
+  },
+  h1: {
+    sterk: "De langere punten maken de ster slanker en statiger, dichter bij de ster van A. De zachtere facetten geven de dromedaris meer rust.",
+    letop: "Een hogere ster wordt in een vierkant vlak iets kleiner afgebeeld. De dromedaris valt in het app-icoon daardoor 4 % kleiner uit dan in H.",
+  },
+  h2: {
+    sterk: "De dromedaris is echt 5 % groter, ook in het app-icoon. De ster zelf blijft zoals je haar koos.",
+    letop: "Er is eigenlijk geen ruimte voor: bij de neus en de achterste voet blijft 4,5 eenheid goud over (in H was dat 8). Op klein formaat loopt dat dicht.",
+  },
+  h3: {
+    sterk: "De elegantste ster, de rustigste facetten en de meeste ruimte rond de dromedaris (10 eenheden goud). Het zachte licht geeft warmte zonder iets toe te voegen.",
+    letop: "Door de hogere ster is de dromedaris in het app-icoon ongeveer even groot als in H (+1 %), niet 5 % groter. Het licht valt weg in één kleur en bij borduren of graveren.",
   },
   i: {
     sterk: "Zo eenvoudig als kan: één kleur goud, één uitsparing. Werkt overal: klein, in één kleur, geborduurd, als stempel.",
@@ -123,7 +135,7 @@ function faviconvoorbeeld(letter) {
 }
 
 function beweging(letter, opt = {}) {
-  const a = ANIMATIES[letter], r2 = RONDE2.includes(letter);
+  const a = ANIMATIES[letter], r2 = RONDE2.includes(letter) || SLOT.includes(letter);
   const lus = opt.lus ?? (letter === "e" || letter === "j");
   return (
     // Ronde 2: effen paars achter het beeldmerk, zodat de uitsparing in beweging exact de kleur van de achtergrond heeft.
@@ -158,22 +170,84 @@ const paneel = (sleutel, letter, klas = "") => `<div class="paneel ${klas}"><spa
 
 // ---- secties --------------------------------------------------------------------------------------------------------
 
+// ---- slotronde: H met haar drie verfijningen ---------------------------------------------------------------------------
+
+const SLOTWAT = {
+  h: ["H", "Het uitgangspunt", "De variant uit de tweede ronde, ongewijzigd."],
+  h1: ["H1", "Langere punten", "Bovenste en onderste punt 10 % langer; facetten zachter."],
+  h2: ["H2", "Grotere dromedaris", "De ster van H; de dromedaris 5 % groter."],
+  h3: ["H3", "Beide, met licht", "Langere punten, zachtere facetten, grotere dromedaris en een zeer zacht licht uit het hart."],
+};
+const maatCanvas = (l, px, soort, zoom = 1) => `<canvas data-fav="${l}" data-soort="${soort}" width="${px}" height="${px}" style="width:${px * zoom}px;height:${px * zoom}px" aria-label="${px} pixels"></canvas>`;
+// Welke vorm op welke maat: onder de 48 pixels alleen de ster, tot 64 pixels de dromedaris met iets dikkere poten.
+const vormOp = (px) => (px < DROMEDARIS_VANAF ? "ster" : px <= 64 ? "klein" : "vol");
+function formaten(l) {
+  const maat = (px, soort, bij) => `<div class="fav">${maatCanvas(l, px, soort)}<span>${bij || px}</span></div>`;
+  return (
+    `<div class="fm"><span class="fm-kop">Zoals bedoeld</span><div class="fav-rij">${[16, 24, 32, 48, 64, 128].map((px) => maat(px, vormOp(px))).join("")}</div>` +
+    `<span class="fm-kop">Ter vergelijking: met dromedaris op de kleinste maten</span><div class="fav-rij">${[16, 24, 32].map((px) => maat(px, "klein")).join("")}` +
+    `<div class="fav">${maatCanvas(l, 16, "ster", 5)}<span>16, ster, 5×</span></div><div class="fav">${maatCanvas(l, 16, "klein", 5)}<span>16, met, 5×</span></div></div>` +
+    `<span class="fm-kop">1024 pixels (App Store)</span><div class="tegel fm-groot">${icoon(l)}</div>` +
+    `<div class="bediening"><button type="button" class="knop knop-klein" data-png="${l}:icoon:1024">Download PNG 1024</button></div></div>`
+  );
+}
+const openingVak = (l) =>
+  `<div class="opening smal"><div class="opening-scherm egaal" data-open="${l}">${beeldmerk(l, { anim: true })}<div class="opening-naam">Bijbel<em>reis</em></div></div></div>` +
+  `<div class="bediening" style="justify-content:center"><button type="button" class="knop knop-klein" data-open-speel="${l}">Opnieuw afspelen</button></div>`;
+
+function tijdlijn() {
+  return (
+    `<div class="paneel breed" id="tijdlijn"><span class="st-oog">De reisgenoot</span><h3>Dezelfde dromedaris op de Bijbelse tijdlijn</h3>` +
+    `<p class="st-tekst" style="margin:0 0 12px">De dromedaris uit het beeldmerk is ook de reisgenoot in de atlas en op de tijdlijn: hier in de uitgewerkte versie met zadeldek. Hij loopt in zijn eigen pas van halte naar halte.</p>` +
+    `<div class="tl-vlak"><svg id="tlDemo" viewBox="0 0 760 158" role="img" aria-label="De dromedaris wandelt langs de Bijbelse tijdlijn"></svg></div>` +
+    `<div class="bediening"><button type="button" class="knop knop-klein" id="tlKnop" aria-pressed="true">Pauze</button><button type="button" class="knop knop-zacht knop-klein" id="tlOpnieuw">Van voren af aan</button></div>` +
+    `<p class="st-klein" style="margin:10px 0 0">Voorbeeld met haltes uit het Oude Testament. De bestaande regel van de atlas blijft gelden: bij de reizen van de Heere Jezus loopt er geen dromedaris mee. De atlas en de tijdlijn zelf zijn nog niet aangepast; dat volgt na je keuze.</p></div>`
+  );
+}
+
+function slot() {
+  const kol = (maak, klas = "") => `<div class="vier ${klas}">${SLOT.map((l) => `<div class="vier-vak"><span class="vier-naam"><b>${SLOTWAT[l][0]}</b>${SLOTWAT[l][1]}</span>${maak(l)}</div>`).join("")}</div>`;
+  const toep = (titel, uitleg, maak, klas) => `<div class="paneel breed toep"><span class="st-oog">${titel}</span>${uitleg ? `<p class="st-klein" style="margin:-4px 0 14px;max-width:70ch">${uitleg}</p>` : ""}${klas === "ruim" ? `<p class="veeg">Veeg opzij voor H1, H2 en H3 →</p>` : ""}${kol(maak, klas)}</div>`;
+  return (
+    `<section id="slot"><span class="st-oog">Slotronde · verfijning van H</span><h1>Het definitieve beeldmerk: <em>H1, H2 of H3</em></h1>` +
+    `<p class="st-lead">De gouden ster met zachte facetten en de uitgespaarde dromedaris. Drie verfijningen van H, naast het origineel. De verschillen zijn klein en bewust: dit is afronden, geen nieuwe richting.</p>` +
+    `<div class="slot-raster">${SLOT.map((l) => `<div class="ov-kaart"><div class="tegel">${icoon(l)}</div><span class="ov-letter">${SLOTWAT[l][0]}</span><b>${SLOTWAT[l][1]}</b><span class="st-klein">${SLOTWAT[l][2]}</span></div>`).join("")}</div>` +
+    `<div class="advies"><h3>Mijn advies: H3</h3>` +
+    `<p><b>H3 is het meest geschikt als definitief beeldmerk</b>, maar om een andere reden dan je misschien verwacht. De winst zit in de vorm en in de ruimte, niet in de grootte van de dromedaris.</p>` +
+    `<ul><li><b>De ster.</b> Met de langere punten wordt ze hoger dan breed, zoals de ster van A die je elegant vond. De zachtere facetten houden de diepte, maar concurreren minder met de dromedaris.</li>` +
+    `<li><b>Ruimte om het silhouet.</b> In H heeft de dromedaris rondom 8 eenheden goud (op een vlak van 512). In H2 blijft daar bij de neus en de achterste voet 4,5 van over: te krap, op klein formaat loopt dat dicht. In H3 is het 10, mét de grotere dromedaris.</li>` +
+    `<li><b>Eerlijk over de grootte.</b> Een hogere ster moet in een vierkant vlak iets kleiner worden afgebeeld. In het app-icoon is de dromedaris daardoor in H1 4 % kleiner dan in H, in H3 ongeveer gelijk (+1 %) en alleen in H2 echt 5 % groter. Zulke verschillen zie je met het blote oog nauwelijks; de krappe rand van H2 wel.</li>` +
+    `<li><b>Het licht.</b> Zeer zacht en binnen de ster: geen extra vorm. In één kleur en bij drukwerk valt het weg; de vorm blijft gelijk.</li>` +
+    `<li><b>Kleine maten.</b> Vanaf 48 pixels staat de dromedaris erin (tot 64 pixels met iets dikkere poten). Daaronder, dus bij de favicon van 16, 24 en 32 pixels, alleen de ster: de dromedaris is daar een vlekje dat de ster onrustig maakt.</li>` +
+    `<li><b>Nog ruimte.</b> Wil je de dromedaris na je keuze toch groter, dan kan dat in H3 tot ongeveer 9 % met dezelfde rand als in H. In de ster van H kan dat niet.</li></ul></div>` +
+    `<div class="oordeel drie-op-rij">${["h1", "h2", "h3"].map((l) => `<div><b>${SLOTWAT[l][0]} · sterk</b>${OORDEEL[l].sterk}<b style="margin-top:10px">Let op</b>${OORDEEL[l].letop}</div>`).join("")}</div>` +
+    `<div class="blokken">` +
+    toep("App-icoon en App Store-icoon", "De volle tegel zoals hij in de winkel en op het toestel komt te staan.", (l) => `<div class="tegel groot">${icoon(l)}</div>`) +
+    toep("Formaten van 16 tot 1024 pixels", `Getekend op het echte aantal pixels. Onder de ${DROMEDARIS_VANAF} pixels alleen de ster; ter vergelijking staat eronder hoe de dromedaris er op die maten uit zou zien.`, formaten, "ruim") +
+    toep("Op het startscherm van een iPhone", "", (l) => startscherm(l), "ruim") +
+    toep("In de App Store", "", (l) => winkel(l), "ruim") +
+    toep("Websitebeeldmerk: in de kop van de site", "Boven de paarse kop van de gemeentepagina, onder de lichte kop van de atlas.", (l) => kopvoorbeeld(l), "ruim") +
+    toep("Logo met de naam Bijbelreis", "", (l) => `<div class="twee" style="grid-template-columns:minmax(0,1fr)">${vlak("donker", `<span class="woordmerk">${beeldmerk(l)}${WM}</span>`)}${vlak("licht", `<span class="woordmerk">${beeldmerk(l, { thema: "licht" })}${WM}</span>`)}</div>`, "ruim") +
+    toep("Favicon", "In het tabblad van de browser: alleen de ster.", (l) => `<div class="tabblad"><div class="tab">${maatCanvas(l, 32, "ster", 0.5)}<span>Bijbelreis – Op reis door de Bijbel</span></div></div><div class="fav-rij">${[16, 24, 32].map((px) => `<div class="fav">${maatCanvas(l, px, "ster")}<span>${px}</span></div>`).join("")}<div class="fav">${maatCanvas(l, 16, "ster", 6)}<span>16, 6× vergroot</span></div></div>`, "ruim") +
+    toep("Los beeldmerk op donker, licht en in één kleur", "", (l) => `<div class="drie">${vlak("donker", beeldmerk(l), "paars")}${vlak("licht", beeldmerk(l, { thema: "licht" }), "papier")}${vlak("wit", beeldmerk(l, { thema: "inkt" }), "één kleur")}</div>`, "ruim") +
+    toep("Openingsscherm van de app", "De dromedaris loopt de ster in en blijft in het hart staan; daarna verschijnt de naam. Tik op ‘Opnieuw afspelen’ om het nog eens te zien.", openingVak) +
+    toep("Het levende beeldmerk", "Doorlopend: de dromedaris wordt aan de ene zijde van de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere zijde. De ster is de enige begrenzing en licht heel zacht op als hij in het hart is. ‘Opnieuw afspelen’ toont eerst de korte opening.", (l) => beweging(l, { kaal: true, lus: true }), "ruim") +
+    tijdlijn() +
+    `</div></section>`
+  );
+}
+
 const kaart = (l) => `<a class="ov-kaart" href="#ontwerp-${l}">${tegel(l)}<span class="ov-letter">${H(l)}</span><b>${ONTWERPEN[l].naam}</b><span class="st-klein">${ONTWERPEN[l].kort}</span></a>`;
 
 function overzicht() {
   return (
-    `<section id="overzicht"><span class="st-oog">Tweede ronde · F tot en met J</span><h1>Ster en kameel als <em>één beeldmerk</em></h1>` +
-    `<p class="st-lead">De elegante ster van A met de uitgespaarde kameel van B. Geen cirkel, horizon of kader: de ster zelf is het kader waarbinnen de kameel loopt. Vijf varianten, van precies de ster van A tot een ster die in de breedte reikt.</p>` +
+    `<section id="overzicht"><span class="st-oog">Eerdere rondes, ter vergelijking</span><h2>Tweede ronde: F tot en met J</h2>` +
+    `<p class="st-lead">De ster van A met de uitgespaarde kameel van B. Hieruit koos je H als uitgangspunt voor het definitieve beeldmerk.</p>` +
     `<div class="ov-raster">${RONDE2.map(kaart).join("")}</div>` +
-    `<div class="advies"><h3>Mijn advies</h3><p><b>G als beeldmerk, I als de eenvoudige vorm ernaast.</b> G houdt de lange, slanke punten van A en heeft net genoeg hart voor een kameel die je op een app-icoon nog herkent. I is dezelfde gedachte in één vlak goud, voor klein gebruik, één kleur en drukwerk.</p>` +
-    `<ul><li><b>F</b> is het eerlijke antwoord op ‘de ster van A met een kameel’: de ster is prachtig, maar de kameel past er maar op een zesde van de breedte in. Op een telefoon zie je hem niet.</li>` +
-    `<li><b>H</b> is de rijkste; kies die als je de facetten van A het mooist vond en vier gelijke punten rustiger vindt dan een hoge ster.</li>` +
-    `<li><b>J</b> is het sterkst in beweging, maar wijkt als liggende ster het meest af van wat er nu staat.</li>` +
-    `<li>Onder de 32 pixels blijft bij alle vijf alleen de ster over. Dat is geen bezwaar: het is dan dezelfde ster, zonder reisgenoot.</li></ul></div>` +
-    `<h3 style="margin-top:34px">Eerste ronde, ter vergelijking</h3><p class="st-klein" style="margin:4px 0 0">A tot en met E staan verderop nog volledig uitgewerkt, met de verfijnde kameel.</p>` +
+    `<h3 style="margin-top:34px">Eerste ronde: A tot en met E</h3>` +
     `<div class="ov-raster klein">${RONDE1.map(kaart).join("")}</div>` +
-    `<div class="ov-nu"><div class="paneel"><span class="st-oog">Nu: het app-icoon</span><div class="tegel" style="border-radius:22.37%;overflow:hidden;max-width:150px">${BESTAAND.kameel}</div></div>` +
-    `<div class="paneel"><span class="st-oog">Nu: de kop van de Sionkerk-pagina</span><div class="kopvb" style="margin:0"><div class="kv donker">${BESTAAND.ster}<span class="kv-naam">Bijbel<em>reis</em></span><span class="kv-sub">Sionkerk Houten</span><span class="kv-knop">Menu</span></div></div>` +
+    `<div class="ov-nu"><div class="paneel"><span class="st-oog">Nu in gebruik: het app-icoon</span><div class="tegel" style="border-radius:22.37%;overflow:hidden;max-width:150px">${BESTAAND.kameel}</div></div>` +
+    `<div class="paneel"><span class="st-oog">Nu in gebruik: de kop van de Sionkerk-pagina</span><div class="kopvb" style="margin:0"><div class="kv donker">${BESTAAND.ster}<span class="kv-naam">Bijbel<em>reis</em></span><span class="kv-sub">Sionkerk Houten</span><span class="kv-knop">Menu</span></div></div>` +
     `<p class="st-klein" style="margin:12px 0 0">Het huidige logo en app-icoon zijn niet gewijzigd.</p></div></div>` +
     `</section>`
   );
@@ -181,8 +255,8 @@ function overzicht() {
 
 function reisgenoot() {
   return (
-    `<section id="reisgenoot"><span class="st-oog">De reisgenoot</span><h2>De kameel, <em>verder verfijnd</em></h2>` +
-    `<p class="st-lead">In deze ronde opnieuw onder handen genomen. De hals komt nu laag uit de borst, buigt naar voren en draagt de kop hoog, zoals bij een echte kameel. De kop is fijner (voorhoofd, neus, onderlip), de bult ronder, de poten slanker en de staart eindigt in een kwastje.</p>` +
+    `<section id="reisgenoot"><span class="st-oog">De reisgenoot</span><h2>De dromedaris, <em>stap voor stap verfijnd</em></h2>` +
+    `<p class="st-lead">Eén bult, zoals het hoort in de Bijbelse wereld. De hals komt laag uit de borst, buigt naar voren en draagt een kleine kop hoog; de bult is in deze ronde iets hoger en duidelijker afgezet, zodat hij ook klein meteen als dromedaris leest. Geen overbodige details.</p>` +
     `<div class="blokken">` +
     `<div class="paneel"><span class="st-oog">Van atlas naar eerste ronde</span><div class="drie" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">` +
     `<div class="kameelvlak oud">${BESTAAND.kameel.replace('<rect width="48" height="48" fill="#f4ecda"/>', "")}</div>` +
@@ -216,9 +290,9 @@ function ontwerp(l) {
 function vergelijk() {
   return (
     `<section id="vergelijk"><span class="st-oog">Naast elkaar</span><h2>Vergelijk de ontwerpen</h2>` +
-    `<p class="st-lead">Kies welke ontwerpen je naast elkaar wilt zien en in welke omgeving. De nieuwe varianten staan aan; A tot en met E en het huidige icoon kun je erbij zetten.</p>` +
+    `<p class="st-lead">Kies welke ontwerpen je naast elkaar wilt zien en in welke omgeving. H en haar drie verfijningen staan aan; de eerdere ontwerpen en het huidige icoon kun je erbij zetten.</p>` +
     `<div class="st-rij" style="margin-top:16px" id="vglLetters">` +
-    [...RONDE2, ...RONDE1].map((l) => `<button type="button" class="chip" data-l="${l}" aria-pressed="${RONDE2.includes(l)}"><b>${H(l)}</b>${ONTWERPEN[l].naam.replace(/^(De|Het) /, "")}</button>`).join("") +
+    ["h1", "h2", "h3", ...RONDE2, ...RONDE1].map((l) => `<button type="button" class="chip" data-l="${l}" aria-pressed="${SLOT.includes(l)}"><b>${H(l)}</b>${ONTWERPEN[l].naam.replace(/^(De|Het) /, "").replace(/^H\d · /, "")}</button>`).join("") +
     `<button type="button" class="chip" data-l="nu" aria-pressed="false">Huidig</button></div>` +
     `<div class="st-rij" style="margin-top:12px"><label for="vglWat" class="st-klein">Omgeving</label><select id="vglWat" class="keuze">` +
     [["icoon", "App-icoon"], ["maten", "App-icoon in alle maten"], ["favicon", "Favicon"], ["start", "Startscherm iPhone"], ["winkel", "App Store"], ["kop", "Kop van de website"], ["los", "Los beeldmerk"], ["woord", "Met de naam"], ["beweging", "In beweging"]].map(([k, n]) => `<option value="${k}">${n}</option>`).join("") +
@@ -231,7 +305,7 @@ function animaties() {
   return (
     `<section id="animaties"><span class="st-oog">In beweging</span><h2>Animaties</h2>` +
     `<p class="st-lead">Rustig en kort. Het beeldmerk is ook zonder beweging af; de animatie is een extra. Staat op een toestel ‘verminder beweging’ aan, dan staat het beeldmerk meteen stil.</p>` +
-    `<h3 style="margin-top:26px">Tweede ronde: door de ster</h3>` +
+    `<p class="st-klein" style="margin:10px 0 0">De animaties van H, H1, H2 en H3 staan bovenaan, bij de slotronde.</p><h3 style="margin-top:26px">Tweede ronde: door de ster</h3>` +
     `<p class="st-tekst" style="margin:6px 0 0">De kameel wordt aan de ene zijde van de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere zijde. De ster is aan de punten te smal om hem te tonen: daar wordt hij al lopend zichtbaar en lost hij weer op. De herhaling valt in het stuk waar hij niet te zien is, dus je ziet nergens een sprong.</p>` +
     `<div class="blokken">` +
     concept("Doorlopend", "g", "De kameel loopt door de ster en komt terug", { lus: true }) +
@@ -241,7 +315,7 @@ function animaties() {
     `</div>` +
     `<h3 style="margin-top:34px">Bij het openen van de app</h3>` +
     `<div class="paneel" style="margin-top:14px">` +
-    `<div class="st-rij" style="margin-bottom:14px"><label for="openWat" class="st-klein">Ontwerp</label><select id="openWat" class="keuze">${[...RONDE2, ...RONDE1].map((l) => `<option value="${l}"${l === "g" ? " selected" : ""}>${H(l)} · ${ONTWERPEN[l].naam}</option>`).join("")}</select>` +
+    `<div class="st-rij" style="margin-bottom:14px"><label for="openWat" class="st-klein">Ontwerp</label><select id="openWat" class="keuze">${["h3", "h1", "h2", ...RONDE2, ...RONDE1].map((l) => `<option value="${l}"${l === "h3" ? " selected" : ""}>${ONTWERPEN[l].naam.startsWith("H") ? ONTWERPEN[l].naam : `${H(l)} · ${ONTWERPEN[l].naam}`}</option>`).join("")}</select>` +
     `<button type="button" class="knop knop-klein" id="openKnop">Opnieuw afspelen</button></div>` +
     `<div class="opening"><div class="opening-scherm" id="openScherm"></div></div>` +
     `<p class="st-klein" style="margin:12px 0 0;text-align:center">Het beeldmerk komt op, daarna de naam. In de winkel en op het startscherm staat altijd de stilstaande versie.</p></div>` +
@@ -260,10 +334,11 @@ function bestanden() {
     `<section id="bestanden"><span class="st-oog">Klaar voor gebruik</span><h2>Bestanden</h2>` +
     `<p class="st-lead">Per ontwerp de bestanden die nodig zijn om het door te voeren. Ze worden hier ter plekke gemaakt uit dezelfde tekening; er is nog niets vervangen op de site of in de app.</p>` +
     `<div class="bestanden">` +
-    [...RONDE2, ...RONDE1].map((l) => {
+    ["h3", "h1", "h2", ...RONDE2, ...RONDE1].map((l) => {
       const lijst = Object.keys(bestandenVan(l));
       return (
-        `<div class="paneel"><div class="bestand-kop">${tegel(l)}<div><b>${H(l)} · ${ONTWERPEN[l].naam}</b></div></div><div class="bestand-lijst">` +
+        `<div class="paneel"><div class="bestand-kop">${tegel(l)}<div><b>${ONTWERPEN[l].naam.startsWith("H") ? ONTWERPEN[l].naam : `${H(l)} · ${ONTWERPEN[l].naam}`}</b></div></div><div class="bestand-lijst">` +
+        (SLOT.includes(l) ? `<button type="button" class="knop knop-zacht knop-klein" data-png="${l}:apple:180">Apple-touch-icoon PNG 180</button><button type="button" class="knop knop-zacht knop-klein" data-png="${l}:icoon:512">Icoon PNG 512</button><button type="button" class="knop knop-zacht knop-klein" data-png="${l}:favicon:48">Favicon PNG 48</button><button type="button" class="knop knop-zacht knop-klein" data-png="${l}:favicon:16">Favicon PNG 16</button>` : "") +
         `<button type="button" class="knop knop-klein" data-png="${l}:icoon:1024">App-icoon PNG 1024</button>` +
         `<button type="button" class="knop knop-zacht knop-klein" data-png="${l}:favicon:180">Favicon PNG 180</button>` +
         `<button type="button" class="knop knop-zacht knop-klein" data-png="${l}:favicon:32">Favicon PNG 32</button>` +
@@ -282,18 +357,25 @@ function bestanden() {
 
 // Favicons op het echte aantal pixels: de SVG als afbeelding, getekend op een canvas van precies die maat.
 const favBeeld = new Map();
-function favAfbeelding(letter) {
-  if (!favBeeld.has(letter)) {
-    favBeeld.set(letter, new Promise((klaar, fout) => {
-      const im = new Image(), url = URL.createObjectURL(new Blob([letter === "nu" ? BESTAAND.kameel.replace("<svg ", '<svg width="512" height="512" ') : favicon(letter, { maat: 512 })], { type: "image/svg+xml" }));
+function favAfbeelding(letter, soort = "") {
+  const sleutel = letter + "|" + soort;
+  if (!favBeeld.has(sleutel)) {
+    const tekening =
+      letter === "nu" ? BESTAAND.kameel.replace("<svg ", '<svg width="512" height="512" ')
+      : soort === "ster" ? icoon(letter, { rond: true, klein: true, alleenSter: true, maat: 512 })
+      : soort === "vol" ? icoon(letter, { rond: true, maat: 512 })
+      : soort === "klein" ? icoon(letter, { rond: true, klein: true, maat: 512 })
+      : favicon(letter, { maat: 512 });
+    favBeeld.set(sleutel, new Promise((klaar, fout) => {
+      const im = new Image(), url = URL.createObjectURL(new Blob([tekening], { type: "image/svg+xml" }));
       im.onload = () => klaar(im); im.onerror = fout; im.src = url;
     }));
   }
-  return favBeeld.get(letter);
+  return favBeeld.get(sleutel);
 }
 function tekenFavicons(wortel) {
   for (const c of $$("canvas[data-fav]", wortel)) {
-    favAfbeelding(c.dataset.fav).then((im) => { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height); }, () => {});
+    favAfbeelding(c.dataset.fav, c.dataset.soort).then((im) => { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height); }, () => {});
   }
 }
 
@@ -365,7 +447,8 @@ function loopbaan() {
 function vergelijken() {
   const raster = $("#vglRaster"), wat = $("#vglWat");
   const teken = () => {
-    const gekozen = $$("#vglLetters .chip[aria-pressed='true']").map((c) => c.dataset.l);
+    const volgorde = ["h", "h1", "h2", "h3"];
+    const gekozen = $$("#vglLetters .chip[aria-pressed='true']").map((c) => c.dataset.l).sort((a, b) => (volgorde.indexOf(a) + 1 || 9) - (volgorde.indexOf(b) + 1 || 9));
     const sleutel = wat.value, ruim = ["start", "winkel", "kop", "woord", "favicon", "maten", "los"].includes(sleutel);
     raster.style.setProperty("--kol", String(Math.max(1, Math.min(gekozen.length, ruim ? 3 : 5))));
     raster.classList.toggle("ruim", ruim);
@@ -392,7 +475,7 @@ function opening() {
   const toon = (toch) => {
     if (speler) speler.stop();
     const l = wat.value;
-    scherm.classList.toggle("egaal", RONDE2.includes(l));
+    scherm.classList.toggle("egaal", RONDE2.includes(l) || SLOT.includes(l));
     scherm.innerHTML = `${beeldmerk(l, { anim: true })}<div class="opening-naam">Bijbel<em>reis</em></div>`;
     const naam = $(".opening-naam", scherm);
     speler = speel($("svg", scherm), l, { toch, klaar: () => naam.classList.add("zichtbaar") });
@@ -401,6 +484,61 @@ function opening() {
   $("#openKnop").addEventListener("click", () => toon(true));
   if (kijker) new IntersectionObserver((l, zelf) => { if (l[0].isIntersecting) { toon(false); zelf.disconnect(); } }, { threshold: 0.5 }).observe(scherm);
   else toon(false);
+}
+
+// De vier openingsschermen van de slotronde: spelen als ze in beeld komen en opnieuw met de knop.
+function openingen() {
+  const spelers = new Map();
+  const toon = (scherm, toch) => {
+    const l = scherm.dataset.open, oud = spelers.get(scherm);
+    if (oud) oud.stop();
+    const naam = $(".opening-naam", scherm);
+    naam.classList.remove("zichtbaar");
+    spelers.set(scherm, speel($("svg", scherm), l, { toch, klaar: () => naam.classList.add("zichtbaar") }));
+  };
+  for (const scherm of $$("[data-open]")) {
+    if ("IntersectionObserver" in window) new IntersectionObserver((lijst, zelf) => { if (lijst[0].isIntersecting) { toon(scherm, false); zelf.disconnect(); } }, { threshold: 0.5 }).observe(scherm);
+    else toon(scherm, false);
+  }
+  for (const knop of $$("[data-open-speel]")) knop.addEventListener("click", () => toon($(`[data-open="${knop.dataset.openSpeel}"]`), true));
+}
+
+// De reisgenoot op de Bijbelse tijdlijn: dezelfde dromedaris (uitgewerkte versie), in zijn eigen pas van halte naar halte.
+function tijdlijnDemo() {
+  const svg = $("#tlDemo");
+  if (!svg) return;
+  const HALTES = ["Abraham", "Uittocht", "Sinaï", "David", "Profeten", "Ballingschap", "Terugkeer"];
+  const x0 = 70, stap = 103, lijnY = 112, schaal = 0.5, duur = 1.45; // duur: seconden per pas
+  const snelheid = (LOOP.schrede * schaal) / duur, begin = x0 - 60, eind = x0 + stap * (HALTES.length - 1) + 60;
+  svg.innerHTML =
+    `<line x1="20" x2="740" y1="${lijnY}" y2="${lijnY}" stroke="${K.goud}" stroke-width="2.5" stroke-linecap="round"/>` +
+    HALTES.map((h, i) => `<g class="tl-halte" data-i="${i}"><circle cx="${x0 + i * stap}" cy="${lijnY}" r="6.5" fill="${K.papier}" stroke="${K.goud}" stroke-width="2.5"/><text x="${x0 + i * stap}" y="${lijnY + 28}" text-anchor="middle" font-size="13.5" font-family="Geist, system-ui, sans-serif" fill="${K.inkt}">${h}</text></g>`).join("") +
+    `<g id="tlDier">${kameel({ kleur: K.nacht, ver: "#4b3668", dek: K.paars, dekRand: K.goud, oog: K.papier })}</g>`;
+  const dier = $("#tlDier", svg), haltes = $$(".tl-halte", svg);
+  let x = begin, loopt = !wilRust(), vorig = null;
+  const zet = () => {
+    const rand = 46, zicht = Math.max(0, Math.min(1, (x - begin) / rand, (eind - x) / rand));
+    dier.setAttribute("transform", `translate(${(x - MIDDEN * schaal).toFixed(2)} ${(lijnY - GROND * schaal).toFixed(2)}) scale(${schaal})`);
+    dier.setAttribute("opacity", zicht.toFixed(3));
+    zetHouding(dier, houding(POSE + (x - begin) / (LOOP.schrede * schaal)));
+    haltes.forEach((h, i) => { const bij = Math.abs(x - (x0 + i * stap)) < stap / 2; h.firstChild.setAttribute("fill", bij ? K.goud : K.papier); h.lastChild.setAttribute("font-weight", bij ? "650" : "400"); });
+    // Op een smal scherm is de tijdlijn breder dan het vak: het beeld schuift mee, zodat de dromedaris in beeld blijft.
+    const vak = svg.parentElement;
+    if (loopt && vak.scrollWidth > vak.clientWidth + 4) vak.scrollLeft = (x / 760) * vak.scrollWidth - vak.clientWidth / 2;
+  };
+  if (wilRust()) x = x0 + stap * 3;
+  zet();
+  const beeld = (nu) => {
+    if (vorig !== null && loopt) { x += ((nu - vorig) / 1000) * snelheid; if (x > eind) x = begin; zet(); }
+    vorig = nu;
+    requestAnimationFrame(beeld);
+  };
+  requestAnimationFrame(beeld);
+  const knop = $("#tlKnop");
+  const zetKnop = () => { knop.textContent = loopt ? "Pauze" : "Loop"; knop.setAttribute("aria-pressed", String(loopt)); };
+  zetKnop();
+  knop.addEventListener("click", () => { loopt = !loopt; zetKnop(); });
+  $("#tlOpnieuw").addEventListener("click", () => { x = begin; loopt = true; zetKnop(); zet(); });
 }
 
 // Downloaden: SVG als tekst, PNG via een canvas, de kop met de naam met het lettertype erin.
@@ -444,7 +582,12 @@ function downloads() {
     if (!k) return;
     try {
       if (k.dataset.svg) { const [l, naam] = k.dataset.svg.split(":"); bewaar(`bijbelreis-${naam}`, new Blob([bestandenVan(l)[naam]], { type: "image/svg+xml" })); }
-      else if (k.dataset.png) { const [l, soort, px] = k.dataset.png.split(":"); bewaar(`bijbelreis-${soort === "icoon" ? "app-icoon" : "favicon"}-${l}-${px}.png`, await naarPng(soort === "icoon" ? svgIcoon(l) : svgFavicon(l), +px)); }
+      else if (k.dataset.png) {
+        const [l, soort, px] = k.dataset.png.split(":");
+        // apple: volle tegel met de versie voor kleine maten; favicon: afgeronde tegel, voor de slotronde alleen de ster.
+        const tekening = soort === "icoon" ? svgIcoon(l) : soort === "apple" ? icoon(l, { klein: true, maat: 512 }) : svgFavicon(l);
+        bewaar(`bijbelreis-${soort === "icoon" ? "app-icoon" : soort === "apple" ? "apple-touch-icon" : "favicon"}-${l}-${px}.png`, await naarPng(tekening, +px));
+      }
       else if (k.dataset.kop) bewaar(`bijbelreis-kop-${k.dataset.kop}.svg`, new Blob([await kopSvg(k.dataset.kop)], { type: "image/svg+xml" }));
       else if (k.dataset.reis) bewaar(`bijbelreis-reisgenoot-${k.dataset.reis === "donker" ? "goud" : "paars"}.svg`, new Blob([svgReisgenoot(k.dataset.reis)], { type: "image/svg+xml" }));
     } catch (fout) { meld(k, "Lukte niet"); }
@@ -454,7 +597,7 @@ function downloads() {
 function navigatie() {
   const nav = $("#nav");
   const letter = (l) => [`ontwerp-${l}`, `<b>${H(l)}</b>`];
-  const items = [["overzicht", "Overzicht"], ["reisgenoot", "Kameel"], ...RONDE2.map(letter), ["vergelijk", "Vergelijk"], ["animaties", "Animaties"], ["ronde1", "Ronde 1"], ...RONDE1.map(letter), ["bestanden", "Bestanden"]];
+  const items = [["slot", "Slotronde"], ["tijdlijn", "Tijdlijn"], ["reisgenoot", "Dromedaris"], ["vergelijk", "Vergelijk"], ["bestanden", "Bestanden"], ["animaties", "Animaties"], ["overzicht", "Ronde 2"], ...RONDE2.map(letter), ["ronde1", "Ronde 1"], ...RONDE1.map(letter)];
   nav.innerHTML = items.map(([id, naam]) => `<a href="#${id}" data-naar="${id}"${/^ontwerp-/.test(id) ? ` aria-label="Ontwerp ${id.slice(-1).toUpperCase()}"` : ""}>${naam}</a>`).join("");
   if (!("IntersectionObserver" in window)) return;
   const kijk = new IntersectionObserver((lijst) => {
@@ -464,17 +607,19 @@ function navigatie() {
       if (nu && nav.scrollTo) nav.scrollTo({ left: nu.offsetLeft - nav.clientWidth / 2 + nu.clientWidth / 2, behavior: wilRust() ? "auto" : "smooth" });
     }
   }, { rootMargin: "-30% 0px -60% 0px" });
-  for (const s of $$("main section")) kijk.observe(s);
+  for (const s of $$("main section, #tijdlijn")) kijk.observe(s);
 }
 
 function bouw() {
   const hoofd = $("#studio");
   const ronde1 = `<section id="ronde1"><span class="st-oog">Ter vergelijking</span><h2>De eerste ronde: A tot en met E</h2><p class="st-lead">Ongewijzigd in opzet, wel met de verfijnde kameel. Hieronder staan ze nog volledig uitgewerkt.</p></section>`;
-  hoofd.innerHTML = overzicht() + reisgenoot() + RONDE2.map(ontwerp).join("") + vergelijk() + animaties() + ronde1 + RONDE1.map(ontwerp).join("") + bestanden();
+  hoofd.innerHTML = slot() + reisgenoot() + vergelijk() + bestanden() + animaties() + overzicht() + RONDE2.map(ontwerp).join("") + ronde1 + RONDE1.map(ontwerp).join("");
   navigatie();
   tekenFavicons(hoofd);
   activeerAnimaties(hoofd);
   loopbaan();
+  tijdlijnDemo();
+  openingen();
   vergelijken();
   opening();
   downloads();

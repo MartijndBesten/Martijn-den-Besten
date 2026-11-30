@@ -4,9 +4,70 @@ Opdracht Martijn, 30 november 2026: de gouden vierpuntige ster uit de kop van de
 samenbrengen tot één beeldmerk in dieppaars en warm goud; de kameel verfijnen; vijf ontwerpen uitwerken met animaties
 en ze tonen in een tijdelijke, afgeschermde ontwerpstudio.
 
-**Stand (ronde 2, 30-11-2026):** na de eerste ronde (A–E) koos Martijn de richting ‘de ster van A met de kameel van
-B’. Daarop zijn vijf nieuwe varianten gemaakt (F–J) en is de kameel verder verfijnd. De ontwerpen staan klaar om te kiezen. **Er is niets vervangen**: het logo, de favicon en het app-icoon op de
-site en in de App Store zijn ongewijzigd, en de lopende App Store-publicatie (1.0.0) loopt door.
+**Stand (slotronde, 30-11-2026):** na ronde 1 (A–E) en ronde 2 (F–J) koos Martijn **variant H** als uitgangspunt voor
+het definitieve beeldmerk. De slotronde levert drie verfijningen (H1, H2, H3) naast de oorspronkelijke H. Martijn kiest
+daaruit het definitieve beeldmerk; daarna wordt het doorgevoerd in website, app en communicatie.
+
+## Definitieve ontwerpuitgangspunten (vastgesteld door Martijn, 30-11-2026)
+
+Deze uitgangspunten gelden voor het definitieve beeldmerk en alles wat ervan wordt afgeleid.
+
+1. **Eén beeldmerk:** een goudkleurige vierpuntige ster met zachte facetten, waarin een dromedaris is uitgespaard. Ster
+   en dromedaris vormen samen één teken; de dromedaris is geen losse figuur vóór de ster.
+2. **De ster blijft duidelijk een ster**, geen ruit: holle zijden en lange, slanke punten.
+3. **Geen extra vormen:** geen cirkel, horizon, kader of andere versiering. De ster zelf is het kader waarbinnen de
+   dromedaris staat en loopt.
+4. **Kleuren:** dieppaarse achtergrond (`#241638`) en warme goudtinten (`#d4a94b`, licht `#ecd189`, diep `#b98c33`). Op
+   een lichte achtergrond dieper goud (`#b3852a`). Er is altijd een versie in één kleur.
+5. **De dromedaris heeft één bult.** Dat past geografisch bij de Bijbelse wereld. Natuurlijke verhoudingen, lange hals,
+   kleine kop, slanke poten, staart met kwastje. Geen overbodige details, niet kinderachtig.
+6. **Eén reisgenoot:** dezelfde dromedaris is de reisgenoot in de interactieve Bijbelreis (de atlas) en op de Bijbelse
+   tijdlijn; daar mag de uitgewerkte versie met zadeldek en oog. De bestaande regel van de atlas blijft gelden: bij de
+   reizen van de Heere Jezus loopt er geen dromedaris mee.
+7. **Karakter:** elegant, tijdloos, onderscheidend en professioneel. Geschikt voor alle leeftijden en voor het hele
+   kerkelijk jaar (niet alleen advent of Kerst). Geen tekst in het app-icoon.
+8. **Kleine maten:** vanaf 48 pixels staat de dromedaris in het beeldmerk (tot en met 64 pixels met iets dikkere poten).
+   Daaronder (favicon 16, 24 en 32 pixels) alleen de ster: de dromedaris is daar niet meer te herkennen
+   (`DROMEDARIS_VANAF` in `ontwerp/merk.js`).
+9. **Het levende beeldmerk:** de dromedaris loopt door de ster, alsof hij zijn reis vervolgt binnen het licht van de
+   ster. Hij wordt aan de ene zijde zichtbaar en verdwijnt aan de andere; de ster is de enige begrenzing en mag heel
+   zacht oplichten. Er is een korte opening (hij loopt de ster in en blijft staan) en een rustige doorlopende variant
+   zonder zichtbare herhaling. Bij ‘verminder beweging’ beweegt er niets.
+10. **Stilstaand even sterk:** het beeldmerk moet zonder animatie af zijn. Het app-icoon en de favicon zijn altijd de
+    stilstaande versie.
+
+## Slotronde: H1, H2 en H3
+
+| | Wat verandert ten opzichte van H | Ster (halve breedte × halve hoogte) | Facetten | Dromedaris | Goud rondom |
+|---|---|---|---|---|---|
+| H | uitgangspunt | 240 × 240 | 0,42 | 1,005 | 8 |
+| H1 | boven- en onderpunt 10 % langer, facetten zachter | 240 × 264 | 0,28 | 1,005 | ruim 8 |
+| H2 | dromedaris 5 % groter | 240 × 240 | 0,42 | 1,055 | 4,5 |
+| H3 | beide, plus een zeer zacht licht uit het hart | 240 × 264 | 0,28 | 1,055 | 10 |
+
+‘Goud rondom’ is de smalste rand tussen de dromedaris en de rand van de ster, in eenheden van het vlak van 512
+(uitgerekend met de omtrek van de dromedaris; zie ronde 2).
+
+**Eerlijk over de grootte.** Een hogere ster moet in een vierkant vlak iets kleiner worden afgebeeld. In het app-icoon
+is de dromedaris daardoor in H1 ongeveer 4 % kleiner dan in H, in H3 ongeveer gelijk (+1 %) en alleen in H2 werkelijk
+5 % groter. Als los beeldmerk op gelijke hoogte: H1 −9 %, H3 −4 %, H2 +5 %.
+
+**Advies (Claude): H3.** De winst zit in de vorm (elegantere ster, rustiger facetten, warmte door het licht) en in de
+ruimte rond de dromedaris (10 tegen 8 in H), niet in zijn grootte. H2 maakt hem wel groter, maar laat bij de neus en de
+achterste voet te weinig goud over; op klein formaat loopt dat dicht. H1 is de veilige keuze zonder grotere dromedaris.
+In H3 is nog ruimte om hem tot ongeveer 9 % groter te maken met dezelfde rand als in H. Het licht uit het hart is een
+verloop binnen de ster; in één kleur en bij borduren of graveren valt het weg en blijft de vorm gelijk.
+
+**In de studio** staat de slotronde bovenaan: de vier varianten naast elkaar als app-icoon, in de maten 16, 24, 32, 48,
+64, 128 en 1024 pixels (op echte pixels), op het startscherm, in de App Store, in de kop van de site, met de naam, als
+favicon, los op donker, licht en in één kleur, als openingsscherm en als levend beeldmerk, plus de dromedaris als
+reisgenoot op de Bijbelse tijdlijn.
+
+**Voorbereide bestanden:** `ontwerp/export/` (gemaakt met `node scripts/ontwerp-export.mjs ontwerp/export --png
+h,h1,h2,h3`). Per variant: beeldmerk (goud, licht, één kleur), alleen de ster (drie kleuren), het beeldmerk met
+wandelende dromedaris (CSS), app-icoon 1024 (SVG en PNG), apple-touch-icon 180, iconen 192 en 512 (gewoon en
+‘maskable’), favicon als SVG en als PNG van 16, 24, 32 (alleen de ster), 48 en 64 pixels (met dromedaris). De kop met de
+naam (met het lettertype erin) download je in de studio. Deze map staat niet op de site.
 
 ## Bekijken
 
@@ -114,10 +175,14 @@ is altijd de stilstaande versie.
 
 ## Na de keuze
 
-1. Gekozen ontwerp verder verfijnen (maatvoering kleine formaten, eventueel de ster in de kop gelijk trekken).
+1. De gekozen variant (H1, H2 of H3) vastleggen als definitief; eventuele laatste wens (bijvoorbeeld de dromedaris nog
+   iets groter in H3) verwerken.
 2. Doorvoeren: `public/bijbelreis/favicon.svg`, de iconen (`scripts/bijbelreis-iconen.mjs`), `apple-touch-icon.png`,
    het manifest, de kop van de atlas en de gemeentepagina, `og.jpg`, het app-icoon in
    `apps/ios/ios/App/App/Assets.xcassets` en de schermafbeeldingen voor de winkel. Het app-icoon wijzigen vraagt een
-   nieuwe app-versie.
+   nieuwe app-versie; de lopende App Store-aanvraag (1.0.0) wordt daarvoor niet ingetrokken.
+   De reisgenoot in de atlas (`CAMEL` in `public/bijbelreis/app.js`, nu de oude kameel) en op de tijdlijn vervangen
+   door de dromedaris uit `ontwerp/kameel.js`, met dezelfde loop. Daarna de overige communicatie (onder meer `og.jpg`,
+   de hulppagina, de App Store-teksten en -beelden).
 3. De studio en de route `/ontwerp` verwijderen (map `ontwerp/` naar de definitieve plek of weg, het blok in
    `worker/bijbelreis-app.ts`, de regels in `scripts/embed-assets.mjs`).

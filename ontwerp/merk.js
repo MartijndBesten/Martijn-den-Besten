@@ -98,20 +98,28 @@ export function sterSlank(cx, cy, rh, rv, u, v) {
  * `vorm`: { pad, facetten, cx, cy, rh, s, ox, oy } – s, ox, oy: grootte en plek van de kameel (uitgerekend: zo groot
  * als past met een rand van 8 eenheden goud eromheen). `afwerking`: facet | subtiel | verloop | vlak.
  */
-function uitgespaard(t, id, opt, vorm, afwerking) {
-  const s = vorm.s, goud = t.eenkleur || afwerking === "vlak" ? t.ster : `url(#${id}-g)`;
-  let vlakken = `<path class="m-stervorm" d="${vorm.pad}" fill="${afwerking === "verloop" ? goud : t.ster}"/>`;
-  if (!t.eenkleur && (afwerking === "facet" || afwerking === "subtiel")) {
-    vlakken += vorm.facetten.map((f) => `<path class="m-facet" d="${f.d}" fill="${f.licht ? t.sterLicht : t.sterDiep}"${afwerking === "subtiel" ? ' fill-opacity="0.42"' : ""}/>`).join("");
+function uitgespaard(t, id, opt, vorm, afw) {
+  const s = vorm.s, goud = t.eenkleur || afw.soort === "vlak" ? t.ster : `url(#${id}-g)`;
+  let vlakken = `<path class="m-stervorm" d="${vorm.pad}" fill="${afw.soort === "verloop" ? goud : t.ster}"/>`;
+  if (!t.eenkleur && afw.soort === "facet") {
+    vlakken += vorm.facetten.map((f) => `<path class="m-facet" d="${f.d}" fill="${f.licht ? t.sterLicht : t.sterDiep}"${afw.sterkte < 1 ? ` fill-opacity="${afw.sterkte}"` : ""}/>`).join("");
   }
+  // Zeer zacht licht vanuit het hart van de ster (H3): een verloop over de ster heen, zonder iets toe te voegen buiten de vorm.
+  const licht = afw.licht && !t.eenkleur;
+  if (licht) vlakken += `<path class="m-licht" d="${vorm.pad}" fill="url(#${id}-l)"/>`;
+  const lichtDef = licht
+    ? `<radialGradient id="${id}-l" gradientUnits="userSpaceOnUse" cx="${vorm.cx}" cy="${vorm.cy + vorm.oy / 2}" r="${n(vorm.rh * 0.8)}"><stop offset="0" stop-color="#fff6d6" stop-opacity="${t.sleutel === "licht" ? 0.24 : 0.36}"/><stop offset="0.5" stop-color="#fff0c2" stop-opacity="${t.sleutel === "licht" ? 0.08 : 0.13}"/><stop offset="1" stop-color="#fff0c2" stop-opacity="0"/></radialGradient>`
+    : "";
   const sterGroep = (extra = "") => `<g class="m-ster" data-cx="${vorm.cx}" data-cy="${vorm.cy}" data-rh="${vorm.rh}">${vlakken}${extra}</g>`;
   const dier = (kleur) => reisgenoot(vorm.cx + vorm.ox, vorm.cy + vorm.oy + (GROND - 93) * s, s, [{ kleur, gewicht: opt.klein ? 1.5 : 1.18, fase: opt.fase, stil: opt.stil }]);
+  // Voor de kleinste maten: alleen de ster, zonder dromedaris (die is daar niet meer te herkennen).
+  if (opt.alleenSter) return { defs: verloop(t, id) + lichtDef, inhoud: sterGroep() };
   if (opt.anim) {
     // In beweging: de kameel is een vorm in de kleur van de achtergrond (opt.gat), afgesneden op de ster. Dat ziet er
     // precies zo uit als de uitsparing, maar beweegt in elke browser betrouwbaar (een masker dat elke beeldtik
     // verandert, doet dat niet overal).
     return {
-      defs: verloop(t, id, true) + `<clipPath id="${id}-in"><path d="${vorm.pad}"/></clipPath>`,
+      defs: verloop(t, id, true) + lichtDef + `<clipPath id="${id}-in"><path d="${vorm.pad}"/></clipPath>`,
       inhoud:
         `<circle class="m-gloed" cx="${vorm.cx}" cy="${vorm.cy}" r="${n(vorm.rh * 1.25)}" fill="url(#${id}-gl)" opacity="0"/>` +
         sterGroep(`<path class="m-flits" d="${vorm.pad}" fill="#fff6d8" opacity="0"/>`) +
@@ -119,7 +127,7 @@ function uitgespaard(t, id, opt, vorm, afwerking) {
     };
   }
   return {
-    defs: verloop(t, id) + `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="-64" y="-64" width="640" height="640"><rect x="-64" y="-64" width="640" height="640" fill="#fff"/>${dier("#000")}</mask>`,
+    defs: verloop(t, id) + lichtDef + `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="-64" y="-64" width="640" height="640"><rect x="-64" y="-64" width="640" height="640" fill="#fff"/>${dier("#000")}</mask>`,
     inhoud: `<g mask="url(#${id}-m)">${sterGroep()}</g>`,
   };
 }
@@ -131,6 +139,11 @@ const VORM = {
   h: { ...sterSlank(256, 256, 240, 240, 0.08, 0.5), cx: 256, cy: 256, rh: 240, s: 1.005, ox: -4, oy: -16 },
   i: { ...{ pad: sterPad(256, 256, 204, 244, 0.17), facetten: sterFacetten(256, 256, 204, 244, 0.17) }, cx: 256, cy: 256, rh: 204, s: 0.905, ox: -4, oy: -16 },
   j: { ...sterSlank(256, 256, 250, 205, 0.08, 0.55), cx: 256, cy: 256, rh: 250, s: 1.005, ox: -4, oy: -16 },
+  // Slotronde: verfijningen van H. H1 en H3: boven- en onderpunt 10 % langer (240 → 264). H2 en H3: dromedaris 5 %
+  // groter. In de langere ster houdt hij rondom 10 eenheden goud; in de oorspronkelijke ster van H nog 4,5 (was 8).
+  h1: { ...sterSlank(256, 256, 240, 264, 0.08, 0.5), cx: 256, cy: 256, rh: 240, s: 1.005, ox: -4, oy: -16 },
+  h2: { ...sterSlank(256, 256, 240, 240, 0.08, 0.5), cx: 256, cy: 256, rh: 240, s: 1.055, ox: -2, oy: -16 },
+  h3: { ...sterSlank(256, 256, 240, 264, 0.08, 0.5), cx: 256, cy: 256, rh: 240, s: 1.055, ox: -4, oy: -18 },
 };
 
 const VOL = 0.34; // de volle ster van B en E: breed genoeg voor de kameel, nog duidelijk een ster
@@ -230,31 +243,31 @@ Object.assign(ONTWERPEN, {
     naam: "De ster van A, met kameel",
     kort: "Precies de slanke ster van A, in facetten. De kameel is uitgespaard in het hart.",
     vak: [92, 60, 328, 392], icoon: 0.84,
-    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.f, "facet"),
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.f, { soort: "facet", sterkte: 1 }),
   },
   g: {
     naam: "De sierlijke ster",
     kort: "Iets breder in het hart, met lange slanke punten. Goud in één verloop.",
     vak: [38, 2, 436, 508], icoon: 0.9,
-    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.g, "verloop"),
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.g, { soort: "verloop" }),
   },
   h: {
     naam: "De ster in facetten",
     kort: "Gelijke punten, met zachte goudfacetten waar de kameel in is opgenomen.",
     vak: [8, 8, 496, 496], icoon: 0.9,
-    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.h, "subtiel"),
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.h, { soort: "facet", sterkte: 0.42 }),
   },
   i: {
     naam: "De stille ster",
     kort: "Zo eenvoudig als kan: één vlak goud, geen facetten, geen verloop.",
     vak: [44, 4, 424, 504], icoon: 0.9,
-    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.i, "vlak"),
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.i, { soort: "vlak" }),
   },
   j: {
     naam: "De ster waarin hij loopt",
     kort: "Een ster die in de breedte reikt: de kameel komt aan de ene punt op en gaat aan de andere weg.",
     vak: [-2, 43, 516, 426], icoon: 0.92,
-    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.j, "verloop"),
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.j, { soort: "verloop" }),
   },
 });
 
@@ -269,12 +282,38 @@ export function baanDoorSter(letter) {
   return { rust, start, eind, lang: eind - start, schaal: v.s, y: v.cy + v.oy + (GROND - 93) * v.s - GROND * v.s, midden: MIDDEN };
 }
 
+// ---- slotronde: drie verfijningen van H ---------------------------------------------------------------------------------
+Object.assign(ONTWERPEN, {
+  h1: {
+    naam: "H1 · langere punten",
+    kort: "De bovenste en onderste punt 10 % langer; de facetten zachter.",
+    vak: [8, -16, 496, 544], icoon: 0.95,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.h1, { soort: "facet", sterkte: 0.28 }),
+  },
+  h2: {
+    naam: "H2 · grotere dromedaris",
+    kort: "De ster van H; de dromedaris 5 % groter.",
+    vak: [8, 8, 496, 496], icoon: 0.9,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.h2, { soort: "facet", sterkte: 0.42 }),
+  },
+  h3: {
+    naam: "H3 · beide, met licht uit het hart",
+    kort: "Langere punten, zachtere facetten, grotere dromedaris en een zeer zacht licht vanuit het midden.",
+    vak: [8, -16, 496, 544], icoon: 0.95,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.h3, { soort: "facet", sterkte: 0.28, licht: true }),
+  },
+});
+
 export const LETTERS = Object.keys(ONTWERPEN);
 export const RONDE1 = ["a", "b", "c", "d", "e"];
 export const RONDE2 = ["f", "g", "h", "i", "j"];
+export const SLOT = ["h", "h1", "h2", "h3"]; // de oorspronkelijke H met haar drie verfijningen
 
 let teller = 0;
 const nieuwId = (voor) => `${voor}${(++teller).toString(36)}`;
+
+/** Vanaf welke maat (in pixels) de dromedaris in het beeldmerk staat; daaronder alleen de ster. */
+export const DROMEDARIS_VANAF = 48;
 
 const svg = (vb, inhoud, opt = {}) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(" ")}"${opt.maat ? ` width="${opt.maat}" height="${opt.maat}"` : ""}${opt.klas ? ` class="${opt.klas}"` : ""} role="img" aria-label="${opt.label || "Beeldmerk Bijbelreis"}">${inhoud}</svg>`;
@@ -296,7 +335,8 @@ const tegelVerloop = (id) =>
 export function icoon(letter, opt = {}) {
   const o = ONTWERPEN[letter], t = THEMA.donker, id = opt.id || nieuwId("i");
   const r = o.teken({ ...t, grond: opt.klein ? K.nacht : "#2a1a43" }, id, opt);
-  const s = o.icoon * (opt.klein ? 1.06 : 1), [vx, vy, vb, vh] = o.vak;
+  // opt.schaal: het beeldmerk kleiner in de tegel (voor ‘maskable’ iconen, die het toestel zelf in een vorm uitsnijdt).
+  const s = o.icoon * (opt.klein ? 1.06 : 1) * (opt.schaal || 1), [vx, vy, vb, vh] = o.vak;
   const mx = vx + vb / 2, my = vy + vh / 2, k = (s * 512) / Math.max(vb, vh);
   const rx = opt.rond ? 512 * 0.2237 : 0;
   return svg(
@@ -307,8 +347,11 @@ export function icoon(letter, opt = {}) {
   );
 }
 
-/** Favicon: de tegel met afgeronde hoeken en de versie voor kleine formaten. */
-export const favicon = (letter, opt = {}) => icoon(letter, { ...opt, klein: true, rond: true });
+/**
+ * Favicon: de tegel met afgeronde hoeken en de versie voor kleine formaten. Voor de slotronde (H en verfijningen) is
+ * dat alleen de ster: onder de 48 pixels is de dromedaris niet meer te herkennen (zie docs/bijbelreis-beeldmerk).
+ */
+export const favicon = (letter, opt = {}) => icoon(letter, { klein: true, rond: true, alleenSter: SLOT.includes(letter), ...opt });
 
 /** Het bestaande beeldmerk, ter vergelijking: de kameel van de atlas en de ster uit de kop van de Sionkerk-pagina. */
 export const BESTAAND = {

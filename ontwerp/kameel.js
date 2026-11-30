@@ -118,8 +118,8 @@ export function kogel(fase, poot) {
 // ---- vormen -----------------------------------------------------------------------------------------------------
 
 const ROMP =
-  "M43,66 C45.5,60.5 52,57 60,55.6 C65,54.8 69.5,51 73,46.5 C77.5,40.5 83.5,33.6 90.5,33.6 C97.5,33.6 102.5,39.5 107,46.5 " +
-  "C110.5,52 115.5,57.6 122,60 C127,61.8 132,62.6 136,64.4 C146,69.5 152,84 150.4,96.4 C149.6,100.8 147.6,103.6 143.6,104.8 " +
+  "M43,66 C45.5,60.5 52,57.4 60.4,56.2 C65.4,55.4 69.4,51.4 72.8,46.2 C77,39.6 83.2,32 90.5,32 C97.8,32 102.8,38.6 107.2,46.2 " +
+  "C110.6,52 115.5,57.6 122,60 C127,61.8 132,62.6 136,64.4 C146,69.5 152,84 150.4,96.4 C149.6,100.8 147.6,103.6 143.6,104.8 " +
   "C137,106.2 129,104.6 121,103.4 C107,101.2 93,98 81,93.8 C75,91.8 70,91 65,91 C56.5,91 48.6,89 45,83 C42.8,78.4 42,72 43,66 Z";
 
 // Hals en kop als één vorm; de voet van de hals steekt ruim in de romp, zodat hij licht kan knikken zonder naad.
@@ -190,7 +190,7 @@ export function kameel(opt = {}) {
   // wat erachter staat. Teken eerst de omlijning, daarna de kameel zelf.
   const rand = opt.omlijning ? ` stroke="${kleur}" stroke-width="${opt.omlijning}" stroke-linejoin="round" stroke-linecap="round"` : "";
   const dek = opt.dek
-    ? `<path class="k-dek" fill="${opt.dek}" stroke="none" d="M73,46.5 C77.5,40.5 83.5,33.6 90.5,33.6 C97.5,33.6 102.5,39.5 107,46.5 C108.8,49.4 110.6,52.2 112.6,54.6 C113.6,62.6 113,71 111,79 C99,83 84,82 73,77.5 C71.2,67 71.2,56 73,46.5 Z"/>` +
+    ? `<path class="k-dek" fill="${opt.dek}" stroke="none" d="M72.8,46.2 C77,39.6 83.2,32 90.5,32 C97.8,32 102.8,38.6 107.2,46.2 C108.9,49.2 110.6,52.2 112.6,54.6 C113.6,62.6 113,71 111,79 C99,83 84,82 73,77.5 C71.2,67 71.2,56 73,46.5 Z"/>` +
       (opt.dekRand ? `<path class="k-dekrand" fill="none" stroke="${opt.dekRand}" stroke-width="1.6" stroke-linecap="round" d="M73.4,72.4 C85,76.6 99,77.4 111.8,74"/>` : "")
     : "";
   const oog = opt.oog ? `<circle class="k-oog" cx="178.6" cy="26" r="1.2" fill="${opt.oog}"/>` : "";

@@ -186,6 +186,8 @@ const uitgespaard = (naam, uitleg) => ({
     const b = baan(d), pas = t / SCHREDE_DUUR;
     const x = b.start + ((((b.rust - b.start + pas * stap(d)) % b.lang) + b.lang) % b.lang);
     zetKameel(d, POSE + pas, x - b.rust, 0, zichtbaar(b, x));
+    // De ster licht heel zacht op terwijl hij door het hart loopt.
+    zetDekking(d.flits, 0.09 * Math.pow(zichtbaar(b, x), 2) * (1 - Math.min(1, Math.abs(x - b.rust) / (0.32 * b.lang))));
   },
 });
 Object.assign(ANIMATIES, {
@@ -193,6 +195,9 @@ Object.assign(ANIMATIES, {
   g: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
   h: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
   i: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
+  h1: uitgespaard("De dromedaris loopt door de ster", "Hij wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt. De ster licht daarbij heel zacht op."),
+  h2: uitgespaard("De dromedaris loopt door de ster", "Hij wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt. De ster licht daarbij heel zacht op."),
+  h3: uitgespaard("De dromedaris loopt door de ster", "Hij wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt. De ster licht daarbij heel zacht op."),
   j: uitgespaard("De kameel blijft door de ster wandelen", "De ster is de weg: de kameel komt aan de ene punt op, loopt door het hart en gaat aan de andere punt weg. Dan begint hij opnieuw."),
 });
 
