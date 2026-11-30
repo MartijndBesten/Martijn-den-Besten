@@ -1463,6 +1463,7 @@
     ])]));
     // Alleen zolang de omgeving niet openbaar is, of voor wie al een code gebruikt (om hem te kunnen weghalen).
     if (!(staat.start && staat.start.openbaar) || code()) w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
+    if (!APP) w.appendChild(blok("De app", [el("p", { tekst: "Bijbelreis is ook een gratis app voor iPhone en iPad, met ‘Reis met ons mee’ erin. " }, [el("a", { href: "https://apps.apple.com/nl/app/bijbelreis/id6835958573", tekst: "Download Bijbelreis in de App Store" })])]));
     w.appendChild(blok("Gemaakt door", [el("p", { tekst: "Bijbelreis is gemaakt door Denckh. De omgeving ‘Reis met ons mee’ is ontwikkeld voor de Sionkerk in Houten." })]));
     f.appendChild(w);
     return f;

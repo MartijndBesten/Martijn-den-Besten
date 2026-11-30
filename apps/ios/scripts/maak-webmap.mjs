@@ -107,6 +107,9 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
       vervang("manifest", /\s*<link rel="manifest" [^>]*>/, "");
       vervang("web-app-meta", /\s*<meta name="(?:mobile-web-app-capable|apple-mobile-web-app-[a-z-]+)" [^>]*>/g, "", 4);
       vervang("pwa.js", /\s*<script src="\/bijbelreis\/pwa\.js"><\/script>/, "");
+      // Geen verwijzing naar de App Store in de app zelf.
+      vervang("appstore-banner", /\s*<meta name="apple-itunes-app" [^>]*>/, "");
+      vervang("appstore-regel", /\s*<dt>App<\/dt>\s*<dd>[\s\S]*?<\/dd>/, "");
       // Geen bezoekmeting in de app.
       vervang("bezoekmeting", /\s*<script src="\/bijbelreis\/bezoek\.js"><\/script>/, "");
       // Privacytekst voor de app: er gaat niets naar een server.
@@ -115,6 +118,7 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
       // Ingang naar de gemeenteomgeving (alleen in de app; op de website staat die op bijbelreis.nl/sionkerk).
       vervang("gemeente", /(\s*)<dt>Hulp<\/dt>/, '$1<dt>Gemeente</dt>$1<dd>Reis mee met de zondagse preken van de Sionkerk in Houten: voor kinderen, tieners, volwassenen en verdieping, met een kleurplaat en het woensdagmoment ‘Even stilstaan’. <a href="/sionkerk">Naar Reis met ons mee</a></dd>$1<dt>Hulp</dt>');
     }
+    if (doel === "bijbelreis/hulp.html") vervang("appstore-hulp", /<span class="alleen-web">[\s\S]*?<\/span>/g, "");
     // De app-laag moet vóór elk ander script staan (voortgang veiligstellen, klikken naar buiten opvangen).
     const eerste = /<script src="([^"]+)"/.exec(html);
     if (!eerste || eerste[1] !== "/app/adressen.js") fout(`${doel}: de app-laag is niet het eerste script`);
