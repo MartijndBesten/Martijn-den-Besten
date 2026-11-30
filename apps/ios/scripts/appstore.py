@@ -159,6 +159,16 @@ def status():
             telling = {x["attributes"]["screenshotDisplayType"]: len((x.get("relationships", {}).get("appScreenshots", {}).get("data") or [])) for x in sets.get("data", [])}
             s["versieteksten"].append({"taal": la.get("locale"), "beschrijving": len(la.get("description") or ""), "trefwoorden": len(la.get("keywords") or ""), "promotie": len(la.get("promotionalText") or ""), "support": la.get("supportUrl"), "marketing": la.get("marketingUrl"), "screenshots": telling})
         kop("Te bewerken versie: review-gegevens (alleen of ze ingevuld zijn) en teksten"); print(json.dumps({"review": s["review"], "teksten": s["versieteksten"]}, ensure_ascii=False, indent=1))
+    # Openbaar zichtbaar in de winkel? (iTunes Search API, geen sleutel nodig; een nieuwe app kan er tot een dag over doen.)
+    s["winkel"] = {}
+    for land in ("nl", "be"):
+        try:
+            with urllib.request.urlopen(f"https://itunes.apple.com/lookup?id={app['id']}&country={land}", timeout=30) as r:
+                res = (json.loads(r.read().decode()) or {}).get("results") or []
+            s["winkel"][land] = {"gevonden": bool(res)} | ({k: res[0].get(k) for k in ("trackName", "version", "trackViewUrl", "releaseDate", "currentVersionReleaseDate", "formattedPrice", "sellerName")} if res else {})
+        except Exception as e:  # noqa: BLE001 — alleen informatief
+            s["winkel"][land] = {"fout": str(e)[:120]}
+    kop("Openbaar in de App Store (iTunes Search API)"); print(json.dumps(s["winkel"], ensure_ascii=False, indent=1))
     Path("appstore-status.json").write_text(json.dumps(s, ensure_ascii=False, indent=1))
     return app, s
 
