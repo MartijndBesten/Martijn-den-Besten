@@ -337,7 +337,7 @@
         el("div", { klas: "acties" }, [
           el("button", { type: "button", klas: "knop knop-klein", tekst: "Scène opslaan", onclick: function () { leeg(m); bewaar(function (x) { lees(x.scenes[n]); }).then(function () { m.appendChild(melding("ok", "Opgeslagen (opnieuw goedkeuren nodig vóór publicatie).")); ververs(); }, function (e) { m.appendChild(melding("fout", e.message)); }); } }),
           el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: sc.beeld_id ? "Teken opnieuw" : "Teken deze kleurplaat", onclick: function () {
-            leeg(m); m.appendChild(melding("let", "Bezig met tekenen (ongeveer 15 seconden)…"));
+            leeg(m); m.appendChild(melding("let", "Bezig met tekenen: dit duurt één tot vier minuten. Laat dit venster open."));
             bewaar(function (x) { lees(x.scenes[n]); })
               .then(function () { return post("/preek/" + p.id + "/kleurplaat", { n: n, extra: extra.value }); })
               .then(function (j) { return laad().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); toon(); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
@@ -367,8 +367,33 @@
       var refBeeld = kind.referentie_id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referentie_id + ".jpg", alt: "Referentieplaat met de personages", style: "max-width:260px;border-radius:10px;display:block;margin:6px 0" }) : el("p", { klas: "hint", tekst: "Nog geen referentieplaat." });
       vak.appendChild(el("div", { klas: "pb-beheer-stijl" }, [veld("Vaste personages en stijl (Engels, voor herkenbare figuren op elke plaat)", stijl, "Bijvoorbeeld: a Dutch family of four… Alleen nodig als dezelfde personen op meer bladzijden staan."), refBeeld,
         el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken referentieplaat", onclick: function () { leeg(m); bewaarKind(function (kk) { kk.tekenstijl = stijl.value; }).then(function () { m.appendChild(melding("let", "Bezig met tekenen…")); return post("/preek/" + p.id + "/plaat", { niveau: niveau, referentie: true }); }).then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Referentieplaat getekend (#" + j.id + "). Kies hem hieronder als hij goed is.")); toonKandidaten("ref", null, m); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); }); } })]), m]));
+      // Alle bladzijden zonder plaat in één keer laten tekenen, na elkaar (een plaat duurt één tot vier minuten). Er wordt
+      // niets vanzelf gekozen: daarna beoordeel en kies je per bladzijde.
+      var zonder = (kind.verhaal || []).map(function (b, n) { return n; }).filter(function (n) {
+        var pl = kind.verhaal[n].plaat || {};
+        return !pl.beeld_id && (pl.prompt || pl.beschrijving) && !kandidaten.some(function (c) { return String(c.sleutel || "").indexOf("prent|" + niveau + "|" + n + "|") === 0; });
+      });
+      var alleM = el("div");
+      if (alleUitslag) { alleM.appendChild(alleUitslag); alleUitslag = null; }
+      if (zonder.length > 1) {
+        var alleKnop = el("button", { type: "button", klas: "knop knop-zacht", tekst: "Teken alle " + zonder.length + " ontbrekende platen" });
+        alleKnop.addEventListener("click", function () {
+          alleKnop.disabled = true; var i = 0, gelukt = 0, mislukt = [];
+          (function volgende() {
+            if (i >= zonder.length) {
+              alleUitslag = melding(mislukt.length ? "fout" : "ok", gelukt + " van de " + zonder.length + " platen getekend. Bekijk elke plaat goed en kies hem als hij klopt." + (mislukt.length ? " Niet gelukt: " + mislukt.join("; ") + "." : ""));
+              laadKandidaten().then(teken); return;
+            }
+            leeg(alleM); alleM.appendChild(melding("let", "Bezig met plaat " + (i + 1) + " van " + zonder.length + " (bladzijde " + (zonder[i] + 1) + "). Een plaat duurt één tot vier minuten. Laat dit venster open."));
+            post("/preek/" + p.id + "/plaat", { niveau: niveau, n: zonder[i] }).then(function () { gelukt++; }, function (e) { mislukt.push("bladzijde " + (zonder[i] + 1) + " (" + e.message + ")"); if (e.status === 429 || e.status === 401) i = zonder.length; }).then(function () { i++; volgende(); });
+          })();
+        });
+        vak.appendChild(el("div", { klas: "acties" }, [alleKnop]));
+      }
+      vak.appendChild(alleM);
       (kind.verhaal || []).forEach(function (blad, n) { vak.appendChild(bladVak(kind, blad, n)); });
     }
+    var alleUitslag = null;
     function bewaarKind(wijzig) {
       // Wijzig het kinderdeel in de huidige inhoud en sla de hele inhoud op als nieuwe versie.
       var werk = JSON.parse(JSON.stringify(p.inhoud));
@@ -426,7 +451,7 @@
         el("div", { klas: "acties" }, [
           el("button", { type: "button", klas: "knop knop-klein", tekst: "Tekst en storyboard opslaan", onclick: function () { leeg(m); bewaarKind(function (kk) { var b = kk.verhaal[n]; b.tekst = tekst.value; b.voorlees = voorlees.value; b.plaat = b.plaat || {}; Object.keys(velden).forEach(function (key) { b.plaat[key] = velden[key][1].value; }); b.plaat.referentie = refCb.checked; }).then(function () { m.appendChild(melding("ok", "Opgeslagen (opnieuw goedkeuren nodig vóór publicatie).")); ververs(); }, function (e) { m.appendChild(melding("fout", e.message)); }); } }),
           el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: pl.beeld_id ? "Teken opnieuw" : "Teken deze plaat", onclick: function () {
-            leeg(m); m.appendChild(melding("let", "Bezig met tekenen (ongeveer 10 seconden)…"));
+            leeg(m); m.appendChild(melding("let", "Bezig met tekenen: dit duurt één tot vier minuten. Laat dit venster open."));
             bewaarKind(function (kk) { var b = kk.verhaal[n]; b.plaat = b.plaat || {}; Object.keys(velden).forEach(function (key) { b.plaat[key] = velden[key][1].value; }); b.plaat.referentie = refCb.checked; })
               .then(function () { return post("/preek/" + p.id + "/plaat", { niveau: niveau, n: n, extra: extra.value }); })
               .then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); leeg(kandVak); toonKandidaten("blad", n, kandVak); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
@@ -567,14 +592,14 @@
     var plak = el("textarea", { klas: "groot", placeholder: "Plak hier het hele antwoord (JSON) van je eigen AI-assistent…" });
     return el("section", { klas: "bh-kaart" }, [
       el("h2", { tekst: "2. Uitwerking laten maken" }),
-      el("p", { klas: "hint", tekst: "Twee routes. A: Workers AI van Cloudflare (gratis tegoed, met dagbudget). B: kopieer de opdracht naar Claude of ChatGPT die je al gebruikt en plak het antwoord terug. In beide gevallen wordt het een concept dat jij controleert." }),
+      el("p", { klas: "hint", tekst: "Aanbevolen: kopieer de opdracht naar Claude of ChatGPT die je al gebruikt en plak het antwoord terug. Dat geeft een volledige uitwerking, met een storyboard bij elke bladzijde van het prentenboek. De ingebouwde Workers AI (gratis tegoed, met dagbudget) geeft alleen een snelle eerste opzet: korte kinderverhalen en vaak geen storyboards, dus veel nawerk. In beide gevallen wordt het een concept dat jij controleert." }),
       el("div", { klas: "acties" }, [
-        el("button", { type: "button", klas: "knop", tekst: "A. Genereer met Workers AI", onclick: function () {
-          leeg(m); m.appendChild(melding("let", "Bezig… dit kan een minuut duren."));
-          post("/preek/" + p.id + "/genereer").then(function (j) { leeg(m); m.appendChild(melding("ok", "Gegenereerd. Controleer alles hieronder.", (j.fouten || []).concat(j.waarschuwingen || []))); setTimeout(function () { preekOpnieuw(p.id); }, 900); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
-        } }),
-        el("button", { type: "button", klas: "knop knop-zacht", tekst: "B. Kopieer de opdracht", onclick: function () {
+        el("button", { type: "button", klas: "knop", tekst: "Kopieer de opdracht (aanbevolen)", onclick: function () {
           get("/preek/" + p.id + "/opdracht").then(function (j) { return navigator.clipboard.writeText(j.opdracht).then(function () { leeg(m); m.appendChild(melding("ok", "De opdracht (met de bron) staat op je klembord. Plak hem in je AI-assistent en plak het antwoord hieronder.")); }, function () { plak.value = j.opdracht; leeg(m); m.appendChild(melding("let", "Kopiëren lukte niet automatisch: de opdracht staat in het tekstvak. Selecteer en kopieer hem zelf.")); }); }, function (e) { m.appendChild(melding("fout", e.message)); });
+        } }),
+        el("button", { type: "button", klas: "knop knop-zacht", tekst: "Snelle opzet met Workers AI", onclick: function () {
+          leeg(m); m.appendChild(melding("let", "Bezig… dit duurt meestal twee tot drie minuten. Laat dit venster open."));
+          post("/preek/" + p.id + "/genereer").then(function (j) { leeg(m); m.appendChild(melding("ok", "Gegenereerd. Controleer alles hieronder.", (j.fouten || []).concat(j.waarschuwingen || []))); setTimeout(function () { preekOpnieuw(p.id); }, 900); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
         } }),
       ]),
       veld("Antwoord van je AI-assistent", plak),

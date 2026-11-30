@@ -55,8 +55,13 @@ af met een verantwoording (en, als het zo is, dat AI is gebruikt).
    opnieuw geprobeerd; is het dagbudget op, dan blijft wat klaar is in het tekstvak staan en gaat ‘Ga verder vanaf
    minuut N’ verder waar het stopte (zolang het venster open is). Code: `public/bijbelreis/gemeente/uitschrijven.js`,
    tests: `e2e/bijbelreis-uitschrijven.spec.ts`, `tests/gemeente-uitschrijven.test.ts`. **Bron opslaan.**
-3. **Uitwerking**: A. *Genereer met Workers AI*, of B. *Kopieer de opdracht* → plak in Claude/ChatGPT → plak het antwoord
-   terug → *Antwoord inlezen*. Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
+3. **Uitwerking**: aanbevolen is *Kopieer de opdracht* → plak in Claude/ChatGPT → plak het antwoord terug →
+   *Antwoord inlezen*. Dat geeft een volledige uitwerking met een storyboard bij elke bladzijde. *Snelle opzet met
+   Workers AI* werkt, maar levert te weinig voor publicatie (proef 30-11-2026: kinderverhalen van één zin per
+   bladzijde, lege storyboards, kleurplaatscènes overgenomen uit het voorbeeld in de opdracht; duur bijna drie
+   minuten). Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
+   **Platen:** per bladzijde *Teken deze plaat*, of in één keer *Teken alle ontbrekende platen* (na elkaar; een plaat
+   duurt één tot vier minuten, gemeten 30-11-2026). Er wordt niets vanzelf gekozen: elke plaat beoordeel en kies je zelf.
 4. **Controleren**: alle velden staan als formulier (of als JSON). Bekijk per groep met de knoppen *Bekijk: …* (je ziet als
    beheerder ook concepten). Opslaan met ‘Ik heb alles gecontroleerd’ → **Gecontroleerd**.
    **Controlelijst** (vaste 10 punten, kwaliteitsronde 29-11-2026): theologie, Bijbelverwijzingen en citaten, niets
