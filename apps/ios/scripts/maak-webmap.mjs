@@ -56,7 +56,9 @@ export const CSP_GEMEENTE = CSP.replace("img-src 'self' data: blob:", "img-src '
 //  wereld/wereld.js: het periodebestand wereld/perioden/<id>.json (eigen bestand; docs/bijbelreis-wereld/README.md).
 //  app-laag.js: de licentie van Leaflet uit de app zelf.
 //  gemeente/app.js: de openbare API van de gemeenteomgeving op https://bijbelreis.nl (lezen; kleurplaat insturen).
-const NETWERK = { "bijbelreis/app.js": 6, "bijbelreis/wereld/wereld.js": 1, "app/app-laag.js": 1, "bijbelreis/gemeente/app.js": 2 };
+//  gemeente/platen.js: de platen van het prentenboek, van dezelfde openbare API (alleen lezen). Ze worden helemaal
+//   opgehaald en gecontroleerd voordat ze in beeld komen (docs/gemeente/README.md §Illustraties).
+const NETWERK = { "bijbelreis/app.js": 6, "bijbelreis/wereld/wereld.js": 1, "app/app-laag.js": 1, "bijbelreis/gemeente/app.js": 2, "bijbelreis/gemeente/platen.js": 1 };
 const API_TOEGESTAAN = new Set(["bijbelreis/app.js:/api/aanvraag", "bijbelreis/gemeente/app.js:/api/g"]);
 // Adressen die niet in de app staan en (na de ouderpoort) naar bijbelreis.nl gaan. Een nieuw adres zonder bestemming laat
 // het script falen.

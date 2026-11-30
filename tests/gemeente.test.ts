@@ -6,6 +6,7 @@ import { createD1 } from "./d1-shim";
 import { behandelGemeente } from "../worker/gemeente/api";
 import { maakSleutelHash } from "../worker/gemeente/basis";
 import { schoonJpeg, heeftMetadata, beeldMaat } from "../worker/gemeente/beeld";
+import { controleerVariant, heelBeeld, webpMaat } from "../worker/gemeente/platen";
 import { reserveer, boek, BudgetOp } from "../worker/gemeente/ai";
 import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing, zuiverTaal } from "../worker/gemeente/inhoud";
 import { OPDRACHT } from "../worker/gemeente/opdracht";
@@ -317,37 +318,149 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: 99999 })).status).toBe(422);
   });
 
-  it("verkleinen: een plaat wordt vervangen door een kleinere JPEG van hetzelfde beeld (zelfde afmetingen, geen nieuwe versie)", async () => {
-    // Het beeldmodel levert een grote JPEG; hier nagebootst met veel beelddata.
-    const groot = (() => { const j = jpegMetExif(); const extra = new Uint8Array(j.length + 4000); extra.set(j.subarray(0, j.length - 2)); extra.fill(0x55, j.length - 2, extra.length - 2); extra.set([0xff, 0xd9], extra.length - 2); return extra; })();
-    env.AI = { run: async () => ({ image: b64(groot) }) };
+  // ---- illustraties: beschikbaarheid, snelle versies en de controle vóór publicatie (30-11-2026) ----
+  // Nagebootste bestanden met echte koppen: een JPEG van 1024 × 768 en WebP's (VP8X) in een opgegeven maat.
+  const jpeg = (breedte: number, hoogte: number, vulling = 2400): Uint8Array => {
+    const seg = (m: number, inhoud: number[]) => [0xff, m, ((inhoud.length + 2) >> 8) & 255, (inhoud.length + 2) & 255, ...inhoud];
+    return new Uint8Array([0xff, 0xd8, ...seg(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]), ...seg(0xdb, [0, ...new Array(64).fill(1)]),
+      ...seg(0xc0, [8, hoogte >> 8, hoogte & 255, breedte >> 8, breedte & 255, 1, 1, 0x11, 0]), ...seg(0xda, [1, 1, 0, 0, 0x3f, 0]), ...new Array(vulling).fill(0x55), 0xff, 0xd9]);
+  };
+  const webp = (breedte: number, hoogte: number, vulling = 700): Uint8Array => {
+    const le = (n: number, bytes: number) => Array.from({ length: bytes }, (_, i) => (n >> (8 * i)) & 255);
+    const t = (x: string) => Array.from(x, (c) => c.charCodeAt(0));
+    const inhoud = [...t("WEBP"), ...t("VP8X"), ...le(10, 4), 0, 0, 0, 0, ...le(breedte - 1, 3), ...le(hoogte - 1, 3), ...t("VP8 "), ...le(vulling, 4), ...new Array(vulling).fill(7)];
+    return new Uint8Array([...t("RIFF"), ...le(inhoud.length, 4), ...inhoud]);
+  };
+  const data = (b: Uint8Array, mime: string) => `data:${mime};base64,` + b64(b);
+  const zonder = async <T,>(f: () => Promise<T>) => { const c = cookie; cookie = ""; try { return await f(); } finally { cookie = c; } };
+
+  it("bestandscontrole: WebP-maten, afgekapte bestanden en verkeerde verhoudingen worden herkend", () => {
+    expect(webpMaat(webp(768, 576))).toEqual({ breedte: 768, hoogte: 576 });
+    expect(webpMaat(webp(768, 576).subarray(0, 300))).toBeNull(); // afgekapt: de lengte past niet meer bij de kop
+    expect(heelBeeld(jpeg(1024, 768))).toBe(true);
+    expect(heelBeeld(jpeg(1024, 768).subarray(0, 900))).toBe(false);
+    const orig = { breedte: 1024, hoogte: 768 };
+    expect(controleerVariant(webp(768, 576), 768, orig)).toMatchObject({ ok: true, formaat: "webp", mime: "image/webp" });
+    expect(controleerVariant(jpeg(1024, 768), 1024, orig)).toMatchObject({ ok: true, formaat: "jpeg" });
+    expect(controleerVariant(webp(700, 525), 768, orig).ok).toBe(false); // verkeerde breedte
+    expect(controleerVariant(webp(768, 500), 768, orig).ok).toBe(false); // andere verhouding
+    expect(controleerVariant(webp(768, 576).subarray(0, 600), 768, orig).ok).toBe(false); // onvolledig
+    expect(controleerVariant(webp(320, 240), 320, orig).ok).toBe(false); // breedte die niet gebruikt wordt
+    expect(controleerVariant(webp(768, 576, 500_000), 768, orig).ok).toBe(false); // te groot
+  });
+
+  it("illustraties volgen de preek: afgeschermd in concept, publiceren pas met snelle versies, daarna openbaar zonder aparte zichtbaarheid", async () => {
+    env.AI = { run: async () => ({ image: b64(jpeg(1024, 768)) }) };
     await inloggen();
-    const blad = { tekst: "Het is advent.", beeld: "kaars", plaat: { prompt: "A family at a table" } };
-    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [blad] } } } });
-    const t = await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "jong", n: 0 });
-    const beeldId = t.json!.id as number;
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    const blad = (t: string) => ({ tekst: t, beeld: "kaars", plaat: { beschrijving: "Een gezin aan tafel", prompt: "A family at a table" } });
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [blad("Eén."), blad("Twee.")] } } } });
+    const teken = async (n: number) => (await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "jong", n })).json!.id as number;
+    const a = await teken(0), b = await teken(1), kandidaat = await teken(1);
+    await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: a });
+    await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 1, id: b });
+    // Concept: ook een gekozen plaat is voor bezoekers afgeschermd; het beheer ziet hem wel (zonder openbare cache).
+    expect((await zonder(() => vraag("GET", `kleurplaat/${a}.jpg`))).status).toBe(404);
+    const eigen = await vraag("GET", `kleurplaat/${a}.jpg`);
+    expect(eigen.status).toBe(200);
+    expect(eigen.r.headers.get("Cache-Control")).toBe("private, no-store");
+    // Publiceren kan niet zolang de snelle versies ontbreken; de API zegt precies welke.
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    const geweigerd = await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" });
+    expect(geweigerd.status).toBe(409);
+    expect(geweigerd.json!.platen.ontbreekt).toEqual([{ id: a, breedte: 768, soort: "plaat" }, { id: a, breedte: 1024, soort: "plaat" }, { id: b, breedte: 768, soort: "plaat" }, { id: b, breedte: 1024, soort: "plaat" }]);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "ingepland", publiceer_op: nu + 3600 })).status).toBe(409);
+    // Varianten aanleveren: alleen heel, in de juiste maat, van een gebruikte illustratie en alleen door het beheer.
+    const stuur = (bron: number, breedte: number, beeld: Uint8Array, mime = "image/webp") => vraag("POST", `beheer/preek/${id}/variant`, { id: bron, breedte, beeld: data(beeld, mime) });
+    expect((await stuur(a, 768, webp(700, 525))).status).toBe(422);
+    expect((await stuur(a, 768, webp(768, 576).subarray(0, 600))).status).toBe(422);
+    expect((await stuur(kandidaat, 768, webp(768, 576))).status).toBe(422); // niet gekozen: geen variant nodig
+    expect((await stuur(a, 320, webp(320, 240))).status).toBe(422);
+    expect((await zonder(() => stuur(a, 768, webp(768, 576)))).status).toBe(401);
     const versie = (await vraag("GET", `beheer/preek/${id}`)).json!.preek.versie;
-    const klein = jpegMetExif();
-    expect(beeldMaat(groot)).toEqual({ breedte: 400, hoogte: 300 });
-    // Andere afmetingen, geen JPEG, of een plaat van een andere preek: geweigerd.
-    const anders = jpegMetExif(); anders[anders.indexOf(0xc0, 100) + 6] = 0x02;
-    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: "data:image/jpeg;base64," + b64(anders) })).status).toBe(422);
-    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: b64(new Uint8Array(400).fill(1)) })).status).toBe(422);
-    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: 99999, beeld: b64(klein) })).status).toBe(422);
-    // Zonder beheer: niet toegestaan.
-    const bewaard = cookie; cookie = "";
-    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: b64(klein) })).status).toBe(401);
-    cookie = bewaard;
-    const v = await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: "data:image/jpeg;base64," + b64(klein) });
-    expect(v.status).toBe(200);
-    expect(v.json!.gewijzigd).toBe(true);
-    expect(v.json!.grootte).toBeLessThan(groot.length);
-    const lijst = (await vraag("GET", `beheer/preek/${id}/platen`)).json!.platen as { id: number; grootte: number }[];
-    expect(lijst.find((x) => x.id === beeldId)!.grootte).toBe(v.json!.grootte);
-    // Geen nieuwe inhoudsversie: verkleinen verandert het beeld niet en vraagt geen nieuwe goedkeuring.
-    expect((await vraag("GET", `beheer/preek/${id}`)).json!.preek.versie).toBe(versie);
-    // Nog een keer is niet kleiner genoeg: niets gewijzigd.
-    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: b64(klein) })).json!.gewijzigd).toBe(false);
+    const v768 = (await stuur(a, 768, webp(768, 576))).json!;
+    expect(v768).toMatchObject({ ok: true, formaat: "webp", breedte: 768, hoogte: 576 });
+    await stuur(a, 1024, webp(1024, 768));
+    await stuur(b, 768, jpeg(768, 576), "image/jpeg"); // een browser die geen WebP kan maken (Safari) levert JPEG
+    await stuur(b, 1024, jpeg(1024, 768), "image/jpeg");
+    // Een variant is geen inhoudswijziging: geen nieuwe versie en geen nieuwe goedkeuring.
+    const na = (await vraag("GET", `beheer/preek/${id}`)).json!.preek;
+    expect(na.versie).toBe(versie);
+    expect(na.status).toBe("goedgekeurd");
+    const lijst = (await vraag("GET", `beheer/preek/${id}/platen`)).json!;
+    expect(lijst.controle).toMatchObject({ problemen: [], ontbreekt: [], aantal: 2 });
+    expect(lijst.varianten[a].map((x: { b: number; f: string }) => `${x.b}${x.f}`)).toEqual(["768webp", "1024webp"]);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(200);
+    // Gepubliceerd: origineel en varianten zijn openbaar, met een cache van een jaar (het adres is versiegebonden).
+    const pub = await zonder(() => vraag("GET", `kleurplaat/${a}.jpg`));
+    expect(pub.status).toBe(200);
+    expect(pub.r.headers.get("Cache-Control")).toBe("public, max-age=31536000, s-maxage=604800, immutable");
+    expect(pub.r.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    const snel = await zonder(() => vraag("GET", `kleurplaat/${v768.id}.webp`));
+    expect(snel.status).toBe(200);
+    expect(snel.r.headers.get("Content-Type")).toBe("image/webp");
+    expect(Number(snel.r.headers.get("Content-Length"))).toBe(webp(768, 576).length);
+    expect(new Uint8Array(await snel.r.arrayBuffer()).length).toBe(webp(768, 576).length);
+    expect((await zonder(() => vraag("GET", `kleurplaat/${kandidaat}.jpg`))).status).toBe(404); // kandidaat blijft afgeschermd
+    const preek = (await zonder(() => vraag("GET", "preek/2026-11-29-ochtend"))).json!.preek;
+    expect(Object.keys(preek.beelden).sort()).toEqual([String(a), String(b)].sort());
+    expect(preek.beelden[a]).toEqual([{ id: v768.id, b: 768, f: "webp", g: webp(768, 576).length }, expect.objectContaining({ b: 1024, f: "webp" })]);
+    // Geen aparte zichtbaarheid: een illustratie van een preek is niet los te verbergen of te verwijderen.
+    expect((await vraag("POST", `beheer/kleurplaat/${a}`, { actie: "verbergen" })).status).toBe(409);
+    expect((await vraag("POST", `beheer/kleurplaat/${a}`, { actie: "verwijderen" })).status).toBe(409);
+    expect((await zonder(() => vraag("GET", `kleurplaat/${a}.jpg`))).status).toBe(200);
+    expect((await vraag("GET", "beheer/kleurplaten")).json!.kleurplaten).toEqual([]);
+    // Vervangen: de nieuwe plaat komt met de nieuwe publicatie; tot dan blijft de vorige staan.
+    const nieuw = await teken(0);
+    await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: nieuw });
+    expect((await zonder(() => vraag("GET", `kleurplaat/${nieuw}.jpg`))).status).toBe(404);
+    expect((await zonder(() => vraag("GET", `kleurplaat/${a}.jpg`))).status).toBe(200);
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(409); // de nieuwe plaat mist nog snelle versies
+    const n768 = (await stuur(nieuw, 768, webp(768, 576))).json!.id as number;
+    await stuur(nieuw, 1024, webp(1024, 768));
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(200);
+    expect((await zonder(() => vraag("GET", `kleurplaat/${n768}.webp`))).status).toBe(200); // direct beschikbaar, op een nieuw adres
+    expect((await zonder(() => vraag("GET", `kleurplaat/${a}.jpg`))).status).toBe(404); // de vervangen plaat is niet meer openbaar
+    expect((await zonder(() => vraag("GET", `kleurplaat/${v768.id}.webp`))).status).toBe(404); // en haar snelle versies zijn opgeruimd
+    expect((await zonder(() => vraag("GET", "preek/2026-11-29-ochtend"))).json!.preek.beelden[nieuw]).toHaveLength(2);
+    // Intrekken: alles weer afgeschermd.
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "ingetrokken" });
+    expect((await zonder(() => vraag("GET", `kleurplaat/${n768}.webp`))).status).toBe(404);
+    expect((await zonder(() => vraag("GET", `kleurplaat/${nieuw}.jpg`))).status).toBe(404);
+  });
+
+  it("een prentenboek met een bladzijde zonder plaat of een beschadigde plaat kan niet gepubliceerd worden", async () => {
+    env.AI = { run: async () => ({ image: b64(jpeg(1024, 768)) }) };
+    await inloggen();
+    const blad = (t: string) => ({ tekst: t, beeld: "kaars", plaat: { prompt: "A family at a table" } });
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { oud: { titel: "Proef", verhaal: [blad("Eén."), blad("Twee.")] } } } });
+    const a = (await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "oud", n: 0 })).json!.id as number;
+    await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "oud", n: 0, id: a });
+    for (const breedte of [768, 1024]) await vraag("POST", `beheer/preek/${id}/variant`, { id: a, breedte, beeld: data(webp(breedte, breedte * 0.75), "image/webp") });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    const r = await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" });
+    expect(r.status).toBe(409);
+    expect(r.json!.platen.problemen).toEqual(["Prentenboek 8–11 jaar, bladzijde 2: er is nog geen plaat gekozen."]);
+    // Een plaat die onvolledig is opgeslagen (hier: het einde ontbreekt) houdt publicatie ook tegen.
+    const b = (await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "oud", n: 1 })).json!.id as number;
+    await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "oud", n: 1, id: b });
+    for (const breedte of [768, 1024]) await vraag("POST", `beheer/preek/${id}/variant`, { id: b, breedte, beeld: data(webp(breedte, breedte * 0.75), "image/webp") });
+    await env.GDB.prepare("UPDATE gm_kleurplaat SET beeld = ?1 WHERE id = ?2").bind(jpeg(1024, 768).subarray(0, 1500), b).run();
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    const r2 = await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" });
+    expect(r2.status).toBe(409);
+    expect(r2.json!.platen.problemen).toEqual([`Prentenboek 8–11 jaar, bladzijde 2: de illustratie (#${b}) is onvolledig opgeslagen. Teken deze opnieuw.`]);
+  });
+
+  it("een prentenboek zonder getekende platen (alleen de eigen tekenset) mag gepubliceerd worden", async () => {
+    await inloggen();
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [{ tekst: "Het is advent.", beeld: "kaars" }] } } } });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(200);
   });
 
   it("kleurplaatscène: staande lijntekening met vaste regels, kiezen zet hem in de inhoud (zichtbaar pas na publicatie)", async () => {
@@ -356,7 +469,7 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
       run: async (_model: string, input: any) => {
         const f = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
         vormen.push(`${f.get("width")}x${f.get("height")}|${f.get("prompt")}`);
-        return { image: b64(jpegMetExif()) };
+        return { image: b64(jpeg(864, 1088)) };
       },
     };
     await inloggen();
@@ -375,8 +488,18 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect(k.status).toBe(200);
     const p = await vraag("GET", `beheer/preek/${id}`);
     expect(p.json!.preek.inhoud.kleurplaat.scenes[0].beeld_id).toBe(t.json!.id);
-    // Een gekozen beeld krijgt CORS (de app zet het in een canvas om naar zuiver zwart-wit).
-    const b = await vraag("GET", `kleurplaat/${t.json!.id}.jpg`);
+    // Vóór publicatie ziet alleen het beheer de gekozen kleurplaat.
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    expect((await zonder(() => vraag("GET", `kleurplaat/${t.json!.id}.jpg`))).status).toBe(404);
+    expect((await vraag("GET", `kleurplaat/${t.json!.id}.jpg`)).status).toBe(200);
+    // Publiceren vraagt het kleine voorbeeld voor de keuzelijst (432 breed).
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).json!.platen.ontbreekt).toEqual([{ id: t.json!.id, breedte: 432, soort: "kleurplaat" }]);
+    expect((await vraag("POST", `beheer/preek/${id}/variant`, { id: t.json!.id, breedte: 432, beeld: data(webp(432, 544), "image/webp") })).status).toBe(200);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(200);
+    // Een gepubliceerd beeld krijgt CORS (de app zet het in een canvas om naar zuiver zwart-wit).
+    const b = await zonder(() => vraag("GET", `kleurplaat/${t.json!.id}.jpg`));
     expect(b.status).toBe(200);
     expect(b.r.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });

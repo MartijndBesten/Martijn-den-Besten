@@ -129,6 +129,9 @@
     stem: function () { return stem; },
     lezer: function (delen, opties) { return kan ? new Lezer(delen, opties) : null; },
     stop: stopAlles,
-    registreer: function (a) { spelers.push(a); },
+    registreer: function (a) { if (spelers.indexOf(a) < 0) spelers.push(a); },
+    // Binnen een tik aanroepen als het voorlezen pas later begint (bijvoorbeeld als de plaat geladen is): iOS laat de
+    // stem alleen toe als de eerste uiting in een tik is gestart. Een lege, onhoorbare uiting is daarvoor genoeg.
+    ontgrendel: function () { if (!kan) return; try { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "nl-NL"; synth.speak(u); } catch (e) { /* geen stem */ } },
   };
 })();

@@ -204,3 +204,111 @@ describe("sfeerbeeld bovenaan de startpagina (heldbeeld.js)", () => {
     expect(w.GM.heldbeeld("advent", 1)).toMatch(/prefers-reduced-motion:reduce\)\{\.hb-tw\{animation:none\}/);
   });
 });
+
+// Platen van het prentenboek (platen.js): een plaat komt alleen in beeld als het hele bestand binnen is. Dit bewaakt de
+// fout van 29–30 november 2026 (alleen de bovenste strook te zien na een trage of afgebroken verbinding).
+describe("platen laden: nooit een halve plaat (platen.js)", () => {
+  const jpeg = (n = 3000) => { const b = new Uint8Array(n).fill(0x55); b.set([0xff, 0xd8, 0xff, 0xe0]); b.set([0xff, 0xd9], n - 2); return b; };
+  const webp = (n = 3000) => { const b = new Uint8Array(n).fill(7); b.set([0x52, 0x49, 0x46, 0x46, (n - 8) & 255, ((n - 8) >> 8) & 255, 0, 0, 0x57, 0x45, 0x42, 0x50]); return b; };
+  const adres = (pad: string) => "https://bijbelreis.nl/api/g/sionkerk" + pad;
+  const varianten = [{ id: 102, b: 1024, f: "webp", g: 120000 }, { id: 101, b: 768, f: "webp", g: 80000 }, { id: 103, b: 768, f: "jpeg", g: 95000 }];
+
+  /** Een pagina met platen.js en een nagebootst netwerk: `antwoord(url, n)` geeft per aanvraag { status?, bytes, lengte? }. */
+  function pagina(antwoord: (url: string, n: number) => { status?: number; bytes?: Uint8Array; lengte?: number } | "weg", kanWebp = true) {
+    const dom = new JSDOM("<!doctype html><html><body></body></html>", { runScripts: "outside-only", url: "https://bijbelreis.nl/sionkerk" });
+    const w = dom.window as any;
+    const vragen: string[] = [];
+    w.fetch = (url: string) => {
+      vragen.push(url);
+      const a = antwoord(url, vragen.filter((x) => x === url).length);
+      if (a === "weg") return Promise.reject(new TypeError("Failed to fetch"));
+      const status = a.status ?? 200, bytes = a.bytes ?? new Uint8Array(0);
+      return Promise.resolve({
+        ok: status >= 200 && status < 300, status,
+        headers: { get: (k: string) => (k === "Content-Length" ? String(a.lengte ?? bytes.length) : k === "Content-Type" ? (bytes[0] === 0x52 ? "image/webp" : "image/jpeg") : null) },
+        arrayBuffer: () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
+      });
+    };
+    // Een <img> die ‘laadt’ zoals een browser: het WebP-proefbeeld naar keuze, een blob altijd (de bytes zijn dan al gecontroleerd).
+    w.Image = class { onload: null | (() => void) = null; onerror: null | (() => void) = null; width = 0; naturalWidth = 0; _s = "";
+      set src(v: string) { this._s = v; const goed = v.startsWith("blob:") || kanWebp; setTimeout(() => { if (goed) { this.width = v.startsWith("data:") ? 1 : 1024; this.naturalWidth = this.width; this.onload && this.onload(); } else this.onerror && this.onerror(); }, 0); }
+      get src() { return this._s; }
+    };
+    let blobs = 0;
+    w.URL.createObjectURL = () => `blob:https://bijbelreis.nl/${++blobs}`;
+    w.URL.revokeObjectURL = () => {};
+    w.eval(readFileSync("public/bijbelreis/gemeente/platen.js", "utf8"));
+    Object.assign(w.GM.platen.instellingen, { pauzes: [0, 1, 1, 1], wachttijd: 2000 });
+    const laad = (extra: Record<string, unknown> = {}) => w.GM.platen.laad({ id: 55, varianten, alt: "Johannes bij de Jordaan", nodig: 700, voorrang: true, adres, app: false, ...extra });
+    return { P: w.GM.platen, vragen, laad };
+  }
+  const kort = (u: string) => u.replace(/.*\/kleurplaat\//, "");
+
+  it("herkent een volledig bestand en een afgekapt bestand (JPEG, WebP, PNG; ook als de lengte niet klopt)", () => {
+    const { P } = pagina(() => ({ bytes: jpeg() }));
+    expect(P.heel(jpeg(), 3000)).toBe(true);
+    expect(P.heel(jpeg(), 0)).toBe(true);
+    expect(P.heel(jpeg().subarray(0, 1200), 0)).toBe(false); // het einde ontbreekt: de strook die bleef staan
+    expect(P.heel(jpeg(), 5000)).toBe(false); // minder bytes ontvangen dan de server aankondigde
+    expect(P.heel(webp(), 3000)).toBe(true);
+    expect(P.heel(webp().subarray(0, 1200), 0)).toBe(false);
+    expect(P.heel(new Uint8Array(3000), 3000)).toBe(false);
+  });
+
+  it("kiest de snelle versie die bij het scherm past, WebP als dat kan, en houdt het origineel als terugval", () => {
+    const { P } = pagina(() => ({ bytes: jpeg() }));
+    const urls = (nodig: number, w: boolean, v = varianten) => P.bronnen(55, v, nodig, w, adres).map((x: { url: string }) => kort(x.url));
+    expect(urls(700, true)).toEqual(["101.webp", "55.jpg"]); // telefoon
+    expect(urls(1500, true)).toEqual(["102.webp", "55.jpg"]); // tablet, desktop
+    expect(urls(700, false)).toEqual(["103.jpg", "55.jpg"]); // browser zonder WebP
+    expect(urls(700, true, [])).toEqual(["55.jpg"]); // nog geen snelle versies
+  });
+
+  it("probeert het opnieuw na een afgebroken download en toont pas een volledige plaat", async () => {
+    const p = pagina((_url, n) => (n <= 2 ? { bytes: webp().subarray(0, 1200), lengte: 3000 } : { bytes: webp() }));
+    const r = await p.laad();
+    expect(r.url).toMatch(/^blob:/);
+    expect(r.img.alt).toBe("Johannes bij de Jordaan");
+    expect(p.vragen.map(kort)).toEqual(["101.webp", "101.webp", "101.webp"]);
+  });
+
+  it("geeft na vier mislukte pogingen een fout (de laatste poging met het origineel), nooit een half beeld", async () => {
+    const p = pagina(() => ({ bytes: jpeg().subarray(0, 1200), lengte: 3000 }));
+    await expect(p.laad()).rejects.toThrow("onvolledig");
+    expect(p.vragen.map(kort)).toEqual(["101.webp", "101.webp", "101.webp", "55.jpg"]);
+    const zonderNet = pagina(() => "weg");
+    await expect(zonderNet.laad()).rejects.toThrow();
+    expect(zonderNet.vragen).toHaveLength(4);
+  });
+
+  it("valt meteen terug op het origineel als de snelle versie niet bestaat of niet te tonen is", async () => {
+    const weg = pagina((url) => (/101\.webp/.test(url) ? { status: 404 } : { bytes: jpeg() }));
+    await weg.laad();
+    expect(weg.vragen.map(kort)).toEqual(["101.webp", "55.jpg"]);
+    // Een toestel zonder WebP krijgt de JPEG-variant.
+    const oud = pagina(() => ({ bytes: jpeg() }), false);
+    await oud.laad();
+    expect(oud.vragen.map(kort)).toEqual(["103.jpg"]);
+  });
+
+  it("het prentenboek zet geen <img> met een netwerkadres in de pagina en wacht met voorlezen op de plaat", () => {
+    const app = readFileSync("public/bijbelreis/gemeente/app.js", "utf8");
+    const boek = app.slice(app.indexOf("function prentenboek("), app.indexOf("function kinderen("));
+    expect(boek.length).toBeGreaterThan(2000);
+    expect(boek).toContain("GM.platen.laad(");
+    expect(boek).not.toMatch(/el\("img"/); // platen komen alleen via platen.js (volledig en gedecodeerd) in beeld
+    expect(boek).not.toContain("data-src");
+    expect(boek).toMatch(/plaatKlaar\(n\)\.then\(naTekenen\)\.then\(begin/); // voorlezen begint na de plaat
+    expect(boek).toMatch(/plaatKlaar\(n \+ 1\)\.then/); // doorbladeren pas als de volgende plaat klaarstaat
+    const html = readFileSync("public/bijbelreis/gemeente/index.html", "utf8");
+    expect(html.indexOf("gemeente/platen.js")).toBeGreaterThan(0);
+    expect(html.indexOf("gemeente/platen.js")).toBeLessThan(html.indexOf("gemeente/app.js"));
+  });
+
+  it("stopt met proberen als het boek gesloten is", async () => {
+    let dicht = false;
+    const p = pagina(() => { dicht = true; return { bytes: jpeg().subarray(0, 1200), lengte: 3000 }; });
+    await expect(p.laad({ gestopt: () => dicht })).rejects.toThrow();
+    expect(p.vragen).toHaveLength(1);
+  });
+});
