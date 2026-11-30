@@ -80,6 +80,7 @@ Geldt voor website, app, beheer en alle (automatisch) gegenereerde teksten:
 - **Altijd ‘Heere’, nooit ‘Here’** (besluit Martijn 30-11-2026). Verder: ‘daarom wordt’, ‘is getrouwd met’, ‘Hij vergeeft
   zonden’, ‘gevangenzetten’ en verwanten aaneen (taalregel in de AI-opdracht). ‘Here’ wordt na genereren automatisch
   ‘Heere’ (niet in de Engelse opdrachten aan het beeldmodel); bij handmatige tekst waarschuwt het beheer.
+- **‘Jezus’ in het verhaal voor 8–11** mag blijven (besluit Martijn 30-11-2026); niet omzetten naar ‘de Heere Jezus’.
 
 Borging: regel 12 in de AI-opdracht (`worker/gemeente/opdracht.ts`), automatische vervanging plus melding na genereren
 (`zuiverTaal` in `worker/gemeente/inhoud.ts`), een waarschuwing in het beheer bij handmatige tekst (`controleerInhoud`),
