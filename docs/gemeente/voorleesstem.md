@@ -5,8 +5,16 @@ vooraf gegenereerd en opgeslagen (één audiobestand per bladzijde), met een lui
 te vergelijken. **Martijn kiest eerst de stem; daarna wordt die structureel doorgevoerd.** Geen nieuwe kosten zonder
 akkoord.
 
-**Stand 30-11-2026:** onderzoek gedaan, route gekozen, omvang en kosten berekend. **Nog niets gegenereerd:** elke
-bruikbare stem kost geld of vraagt een nieuw account. Wacht op kostenakkoord (zie ‘Wat er nodig is’).
+**Stand 30-11-2026 (avond):** Martijn is akkoord met ElevenLabs via Cloudflare en een eenmalig starttegoed van $10;
+hij luistert eerst en kiest zelf. **Luisterstudio gebouwd** (beheer → tab Luisterstudio, `worker/gemeente/stem.ts`,
+commit e4ff55f): kandidaten in volgorde van voorkeur (Ruth, Melanie, Jennifer uit de Nederlandse bibliotheek — werken
+alleen als AI Gateway ze kent —, daarna de standaardstemmen Sarah, Matilda, Alice, Laura, Lily via het meertalige
+model v3); de studio maakt fragmenten tot er vijf werken. Elk fragment wordt teruggeluisterd met whisper (welke woorden
+kwamen niet terug), kosten worden in dollar geboekt en begrensd door een maandbudget ($3, instelbaar). Uitspraakregels
+(bijv. Bijbelverwijzingen voluit) in `uitspraak.ts`, eigen regels in het beheer. Na de keuze spreekt de automatische
+verwerking elke bladzijde in (`audio_id`, zelfde plek als eigen opnamen); Safari krijgt de audio in delen (HTTP 206).
+**Nog niets gegenereerd:** wacht op de uitrol en op het tegoed. Niet getest tegen de echte dienst (zonder tegoed
+geeft AI Gateway een fout): de stem-ID's en de vorm van het antwoord zijn pas zeker na de eerste fragmenten.
 
 ## Uitgangssituatie
 
@@ -104,7 +112,9 @@ Advent, wederkomst, gerechtigheid.*
 
 ## Wat er nodig is
 
-- **Kostenakkoord van Martijn** en eenmalig tegoed laden in het Cloudflare-account (dashboard → AI → AI Gateway →
-  tegoed laden). Met $10 is de luisterstudio en ruim vier maanden voorlezen gedekt.
+- ~~Kostenakkoord van Martijn~~ (gegeven 30-11). **Tegoed laden:** dash.cloudflare.com → AI → AI Gateway → kaart
+  ‘Credits Available’ → Manage → (zo nodig eerst bij Billing een credit- of debitcard toevoegen; geen prepaid, PayPal
+  of Apple Pay) → Top-up credits → $10 → bevestigen (5% toeslag: $10,50). Auto top-up uit laten. Vereist dat de gateway
+  ‘default’ authenticatie aan heeft; zo niet, dan meldt de studio dat met uitleg.
 - Daarna: de luisterstudio vullen (vijf stemmen), Martijn kiest, en de gekozen stem met instellingen en
   uitspraakregels wordt hier vastgelegd.
