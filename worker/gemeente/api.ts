@@ -15,7 +15,7 @@ import {
   begrens, bezoeker, controleerSleutel, fout, haalKerk, hmacHex, json, leesCookie, leesJson, log, maakSleutelHash, sha256Hex, STANDAARD,
   vanB64, willekeurig, blobBytes, type GmEnv, type Instellingen, type Kerk,
 } from "./basis";
-import { schoonJpeg } from "./beeld";
+import { beeldMaat, schoonJpeg } from "./beeld";
 import { CONTROLEPUNTEN, controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
 import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
 import { zuiverCitaten } from "./hsv";
@@ -695,6 +695,35 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       const status = await bewaarInhoud(db, p, inhoud, `plaat gekozen: ${niveau} ${body.referentie === true ? "personages" : `bladzijde ${Number(body.n) + 1}`} #${beeldId}`, nu);
       await log(db, kerk.slug, "plaat gekozen", `${p.slug} ${niveau} #${beeldId}`);
       return json({ ok: true, status });
+    }
+
+    // Een plaat of kleurplaat vervangen door een kleinere JPEG van precies hetzelfde beeld. Het beeldmodel levert
+    // JPEG's van maximale kwaliteit (± 600 kB per plaat); de beheerpagina maakt er in de browser een versie van
+    // ± 150–250 kB van en stuurt die hierheen. Alleen een geldige JPEG met dezelfde afmetingen die echt kleiner is.
+    if (actie === "verklein" && methode === "POST") {
+      const body = await leesJson(request, 2_700_000);
+      if (body instanceof Response) return body;
+      const beeldId = Number(body.id);
+      const rij = await db.prepare("SELECT id, beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3 AND soort = 'prent'").bind(kerk.slug, beeldId, p.id).first<{ id: number; beeld: ArrayBuffer }>();
+      if (!rij) return fout("Deze plaat hoort niet bij deze preek.", 422);
+      const ruw = typeof body.beeld === "string" ? vanB64(body.beeld) : null;
+      if (!ruw) return fout("Geen geldige afbeelding ontvangen.", 422);
+      const nieuw = schoonJpeg(ruw);
+      if (!nieuw.ok) return fout(nieuw.reden, 422);
+      const oud = blobBytes(rij.beeld);
+      const maat = beeldMaat(oud);
+      if (!maat) return fout("De huidige plaat heeft een onbekend formaat.", 422);
+      if (maat.breedte !== nieuw.breedte || maat.hoogte !== nieuw.hoogte) return fout("De verkleinde plaat heeft andere afmetingen.", 422);
+      if (nieuw.bytes.length > oud.length * 0.9) return json({ ok: true, gewijzigd: false, grootte: oud.length });
+      await db.prepare("UPDATE gm_kleurplaat SET beeld = ?3, mime = 'image/jpeg' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, beeldId, nieuw.bytes).run();
+      await log(db, kerk.slug, "plaat verkleind", `${p.slug} #${beeldId} ${Math.round(oud.length / 1024)} → ${Math.round(nieuw.bytes.length / 1024)} kB`);
+      // Oude versie uit de cache van dit datacenter (zie bijbelreis-app.ts); elders verloopt hij vanzelf (zelfde beeld).
+      if (typeof caches !== "undefined") {
+        const c = (caches as unknown as { default: Cache }).default;
+        const basis = new URL(request.url).origin + `/api/g/${kerk.slug}/kleurplaat/${beeldId}`;
+        await Promise.all([".jpg", ".png"].map((x) => c.delete(new Request(basis + x)).catch(() => false)));
+      }
+      return json({ ok: true, gewijzigd: true, was: oud.length, grootte: nieuw.bytes.length });
     }
 
     if (actie === "verwijder" && methode === "POST") {

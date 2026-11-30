@@ -139,6 +139,23 @@ Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, 
 - **Zelf maken** blijft als tweede keuze: kernwoorden (tot 24) als knoppen, getekend met de eigen tekenset (gratis,
   werkt altijd, ook zonder AI). Nieuwe motieven: zandloper (tijd) en boekrol (brief).
 
+## Platen snel laden (feedback Martijn, 30-11-2026: ‘de eerste afbeelding laadt steeds slecht’)
+
+Oorzaak (gemeten op een gesimuleerde telefoonverbinding van 12 Mbit/s): alle zes platen van het prentenboek werden
+tegelijk opgehaald (`loading="lazy"` werkt niet, want alle bladzijden liggen op dezelfde plek) en elke plaat was een JPEG
+van maximale kwaliteit uit het beeldmodel (± 600 kB, uit D1 in ± 1 s). De eerste plaat verscheen pas na ± 6 s.
+
+- **Volgorde** (`prentenboek()` in `app.js`): eerst de zichtbare plaat (`fetchpriority="high"`), daarna op de achtergrond
+  de volgende, steeds één tegelijk. Wie doorbladert naar een plaat die nog niet binnen is, krijgt die meteen. Bij
+  afdrukken worden alle platen opgehaald.
+- **Cache** (`worker/bijbelreis-app.ts`): openbare beelden (`/api/g/<kerk>/kleurplaat/<id>.jpg`, status actief, zonder
+  `?v=`) komen uit de Cloudflare-cache van het datacenter. De bytes van een beeld-id veranderen niet, behalve bij
+  verkleinen (zelfde beeld); dan wordt de cache van dat datacenter gewist en verloopt hij elders binnen 24 uur.
+- **Verkleinen** (`POST beheer/preek/<id>/verklein`): bij het openen van een preek in het beheer en na elke nieuwe
+  tekening maakt de beheerpagina van platen boven 320 kB een kleinere JPEG (platen kwaliteit 0,86, kleurplaten 0,92 voor
+  het afdrukken; ± 150–250 kB). De server accepteert alleen een geldige JPEG met dezelfde afmetingen die minstens 10 %
+  kleiner is. Geen nieuwe inhoudsversie en geen nieuwe goedkeuring; het logboek noemt ‘plaat verkleind’.
+
 ## Kosten
 
 - Hosting, Worker, D1: binnen het bestaande Cloudflare-account (Workers Paid). Geen nieuwe diensten.

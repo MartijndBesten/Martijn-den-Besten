@@ -109,7 +109,20 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
         const cors = app ? { "Access-Control-Allow-Origin": "capacitor://localhost", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Voorbeeld", "Access-Control-Max-Age": "86400", Vary: "Origin" } : null;
         if (request.method === "OPTIONS") return new Response(null, { status: cors ? 204 : 405, headers: cors ?? { Allow: "GET, POST" } });
         try {
-          const r = await behandelGemeente(request, env ?? {}, ga[1], ga[2], Math.floor(Date.now() / 1000));
+          // Openbare beelden (platen, kleurplaten) uit de Cloudflare-cache van het datacenter: de bytes van een beeld-id
+          // veranderen niet en komen anders bij elke aanvraag uit D1 (± 1 s). Alleen wat de API zelf ‘public’ noemt
+          // (status actief) wordt bewaard; voorvertoningen (?v=) en kandidaten nooit.
+          const cache = request.method === "GET" && /^kleurplaat\/\d+\.(?:jpg|png)$/.test(ga[2]) && !url.search && typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : null;
+          const sleutel = cache ? new Request(ORIGIN + url.pathname) : null;
+          let r = cache && sleutel ? await cache.match(sleutel).catch(() => undefined) : undefined;
+          if (!r) {
+            r = await behandelGemeente(request, env ?? {}, ga[1], ga[2], Math.floor(Date.now() / 1000));
+            if (cache && sleutel && r.status === 200 && (r.headers.get("Cache-Control") ?? "").startsWith("public")) {
+              const kopie = r.clone();
+              const bewaar = cache.put(sleutel, kopie).catch(() => undefined);
+              if (ctx?.waitUntil) ctx.waitUntil(bewaar);
+            }
+          }
           if (!cors) return r;
           const h = new Headers(r.headers);
           for (const [k, v] of Object.entries(cors)) h.set(k, v);

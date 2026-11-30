@@ -574,10 +574,29 @@
     var leesMee = lees("pb-lees") === "1";
     var boek = el("div", { klas: "prentenboek" + (leesMee ? " met-tekst" : ""), role: "region", "aria-roledescription": "prentenboek", "aria-label": opties.titel || "Het verhaal" });
     var bladen = el("div", { klas: "pb-bladen" });
+    // Platen één voor één laden: eerst de zichtbare (met voorrang), daarna op de achtergrond de volgende, steeds één
+    // tegelijk. ‘loading=lazy’ helpt hier niet: alle bladzijden liggen op dezelfde plek, dus de browser haalde alle
+    // platen tegelijk op en de eerste verscheen pas als alles binnen was. Bladert iemand naar een plaat die nog niet
+    // geladen is, dan begint die meteen.
+    var platen = [], laadt = null;
+    function laadPlaat(k) { var im = platen[k]; if (im && !im.getAttribute("src")) im.setAttribute("src", im.getAttribute("data-src")); }
+    function laadVolgende() {
+      if (laadt) return;
+      for (var d = 0; d < delen.length; d++) {
+        var im = platen[(i + d) % delen.length];
+        if (!im || im.getAttribute("src")) continue;
+        laadt = im;
+        var klaar = function () { laadt = null; laadVolgende(); };
+        im.addEventListener("load", klaar, { once: true }); im.addEventListener("error", klaar, { once: true });
+        im.setAttribute("src", im.getAttribute("data-src"));
+        return;
+      }
+    }
+    function laadVanaf(k) { if (laadt) laadPlaat(k); laadVolgende(); }
     delen.forEach(function (deel, n) {
       var plaat = deel.plaat || {};
       var bd = el("div", { klas: "pb-plaat" });
-      if (plaat.beeld_id) bd.appendChild(el("img", { src: beeld("/kleurplaat/" + plaat.beeld_id + ".jpg"), alt: plaat.alt || "", loading: n ? "lazy" : "eager", decoding: "async", width: "1024", height: "768" }));
+      if (plaat.beeld_id) bd.appendChild((platen[n] = el("img", { "data-src": beeld("/kleurplaat/" + plaat.beeld_id + ".jpg"), alt: plaat.alt || "", decoding: "async", fetchpriority: n ? "low" : "high", width: "1024", height: "768" })));
       else bd.innerHTML = GM.teken.plaat(deel.beeld || "sterren", { breedte: 800, hoogte: 600, kaarsen: 1, label: plaat.alt || "Plaat bij het verhaal" });
       bladen.appendChild(el("figure", { klas: "pb-blad", "aria-hidden": n ? "true" : "false", "data-n": n }, [bd, el("figcaption", { klas: "pb-tekst" }, [el("p", { tekst: deel.tekst })])]));
     });
@@ -626,6 +645,7 @@
       [].forEach.call(bladen.children, function (b, k) { b.classList.toggle("nu", k === i); b.classList.toggle("voor", k < i); b.setAttribute("aria-hidden", String(k !== i)); });
       [].forEach.call(stippen.children, function (st, k) { st.classList.toggle("nu", k === i); });
       vorige.disabled = i === 0; volgende.disabled = i === delen.length - 1;
+      laadVanaf(i);
       status.textContent = "Bladzijde " + (i + 1) + " van " + delen.length;
       // Zelf bladeren tijdens het voorlezen: de nieuwe bladzijde wordt voorgelezen (geen overlappende stem).
       if (!doorLezer && leest && oud !== i) { gepauzeerd = false; zetKnop(); leesBlad(i); }
@@ -641,6 +661,8 @@
     boek.appendChild(el("div", { klas: "pb-bediening" }, [vorige, stippen, volgende]));
     boek.appendChild(status);
     ga(0);
+    // Afdrukken toont alle bladzijden: dan alle platen ophalen.
+    window.addEventListener("beforeprint", function () { platen.forEach(function (im, k) { laadPlaat(k); }); });
     boek.stopVoorlezen = stop;
     return boek;
   }

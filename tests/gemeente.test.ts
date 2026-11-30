@@ -5,7 +5,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { createD1 } from "./d1-shim";
 import { behandelGemeente } from "../worker/gemeente/api";
 import { maakSleutelHash } from "../worker/gemeente/basis";
-import { schoonJpeg, heeftMetadata } from "../worker/gemeente/beeld";
+import { schoonJpeg, heeftMetadata, beeldMaat } from "../worker/gemeente/beeld";
 import { reserveer, boek, BudgetOp } from "../worker/gemeente/ai";
 import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing, zuiverTaal } from "../worker/gemeente/inhoud";
 import { OPDRACHT } from "../worker/gemeente/opdracht";
@@ -301,6 +301,39 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect(p.json!.preek.inhoud.groepen.kinderen.jong.verhaal[0].plaat.beeld_id).toBe(beeldId);
     // Een plaat van een andere preek kan niet gekozen worden.
     expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: 99999 })).status).toBe(422);
+  });
+
+  it("verkleinen: een plaat wordt vervangen door een kleinere JPEG van hetzelfde beeld (zelfde afmetingen, geen nieuwe versie)", async () => {
+    // Het beeldmodel levert een grote JPEG; hier nagebootst met veel beelddata.
+    const groot = (() => { const j = jpegMetExif(); const extra = new Uint8Array(j.length + 4000); extra.set(j.subarray(0, j.length - 2)); extra.fill(0x55, j.length - 2, extra.length - 2); extra.set([0xff, 0xd9], extra.length - 2); return extra; })();
+    env.AI = { run: async () => ({ image: b64(groot) }) };
+    await inloggen();
+    const blad = { tekst: "Het is advent.", beeld: "kaars", plaat: { prompt: "A family at a table" } };
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", verhaal: [blad] } } } });
+    const t = await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "jong", n: 0 });
+    const beeldId = t.json!.id as number;
+    const versie = (await vraag("GET", `beheer/preek/${id}`)).json!.preek.versie;
+    const klein = jpegMetExif();
+    expect(beeldMaat(groot)).toEqual({ breedte: 400, hoogte: 300 });
+    // Andere afmetingen, geen JPEG, of een plaat van een andere preek: geweigerd.
+    const anders = jpegMetExif(); anders[anders.indexOf(0xc0, 100) + 6] = 0x02;
+    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: "data:image/jpeg;base64," + b64(anders) })).status).toBe(422);
+    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: b64(new Uint8Array(400).fill(1)) })).status).toBe(422);
+    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: 99999, beeld: b64(klein) })).status).toBe(422);
+    // Zonder beheer: niet toegestaan.
+    const bewaard = cookie; cookie = "";
+    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: b64(klein) })).status).toBe(401);
+    cookie = bewaard;
+    const v = await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: "data:image/jpeg;base64," + b64(klein) });
+    expect(v.status).toBe(200);
+    expect(v.json!.gewijzigd).toBe(true);
+    expect(v.json!.grootte).toBeLessThan(groot.length);
+    const lijst = (await vraag("GET", `beheer/preek/${id}/platen`)).json!.platen as { id: number; grootte: number }[];
+    expect(lijst.find((x) => x.id === beeldId)!.grootte).toBe(v.json!.grootte);
+    // Geen nieuwe inhoudsversie: verkleinen verandert het beeld niet en vraagt geen nieuwe goedkeuring.
+    expect((await vraag("GET", `beheer/preek/${id}`)).json!.preek.versie).toBe(versie);
+    // Nog een keer is niet kleiner genoeg: niets gewijzigd.
+    expect((await vraag("POST", `beheer/preek/${id}/verklein`, { id: beeldId, beeld: b64(klein) })).json!.gewijzigd).toBe(false);
   });
 
   it("kleurplaatscène: staande lijntekening met vaste regels, kiezen zet hem in de inhoud (zichtbaar pas na publicatie)", async () => {

@@ -114,6 +114,7 @@
       main.appendChild(generatieKaart(p));
       if (p.inhoud && p.inhoud.groepen && p.inhoud.groepen.kinderen) main.appendChild(prentenboekKaart(p));
       if (p.inhoud) main.appendChild(kleurplaatKaart(p));
+      verkleinPlaten(p);
       main.appendChild(inhoudKaart(p));
       main.appendChild(versieKaart(p, j.versies));
       var weg = el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Preek verwijderen", onclick: function () { if (confirm("Deze preek en al zijn versies definitief verwijderen?")) post("/preek/" + p.id + "/verwijder").then(function () { return ververs(); }).then(function () { location.hash = "preken"; }, function (e) { alert(e.message); }); } });
@@ -135,6 +136,48 @@
     ["kleurplaat", "Kleurplaten", "Eén samenhangend tafereel, zwarte lijnen, geen tekst, genoeg ruimte om te kleuren, past bij de preek."],
   ];
   function openPunten(p) { var c = (p.inhoud && p.inhoud.controle) || {}; return CONTROLE.filter(function (x) { return !(c[x[0]] && c[x[0]].ok); }); }
+  // Platen en kleurplaten komen als JPEG van maximale kwaliteit uit het beeldmodel (± 600 kB per plaat; op de telefoon
+  // laadt de eerste plaat dan traag). Bij het openen van een preek en na elke nieuwe tekening maakt deze pagina er op de
+  // achtergrond een kleinere JPEG van (zelfde beeld en afmetingen; platen kwaliteit 0,86, kleurplaten 0,92 voor het
+  // afdrukken) en vervangt de server het origineel (POST /preek/<id>/verklein). Dit verandert de inhoud niet: geen
+  // nieuwe versie en geen nieuwe goedkeuring nodig.
+  var verkleinBezig = false, verkleinNogmaals = null, verkleind = {};
+  function verkleinPlaten(p) {
+    if (!window.fetch || !window.FileReader || !document.createElement("canvas").toBlob) return;
+    if (verkleinBezig) { verkleinNogmaals = p; return; }
+    verkleinBezig = true;
+    get("/preek/" + p.id + "/platen").then(function (j) {
+      var lijst = (j.platen || []).filter(function (c) { return c.grootte > 320000 && !verkleind[c.id]; });
+      return lijst.reduce(function (keten, c) { return keten.then(function () { verkleind[c.id] = true; return verkleinPlaat(p, c).catch(function () {}); }); }, Promise.resolve());
+    }).catch(function () {}).then(function () {
+      verkleinBezig = false;
+      if (verkleinNogmaals) { var q = verkleinNogmaals; verkleinNogmaals = null; verkleinPlaten(q); }
+    });
+  }
+  function verkleinPlaat(p, c) {
+    var kwaliteit = String(c.sleutel || "").indexOf("kp|") === 0 ? 0.92 : 0.86;
+    return fetch("/api/g/" + KERK + "/kleurplaat/" + c.id + ".jpg", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("Plaat niet gevonden"); return r.blob(); })
+      .then(function (blob) {
+        return new Promise(function (ok, nee) {
+          var u = URL.createObjectURL(blob), im = new Image();
+          im.onload = function () { URL.revokeObjectURL(u); ok(im); };
+          im.onerror = function () { URL.revokeObjectURL(u); nee(new Error("Plaat niet te openen")); };
+          im.src = u;
+        });
+      })
+      .then(function (im) {
+        var cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+        var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0);
+        return new Promise(function (ok) { cv.toBlob(ok, "image/jpeg", kwaliteit); });
+      })
+      .then(function (blob) {
+        if (!blob || blob.size > c.grootte * 0.85) return null;
+        return new Promise(function (ok, nee) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = function () { nee(fr.error); }; fr.readAsDataURL(blob); });
+      })
+      .then(function (data) { return data ? post("/preek/" + p.id + "/verklein", { id: c.id, beeld: data }) : null; });
+  }
+
   function controleKaart(p) {
     var c = (p.inhoud.controle = p.inhoud.controle || {});
     var teller = el("p", { klas: "hint" }), lijst = el("div", { klas: "controlelijst" }), m = el("div");
@@ -246,7 +289,7 @@
             leeg(m); m.appendChild(melding("let", "Bezig met tekenen (ongeveer 15 seconden)…"));
             bewaar(function (x) { lees(x.scenes[n]); })
               .then(function () { return post("/preek/" + p.id + "/kleurplaat", { n: n, extra: extra.value }); })
-              .then(function (j) { return laad().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); toon(); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
+              .then(function (j) { verkleinPlaten(p); return laad().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); toon(); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
           } }),
           el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Scène verwijderen", onclick: function () { if (!confirm("Deze scène verwijderen?")) return; bewaar(function (x) { x.scenes.splice(n, 1); }).then(teken, function (e) { alert(e.message); }); } }),
         ]),
@@ -272,7 +315,7 @@
       var stijl = el("textarea", { rows: 3 }); stijl.value = kind.tekenstijl || "";
       var refBeeld = kind.referentie_id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referentie_id + ".jpg", alt: "Referentieplaat met de personages", style: "max-width:260px;border-radius:10px;display:block;margin:6px 0" }) : el("p", { klas: "hint", tekst: "Nog geen referentieplaat." });
       vak.appendChild(el("div", { klas: "pb-beheer-stijl" }, [veld("Vaste personages en stijl (Engels, voor herkenbare figuren op elke plaat)", stijl, "Bijvoorbeeld: a Dutch family of four… Alleen nodig als dezelfde personen op meer bladzijden staan."), refBeeld,
-        el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken referentieplaat", onclick: function () { leeg(m); bewaarKind(function (kk) { kk.tekenstijl = stijl.value; }).then(function () { m.appendChild(melding("let", "Bezig met tekenen…")); return post("/preek/" + p.id + "/plaat", { niveau: niveau, referentie: true }); }).then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Referentieplaat getekend (#" + j.id + "). Kies hem hieronder als hij goed is.")); toonKandidaten("ref", null, m); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); }); } })]), m]));
+        el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken referentieplaat", onclick: function () { leeg(m); bewaarKind(function (kk) { kk.tekenstijl = stijl.value; }).then(function () { m.appendChild(melding("let", "Bezig met tekenen…")); return post("/preek/" + p.id + "/plaat", { niveau: niveau, referentie: true }); }).then(function (j) { verkleinPlaten(p); return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Referentieplaat getekend (#" + j.id + "). Kies hem hieronder als hij goed is.")); toonKandidaten("ref", null, m); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); }); } })]), m]));
       (kind.verhaal || []).forEach(function (blad, n) { vak.appendChild(bladVak(kind, blad, n)); });
     }
     function bewaarKind(wijzig) {
@@ -335,7 +378,7 @@
             leeg(m); m.appendChild(melding("let", "Bezig met tekenen (ongeveer 10 seconden)…"));
             bewaarKind(function (kk) { var b = kk.verhaal[n]; b.plaat = b.plaat || {}; Object.keys(velden).forEach(function (key) { b.plaat[key] = velden[key][1].value; }); b.plaat.referentie = refCb.checked; })
               .then(function () { return post("/preek/" + p.id + "/plaat", { niveau: niveau, n: n, extra: extra.value }); })
-              .then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); leeg(kandVak); toonKandidaten("blad", n, kandVak); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
+              .then(function (j) { verkleinPlaten(p); return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); leeg(kandVak); toonKandidaten("blad", n, kandVak); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
           } }),
         ]),
         veld("Aanwijzing voor een nieuwe tekening", extra), m, kandVak,
