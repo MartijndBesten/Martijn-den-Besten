@@ -2,7 +2,7 @@
 // Bedoeld voor deployments vanuit omgevingen waar de Static Assets-upload niet werkt (zie docs/DEPLOYMENT.md).
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 const root = "dist/client";
@@ -70,6 +70,16 @@ writeFileSync(
 // De Bijbelreis heeft een eigen Worker (bijbelreis.nl, worker/bijbelreis.ts) met alleen haar eigen bestanden.
 const eigen = (p) => p === "/bijbelreis.html" || /^\/bijbelreis-sw(-[a-z]{2})?\.js$/.test(p) || p.startsWith("/bijbelreis/") || p.startsWith("/fonts/");
 const reisFiles = Object.fromEntries(Object.entries(files).filter(([p]) => eigen(p)));
+// De tijdelijke ontwerpstudio voor het beeldmerk (ontwerp/, docs/bijbelreis-beeldmerk/README.md) staat bewust buiten
+// public/: zo komt hij niet op de hoofdsite, niet in de app en niet in de offline-lijst van de atlas. Alleen de Worker
+// van bijbelreis.nl krijgt hem mee en toont hem achter de toegangscode (/ontwerp).
+if (existsSync("ontwerp")) {
+  for (const naam of readdirSync("ontwerp")) {
+    if (!/\.(html|css|js)$/.test(naam)) continue;
+    const buf = readFileSync(join("ontwerp", naam));
+    reisFiles[`/ontwerp/${naam}`] = [TYPES[extname(naam)], createHash("sha256").update(buf).digest("hex").slice(0, 16), buf.toString("base64")];
+  }
+}
 const reisRules = rules.filter((r) => ["/*", "/fonts/*", "/bijbelreis/*"].includes(r.pattern));
 writeFileSync(
   "worker/generated/bijbelreis-files.ts",

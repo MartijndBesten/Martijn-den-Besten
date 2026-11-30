@@ -9,7 +9,11 @@ import { haalKerk, type GmEnv } from "./gemeente/basis";
 export type Bestanden = Record<string, [type: string, etag: string, base64: string]>;
 export type Kopregels = { pattern: string; headers: Record<string, string> }[];
 
-export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, diensten: Diensten = {}, TALEN = BIJBELREIS_TALEN, GEMEENTEN: readonly string[] = BIJBELREIS_GEMEENTEN): ExportedHandler<BezoekEnv & AanvraagEnv & GmEnv> {
+// Tijdelijke ontwerpstudio voor het beeldmerk (docs/bijbelreis-beeldmerk/README.md): bijbelreis.nl/ontwerp, alleen met
+// de toegangscode. De code zelf staat nergens in de broncode; dit is haar SHA-256 (van "ontwerp|<code>").
+const ONTWERP_HASH = "b4d445bdd8b698a14bffe404f4028b3d0c9010a64adc62e81621d7a6e7d05c87";
+
+export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, diensten: Diensten = {}, TALEN = BIJBELREIS_TALEN, GEMEENTEN: readonly string[] = BIJBELREIS_GEMEENTEN, ontwerpHash: string = ONTWERP_HASH): ExportedHandler<BezoekEnv & AanvraagEnv & GmEnv> {
   const ORIGIN = "https://bijbelreis.nl";
   const START = "/bijbelreis.html";
   const decoded = new Map<string, Uint8Array>();
@@ -83,6 +87,39 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
     `</urlset>\n`;
 
   const NIET_GEVONDEN = `<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Niet gevonden — Bijbelreis</title><meta name="robots" content="noindex"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f0e5;color:#1f2a44;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:30rem;padding:2rem 1.5rem;text-align:center}h1{font-size:1.5rem;margin:0 0 .75rem}a{color:#243d70;font-weight:600}</style></head><body><main><h1>Deze pagina bestaat niet</h1><p><a href="/">Naar de Bijbelreis</a></p></main></body></html>`;
+
+  // ---- ontwerpstudio (afgeschermd) ----
+  const ONTWERP_KOEK = "br_ontwerp";
+  const ONTWERP_KOPPEN: Record<string, string> = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
+  const codeVraag = (fout: boolean) =>
+    `<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Toegangscode — Bijbelreis</title><meta name="robots" content="noindex, nofollow">` +
+    `<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#241638;color:#fff;font:1rem/1.5 system-ui,sans-serif}form{width:min(100% - 40px,340px)}label{display:block;font-weight:600;margin-bottom:8px}input{width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:0;padding:0 14px;font:inherit}button{margin-top:12px;min-height:48px;width:100%;border:0;border-radius:999px;background:#d4a94b;color:#241638;font:inherit;font-weight:700}p{color:#ecd189;margin:0 0 14px}</style></head>` +
+    `<body><form method="get" action="/ontwerp">${fout ? "<p>Deze code klopt niet.</p>" : ""}<label for="code">Toegangscode</label><input id="code" name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required><button type="submit">Openen</button></form></body></html>`;
+  async function codeKlopt(code: string): Promise<boolean> {
+    if (!/^[A-Za-z0-9]{16,64}$/.test(code)) return false;
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ontwerp|${code}`));
+    return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("") === ontwerpHash;
+  }
+  async function ontwerpstudio(request: Request, url: URL): Promise<Response> {
+    const met = (r: Response, extra: Record<string, string> = {}) => {
+      const h = new Headers(r.headers);
+      for (const [k, v] of Object.entries({ ...ONTWERP_KOPPEN, ...extra })) h.set(k, v);
+      return new Response(r.body, { status: r.status, headers: h });
+    };
+    const weg = () => met(text(request, url.pathname, NIET_GEVONDEN, "text/html; charset=utf-8", 404));
+    if (!FILES["/ontwerp/index.html"]) return weg();
+    const code = url.searchParams.get("code");
+    if (url.pathname === "/ontwerp" && code !== null) {
+      if (!(await codeKlopt(code))) return met(text(request, url.pathname, codeVraag(true), "text/html; charset=utf-8", 401));
+      // De code gaat uit het adres: een koekje (alleen voor /ontwerp, niet leesbaar voor scripts) en door naar de pagina.
+      return met(new Response(null, { status: 302, headers: { Location: "/ontwerp" } }), { "Set-Cookie": `${ONTWERP_KOEK}=${code}; Path=/ontwerp; HttpOnly; Secure; SameSite=Lax; Max-Age=5184000` });
+    }
+    const koek = new RegExp(`(?:^|;\\s*)${ONTWERP_KOEK}=([A-Za-z0-9]+)`).exec(request.headers.get("Cookie") ?? "")?.[1] ?? "";
+    if (!(await codeKlopt(koek))) return url.pathname === "/ontwerp" ? met(text(request, url.pathname, codeVraag(false), "text/html; charset=utf-8", 401)) : weg();
+    const bestand = url.pathname === "/ontwerp" ? "/ontwerp/index.html" : url.pathname;
+    if (!FILES[bestand] || url.pathname === "/ontwerp/index.html") return weg();
+    return met(serve(request, url.pathname, bestand));
+  }
 
   return {
     async fetch(request, env, ctx): Promise<Response> {
@@ -158,6 +195,7 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
         }
       }
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("Methode niet toegestaan", { status: 405, headers: { Allow: "GET, HEAD" } });
+      if (url.pathname === "/ontwerp" || url.pathname.startsWith("/ontwerp/")) return ontwerpstudio(request, url);
 
       let path: string;
       try {
