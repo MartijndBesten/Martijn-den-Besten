@@ -83,6 +83,8 @@ beforeEach(async () => {
     return new Response(mp3.slice(a, b + 1), { status: 206, headers: { "Content-Range": `bytes ${a}-${b}/${mp3.length}` } });
   });
   expect((await vraag("POST", "beheer/inloggen", { sleutel: SLEUTEL })).status).toBe(200);
+  // De meeste tests laten het model schrijven; ‘handmatig’ (de standaard) heeft een eigen test.
+  expect((await vraag("PUT", "beheer/instellingen", { schrijver: "workers-ai" })).status).toBe(200);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -168,6 +170,27 @@ describe("automatische verwerking", () => {
     expect(v.status).toBe("bezig");
     expect(v.wacht_tot).toBeGreaterThan(nu);
     expect(v.meldingen.at(-1).tekst).toMatch(/Wacht op nieuw dagbudget/);
+  });
+
+  it("handmatig schrijven (standaard): pauzeert na het uitschrijven en gaat na het inlezen vanzelf verder", async () => {
+    await vraag("PUT", "beheer/instellingen", { schrijver: "handmatig" });
+    const id = await nieuwePreek();
+    await vraag("POST", `beheer/preek/${id}/verwerk`, { link: "https://www.example.org/preek.mp3" });
+    let v = await draaiTotKlaar(id, 4);
+    expect(v.status).toBe("invoer");
+    expect(v.stap).toBe("uitwerking");
+    expect(aanroepen.some((a) => a.model.includes("gpt-oss"))).toBe(false);
+    expect(await verwerkWachtrij(env as any, () => nu + 999)).toBe(false); // wacht echt op de redactie
+    // De redactie plakt het antwoord van Claude (hier: de vaste antwoorden samengevoegd).
+    const geheel: any = { ...(ANTWOORD.kern as object), groepen: { kinderen: { ...(ANTWOORD.jong as any).groepen.kinderen, ...(ANTWOORD.oud as any).groepen.kinderen }, ...(ANTWOORD.ouderen as any).groepen }, ...(ANTWOORD.woensdag as object) };
+    expect((await vraag("POST", `beheer/preek/${id}/importeer`, { json: JSON.stringify(geheel) })).status).toBe(200);
+    v = (await vraag("GET", `beheer/preek/${id}/verwerking`)).json!.verwerking;
+    expect([v.status, v.stap]).toEqual(["wacht", "platen"]);
+    v = await draaiTotKlaar(id);
+    expect(v.status).toBe("klaar");
+    const p = (await vraag("GET", `beheer/preek/${id}`)).json!.preek;
+    expect(p.inhoud.groepen.kinderen.jong.verhaal.every((b: any) => b.plaat.beeld_id > 0)).toBe(true);
+    expect(p.heeft_publicatie).toBe(false);
   });
 
   it("kan worden gestopt", async () => {

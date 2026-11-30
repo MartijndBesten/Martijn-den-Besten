@@ -597,7 +597,7 @@
   function generatieKaart(p) {
     var m = el("div");
     var plak = el("textarea", { klas: "groot", placeholder: "Plak hier het hele antwoord (JSON) van je eigen AI-assistent…" });
-    return el("section", { klas: "bh-kaart" }, [
+    return el("section", { klas: "bh-kaart", id: "uitwerking-maken" }, [
       el("h2", { tekst: "2. Uitwerking laten maken" }),
       el("p", { klas: "hint", tekst: "Aanbevolen: kopieer de opdracht naar Claude of ChatGPT die je al gebruikt en plak het antwoord terug. Dat geeft een volledige uitwerking, met een storyboard bij elke bladzijde van het prentenboek. De ingebouwde Workers AI (gratis tegoed, met dagbudget) geeft alleen een snelle eerste opzet: korte kinderverhalen en vaak geen storyboards, dus veel nawerk. In beide gevallen wordt het een concept dat jij controleert." }),
       el("div", { klas: "acties" }, [
@@ -875,6 +875,17 @@
       el("div", { klas: "rij" }, [veld("AI-dagbudget (neurons)", budget, "10.000 per dag zijn gratis (hele Cloudflare-account); daarboven $0,011 per 1.000. Plafond in de code: " + (data.ai.plafond || 16000) + " (hoogstens $0,066 per dag extra)."), veld("Tegoed per maand (dollar)", tegoed, "Voor de voorleesstem (AI Gateway-tegoed). Daarboven stopt het inspreken tot de volgende maand."), veld("AI-kleurplaten per dag", perDag), veld("Bewaartermijn goedgekeurde inzendingen (dagen)", bewaar)]),
       el("button", { type: "button", klas: "knop", tekst: "Limieten opslaan", onclick: function () { opslaan({ ai_dagbudget: +budget.value, tegoed_maandbudget: +tegoed.value, ai_kleurplaat_per_dag: +perDag.value, bewaar_dagen: +bewaar.value }); } }),
     ]));
+    // Wie schrijft de uitwerking in de automatische verwerking (docs/gemeente/automatisering.md).
+    var schrijver = el("select", {}, [["handmatig", "Ik zelf via Claude (kopiëren en plakken, geen extra kosten)"], ["claude", "Claude automatisch (tegoed, ±$0,30 per preek)"], ["workers-ai", "Workers AI (gratis, maar kwaliteit onvoldoende in de test)"]].map(function (x) { return el("option", { value: x[0], tekst: x[1] }); }));
+    schrijver.value = i.schrijver || "handmatig";
+    var sm2 = el("div");
+    main.appendChild(el("section", { klas: "bh-kaart" }, [
+      el("h2", { tekst: "Automatisch verwerken: wie schrijft de uitwerking?" }),
+      el("p", { klas: "hint", tekst: "Uitschrijven, platen, kleurplaten en voorlezen gaan altijd automatisch. De tekst van de uitwerking vraagt het beste taalmodel: kies of je die zelf via je Claude-abonnement laat schrijven (de verwerking wacht dan op jou, ±5 minuten werk) of dat Claude dat automatisch doet, betaald uit het tegoed. Publiceren blijft altijd jouw beslissing." }),
+      veld("Schrijver", schrijver),
+      el("button", { type: "button", klas: "knop knop-klein", tekst: "Opslaan", onclick: function () { if (schrijver.value === "claude" && !confirm("Claude automatisch kost ongeveer $0,30 per preek uit het AI Gateway-tegoed (binnen het maandbudget bij Limieten). Doorgaan?")) return; leeg(sm2); put("/instellingen", { schrijver: schrijver.value }).then(function (j) { data.instellingen = j.instellingen; sm2.appendChild(melding("ok", "Opgeslagen.")); }, function (e) { sm2.appendChild(melding("fout", e.message)); }); } }),
+      sm2,
+    ]));
     // Voorvertoningscode: bekijken zonder beheerrechten (ook in de iOS-app), bijvoorbeeld voor de predikant of jezelf op de telefoon.
     var vm = el("div");
     main.appendChild(el("section", { klas: "bh-kaart" }, [
@@ -929,15 +940,23 @@
     }
     function teken(v, fout) {
       leeg(vak);
-      var loopt = v && (v.status === "bezig" || v.status === "wacht");
+      var loopt = v && (v.status === "bezig" || v.status === "wacht" || v.status === "invoer");
       if (loopt) {
         var ol = el("ol", { klas: "verwerk-stappen" });
         ["transcriptie", "uitwerking", "platen", "voorlezen", "klaar"].forEach(function (s) {
           var t = v.tijden && v.tijden[s], nu = v.stap === s;
           if (!t && !nu && s === "transcriptie") return;
-          ol.appendChild(el("li", { klas: t && t.tot ? "klaar" : nu ? "nu" : "" }, [STAPNAAM[s], t && t.tot ? " ✓ " + duur(t.tot - t.van) : nu ? (s === "transcriptie" && v.audio ? " … " + v.audio.klaar + "%" : " …") : ""]));
+          ol.appendChild(el("li", { klas: t && t.tot ? "klaar" : nu ? "nu" : "" }, [STAPNAAM[s], t && t.tot ? " ✓ " + duur(t.tot - t.van) : nu ? (v.status === "invoer" && s === "uitwerking" ? " — jouw beurt" : s === "transcriptie" && v.audio ? " … " + v.audio.klaar + "%" : " …") : ""]));
         });
         vak.appendChild(ol);
+        if (v.status === "invoer") {
+          vak.appendChild(melding("let", "Jouw beurt (±5 minuten): de transcriptie is klaar. Kopieer de opdracht naar Claude, wacht op het antwoord en plak het terug bij ‘2. Uitwerking laten maken’ hieronder. Na ‘Antwoord inlezen’ gaat de verwerking vanzelf verder met de platen, de kleurplaten en het voorlezen."));
+          vak.appendChild(el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop", tekst: "Kopieer de opdracht", onclick: function (e) { var b = e.currentTarget; get("/preek/" + p.id + "/opdracht").then(function (j) { return navigator.clipboard.writeText(j.opdracht); }).then(function () { b.textContent = "Gekopieerd ✓ — plak in Claude"; }, function (x) { alert(x.message || "Kopiëren lukte niet."); }); } }),
+            el("a", { klas: "knop knop-zacht", href: "https://claude.ai/new", target: "_blank", rel: "noopener", tekst: "Open Claude" }),
+            el("button", { type: "button", klas: "knop knop-zacht", tekst: "Naar ‘Antwoord inlezen’", onclick: function () { var d = document.getElementById("uitwerking-maken"); if (d) d.scrollIntoView({ behavior: "smooth" }); } })]));
+          vak.appendChild(meldingen(v) || el("span"));
+          return;
+        }
         if (v.wacht_tot) vak.appendChild(melding("let", "Het AI-dagbudget van vandaag is op. De verwerking gaat vanzelf verder op " + tijd(v.wacht_tot) + "."));
         vak.appendChild(el("p", { klas: "hint", tekst: "Dit loopt op de server door; je kunt dit scherm sluiten. Er wordt niets gepubliceerd: als het klaar is, staat alles hieronder klaar voor jouw controle." }));
         vak.appendChild(el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Stoppen", onclick: function () { post("/preek/" + p.id + "/stopverwerking").then(function (j) { teken(j.verwerking); }); } }));
@@ -955,7 +974,7 @@
       else if (v && v.status === "gestopt") vak.appendChild(melding("let", "De vorige verwerking is gestopt."));
       var link = el("input", { type: "url", placeholder: "https://… .mp3", inputmode: "url" }), van = el("input", { type: "number", min: "0", step: "1", placeholder: "min" }), tot = el("input", { type: "number", min: "0", step: "1", placeholder: "min" });
       var yt = el("input", { type: "url", placeholder: "https://www.youtube.com/watch?v=…", value: (p.bron && p.bron.youtube) || "" });
-      vak.appendChild(el("p", { klas: "hint", tekst: "Eén keer plakken, de rest gaat vanzelf: uitschrijven, de uitwerking voor alle groepen, het prentenboek met platen, kleurplaten, het woensdagmoment en het voorlezen. Daarna controleer jij alles en publiceer je. Reken op ongeveer een uur verwerking; jouw werk is de eindcontrole." }));
+      vak.appendChild(el("p", { klas: "hint", tekst: "Eén keer plakken, de rest gaat vanzelf: uitschrijven, de uitwerking voor alle groepen, het prentenboek met platen, kleurplaten, het woensdagmoment en het voorlezen. Schrijf je de uitwerking zelf via Claude (Instellingen), dan vraagt de verwerking na het uitschrijven één keer om kopiëren en plakken. Daarna controleer jij alles en publiceer je." }));
       vak.appendChild(el("div", { klas: "rij" }, [veld("Link naar de MP3", link, "Bij voorkeur de MP3 ‘alleen preek’ van de kerkwebsite. Een YouTube-link kan niet worden uitgeschreven (dat verbieden de voorwaarden van YouTube)."), veld("Preek begint bij (minuut)", van, "Alleen bij een opname van de hele dienst."), veld("en eindigt bij (minuut)", tot)]));
       vak.appendChild(veld("YouTube-link van de dienst (optioneel, om terug te kijken)", yt));
       var acties = el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop", tekst: "Verwerk de opname automatisch", onclick: function () { if (!link.value.trim()) { link.focus(); return; } start({ link: link.value.trim(), van: +van.value || undefined, tot: +tot.value || undefined, youtube: yt.value.trim() || undefined }); } })]);

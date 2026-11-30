@@ -31,9 +31,12 @@ export type Instellingen = {
   voorleesstem?: { sleutel: string; naam: string; voice_id: string; model: string } | null;
   // Uitspraakwoordenboek voor de voorleesstem: woorden die anders moeten klinken (‘van’ → ‘naar’).
   uitspraak?: { van: string; naar: string }[];
-  // Wie schrijft de uitwerking in de automatische verwerking: Workers AI (neurons, binnen het dagbudget) of Claude via
-  // AI Gateway (tegoed; alleen na akkoord van Martijn op de kosten).
-  schrijver?: "workers-ai" | "claude";
+  // Wie schrijft de uitwerking in de automatische verwerking (docs/gemeente/automatisering.md):
+  // - "handmatig" (standaard): de verwerking pauzeert na het uitschrijven; de redactie kopieert de opdracht naar haar
+  //   eigen Claude-abonnement en plakt het antwoord terug, daarna gaat alles vanzelf verder. Geen extra kosten.
+  // - "claude": Claude via AI Gateway (tegoed, ±$0,30 per preek) — alleen na kostenakkoord van Martijn.
+  // - "workers-ai": gratis binnen het dagbudget, maar in de test van 30-11-2026 inhoudelijk onvoldoende.
+  schrijver?: "handmatig" | "workers-ai" | "claude";
   // Welk Workers AI-model de uitwerking schrijft (alleen modellen die in neurons rekenen; zie ai.ts → TEKSTMODELLEN).
   schrijfmodel?: string;
 };
@@ -45,6 +48,7 @@ export const STANDAARD: Instellingen = {
   ai_kleurplaat: false,
   ai_dagbudget: 15000,
   tegoed_maandbudget: 3,
+  schrijver: "handmatig",
   ai_kleurplaat_per_dag: 25,
   bewaar_dagen: 365,
 };

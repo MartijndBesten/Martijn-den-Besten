@@ -11,7 +11,7 @@
 
 import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
 import { InvoerFout, type Tekenwerk, tekenVoorPreek } from "./teken";
-import { startVerwerking, stopVerwerking, verwerkingVan, werkAf } from "./verwerking";
+import { hervatNaInvoer, startVerwerking, stopVerwerking, verwerkingVan, werkAf } from "./verwerking";
 import { FRAGMENT, KANDIDATEN, OMVANG, kostenVan, luisterTerug, spreek, stemFout } from "./stem";
 import { tegoedDezeMaand, TEKSTMODELLEN } from "./ai";
 import {
@@ -330,7 +330,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     if (Number.isFinite(Number(body.ai_kleurplaat_per_dag))) nieuw.ai_kleurplaat_per_dag = Math.max(0, Math.min(100, Math.round(Number(body.ai_kleurplaat_per_dag))));
     if (Number.isFinite(Number(body.bewaar_dagen))) nieuw.bewaar_dagen = Math.max(7, Math.min(730, Math.round(Number(body.bewaar_dagen))));
     if (Number.isFinite(Number(body.tegoed_maandbudget))) nieuw.tegoed_maandbudget = Math.max(0, Math.min(25, Math.round(Number(body.tegoed_maandbudget) * 100) / 100));
-    if (body.schrijver === "workers-ai" || body.schrijver === "claude") nieuw.schrijver = body.schrijver;
+    if (body.schrijver === "handmatig" || body.schrijver === "workers-ai" || body.schrijver === "claude") nieuw.schrijver = body.schrijver;
     if (typeof body.schrijfmodel === "string" && TEKSTMODELLEN[body.schrijfmodel]?.soort === "neurons") nieuw.schrijfmodel = body.schrijfmodel;
     await db.prepare("UPDATE gm_kerk SET instellingen = ?1 WHERE slug = ?2").bind(JSON.stringify(nieuw), kerk.slug).run();
     await log(db, kerk.slug, "instellingen gewijzigd", JSON.stringify(nieuw));
@@ -539,6 +539,8 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       await db.prepare("UPDATE gm_preek SET inhoud = ?1, versie = versie + 1, status = 'gegenereerd', gewijzigd = ?2 WHERE id = ?3").bind(JSON.stringify(inhoud), nu, id).run();
       await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, status, inhoud, ?1, ?2 FROM gm_preek WHERE id = ?3").bind(door, nu, id).run();
       await log(db, kerk.slug, actie === "genereer" ? "inhoud gegenereerd" : "inhoud geïmporteerd", p.slug);
+      // Wachtte een automatische verwerking op deze uitwerking? Dan gaat die nu verder met platen en voorlezen.
+      if (await hervatNaInvoer(db, p.id, nu)) await log(db, kerk.slug, "automatische verwerking hervat na inlezen", p.slug);
       return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...zuivering, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
     }
 

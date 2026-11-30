@@ -5,6 +5,8 @@
 // verwerking tegelijk en werkt zo lang door als verantwoord is (een cronrun mag 15 minuten duren); de tussenstand staat in
 // D1, zodat een volgende run verdergaat waar de vorige stopte. Is het dagbudget op, dan wacht de verwerking tot de
 // volgende dag (UTC). Er wordt NIETS gepubliceerd: de uitkomst krijgt status ‘gegenereerd’ en wacht op Martijn.
+// Schrijft de redactie de uitwerking zelf (instelling schrijver = "handmatig"), dan staat de verwerking na het
+// uitschrijven op status ‘invoer’ en gaat ze verder zodra het antwoord is ingelezen (hervatNaInvoer).
 
 import { BudgetOp, MODELLEN, TEKSTMODELLEN, genereerMet, transcribeer } from "./ai";
 import { b64, instellingenVan, log, type GmEnv, type Instellingen } from "./basis";
@@ -54,7 +56,7 @@ const morgen = (nu: number) => Math.floor(nu / 86400) * 86400 + 86400 + 300;
 
 /** Een verwerking starten (of de lopende teruggeven). */
 export async function startVerwerking(db: D1Database, kerk: string, preekId: number, bron: Staat["bron"], heeftTekst: boolean, nu: number, vanaf?: "platen" | "voorlezen"): Promise<{ id: number; nieuw: boolean }> {
-  const loopt = await db.prepare("SELECT id FROM gm_verwerking WHERE preek_id = ?1 AND status IN ('wacht','bezig')").bind(preekId).first<{ id: number }>();
+  const loopt = await db.prepare("SELECT id FROM gm_verwerking WHERE preek_id = ?1 AND status IN ('wacht','bezig','invoer')").bind(preekId).first<{ id: number }>();
   if (loopt) return { id: loopt.id, nieuw: false };
   const stap: Stap = vanaf ?? (bron?.url ? "transcriptie" : "uitwerking");
   if (stap === "uitwerking" && !heeftTekst) throw new InvoerFout("Voeg een link naar de opname toe, of eerst de transcriptie.");
@@ -78,7 +80,19 @@ export async function verwerkingVan(db: D1Database, preekId: number) {
 }
 
 export async function stopVerwerking(db: D1Database, preekId: number, nu: number): Promise<void> {
-  await db.prepare("UPDATE gm_verwerking SET status = 'gestopt', bijgewerkt = ?2 WHERE preek_id = ?1 AND status IN ('wacht','bezig')").bind(preekId, nu).run();
+  await db.prepare("UPDATE gm_verwerking SET status = 'gestopt', bijgewerkt = ?2 WHERE preek_id = ?1 AND status IN ('wacht','bezig','invoer')").bind(preekId, nu).run();
+}
+
+/** Na het inlezen van een uitwerking door de redactie: de wachtende verwerking gaat verder met platen en voorlezen. */
+export async function hervatNaInvoer(db: D1Database, preekId: number, nu: number): Promise<boolean> {
+  const r = await db.prepare("SELECT id, staat FROM gm_verwerking WHERE preek_id = ?1 AND status = 'invoer' ORDER BY id DESC LIMIT 1").bind(preekId).first<{ id: number; staat: string }>();
+  if (!r) return false;
+  const st = JSON.parse(r.staat || "{}") as Staat;
+  st.meldingen ??= []; st.tijden ??= {};
+  if (st.tijden.uitwerking) st.tijden.uitwerking.tot = nu;
+  melding(st, nu, "Uitwerking ingelezen door de redactie; verder met de platen en het voorlezen.");
+  await db.prepare("UPDATE gm_verwerking SET status = 'wacht', stap = 'platen', staat = ?1, wacht_tot = 0, bijgewerkt = ?2 WHERE id = ?3").bind(JSON.stringify(st), nu, r.id).run();
+  return true;
 }
 
 /** Cron: één verwerking een stuk verder brengen. Geeft terug of er iets is gedaan. */
@@ -104,6 +118,7 @@ export async function verwerkWachtrij(env: GmEnv, nu: () => number): Promise<boo
       const t = nu();
       st.tijden[stap] ??= { van: t };
       const klaar = await voerUit(env, db, rij, inst, st, stap, () => nu() - start < LOOPTIJD, nu, bewaar);
+      if (klaar === "invoer") { status = "invoer"; break; } // wacht op de uitwerking van de redactie
       if (!klaar) break; // tijd op: volgende cronrun
       st.tijden[stap].tot = nu();
       const volgende = STAPPEN[STAPPEN.indexOf(stap) + 1];
@@ -136,7 +151,7 @@ async function preekVan(db: D1Database, id: number) {
 const parse = (t: string | null | undefined): any => { try { return t ? JSON.parse(t) : {}; } catch { return {}; } };
 
 /** Voert (een deel van) een stap uit. true = stap klaar; false = tijd op, later verder. */
-async function voerUit(env: GmEnv, db: D1Database, rij: Rij, inst: Instellingen, st: Staat, stap: Stap, tijd: () => boolean, nu: () => number, bewaar: () => Promise<void>): Promise<boolean> {
+async function voerUit(env: GmEnv, db: D1Database, rij: Rij, inst: Instellingen, st: Staat, stap: Stap, tijd: () => boolean, nu: () => number, bewaar: () => Promise<void>): Promise<boolean | "invoer"> {
   if (stap === "transcriptie") return transcriptie(env, db, rij, inst, st, tijd, nu, bewaar);
   if (stap === "uitwerking") return uitwerking(env, db, rij, inst, st, nu);
   if (stap === "platen") return platen(env, db, rij, inst, st, tijd, nu, bewaar);
@@ -252,18 +267,23 @@ export function werkAf(ruw: unknown, datum: string, door: string, bronSoort: str
 }
 
 /** Welk tekstmodel schrijft: Claude alleen als Martijn dat heeft ingesteld (tegoed), anders Workers AI. */
-export function schrijfmodel(inst: Instellingen): string {
+export function schrijfmodel(inst: Instellingen): string | null {
+  if (!inst.schrijver || inst.schrijver === "handmatig") return null;
   if (inst.schrijver === "claude") return "anthropic/claude-sonnet-5.5";
   const m = inst.schrijfmodel;
   return m && TEKSTMODELLEN[m]?.soort === "neurons" ? m : MODELLEN.generatie;
 }
 
-async function uitwerking(env: GmEnv, db: D1Database, rij: Rij, inst: Instellingen, st: Staat, nu: () => number): Promise<boolean> {
+async function uitwerking(env: GmEnv, db: D1Database, rij: Rij, inst: Instellingen, st: Staat, nu: () => number): Promise<boolean | "invoer"> {
   const p = await preekVan(db, rij.preek_id);
   if (!p) throw new Error("De preek bestaat niet meer.");
   const bron = parse(p.bron);
   if (!bron.tekst || String(bron.tekst).length < 400) throw new Error("Er is geen bruikbare transcriptie.");
   const model = schrijfmodel(inst);
+  if (!model) {
+    melding(st, nu(), "Transcriptie klaar. Jouw stap: kopieer de opdracht naar Claude, plak het antwoord terug en lees het in. Daarna gaat de verwerking vanzelf verder.");
+    return "invoer";
+  }
   st.model = model;
   st.delen ??= {}; st.pogingen ??= {};
   const budget = { dagbudget: inst.ai_dagbudget, maandbudget: inst.tegoed_maandbudget };
