@@ -264,6 +264,11 @@ verkleinen.
 - Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. De code weigert boven het
   dagbudget per kerk (standaard 8.000) en boven 9.000 voor het hele account. Schatting per aanroep: transcriptie 46,6
   per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat (bezoeker, standaard uit) ≈ 58, prentenboekplaat ≈ 80, kleurplaatscène ≈ 105. Zichtbaar onder Beheer → AI-verbruik.
+- **Gemeten (29 en 30-11-2026):** uitschrijven van 45 minuten 1.984 neurons, snelle opzet 441–878 per keer, plaat 79–84,
+  referentieplaat 26, kleurplaatscène 104. Eén volledige preek (uitschrijven, 12 platen, 4 kleurplaten) kost dus
+  ongeveer 3.500–4.300 neurons; twee preken op één dag ongeveer 8.000. Dat past net binnen het dagbudget, maar laat
+  geen ruimte voor opnieuw tekenen. Kies bij een opname van de hele dienst alleen het preekgedeelte; maak zo nodig de
+  tweede preek de volgende dag af. Wachttijden (30-11): snelle opzet bijna 3 minuten, een plaat 2,5–4 minuten.
 - Kleurplaten uit de eigen tekenset (`public/bijbelreis/gemeente/tekenset.js`) kosten niets en werken altijd.
 
 ## Bijbeltekst (HSV)
