@@ -743,7 +743,7 @@
       sam.appendChild(mb);
     }
     var woorden = (i.samenvatting && i.samenvatting.kort || "").split(/\s+/).length;
-    w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: "Leestijd ongeveer " + Math.max(1, Math.round(woorden / 200)) + " minuten" }), voorleesKnop(function () { return alinea; }), el("div", { style: "height:10px" }), sam]));
+    w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: (function (m) { return "Leestijd ongeveer " + m + (m === 1 ? " minuut" : " minuten"); })(Math.max(1, Math.round(woorden / 200))) }), voorleesKnop(function () { return alinea; }), el("div", { style: "height:10px" }), sam]));
     if (i.kerntekst) w.appendChild(blok("Kerntekst", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(i.kerntekst)]));
     var uit = (i.uitspraken || []).filter(function (u) { return u.herkomst === "predikant"; });
     if (uit.length) w.appendChild(blok("Om te onthouden", [herkomst("predikant", "Uit de preek")].concat(uit.map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))));
