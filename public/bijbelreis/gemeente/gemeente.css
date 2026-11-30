@@ -394,6 +394,7 @@ details.vraag .antwoord { padding-bottom: 16px; }
 .kp-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 22px; }
 .kp-scene { display: flex; flex-direction: column; gap: 6px; border: 2px solid var(--lijn); background: #fff; border-radius: 14px; padding: 8px; cursor: pointer; font: inherit; font-weight: 650; color: var(--inkt); text-align: center; }
 .kp-scene img { width: 100%; height: auto; aspect-ratio: 864 / 1088; object-fit: contain; display: block; border-radius: 8px; }
+.kp-scene picture { display: block; }
 .kp-scene[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .kp-scene:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .kp-woorden { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
@@ -553,7 +554,22 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 .pb-blad { grid-area: 1 / 1; margin: 0; opacity: 0; visibility: hidden; transition: opacity 500ms var(--ease), visibility 0s 500ms; }
 .pb-blad.nu { opacity: 1; visibility: visible; transition: opacity 500ms var(--ease), visibility 0s; }
 .pb-plaat { border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; background: #efe6d2; box-shadow: 0 16px 34px -22px rgba(30, 27, 43, 0.6); }
+.pb-plaat { position: relative; }
+.pb-bladen { position: relative; }
 .pb-plaat svg, .pb-plaat img { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Een plaat komt pas in beeld als ze helemaal geladen en gedecodeerd is (app.js). Tot dan een rustig wachtvak; de tekst
+   verschijnt pas na een kleine seconde, zodat er bij snel laden niets flitst. */
+.pb-plaat img { animation: pb-in 320ms var(--ease) both; }
+@keyframes pb-in { from { opacity: 0; } to { opacity: 1; } }
+.pb-wacht { position: absolute; inset: 0; display: grid; place-items: center; color: var(--inkt-3); font-size: 0.98rem; background: linear-gradient(100deg, #efe6d2 30%, #f6efe0 50%, #efe6d2 70%) 0 0 / 300% 100%; animation: pb-glans 2.4s linear infinite; }
+.pb-wacht span { opacity: 0; animation: pb-in 300ms 900ms both; }
+@keyframes pb-glans { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.pb-fout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; color: var(--inkt-2); }
+.pb-fout p { margin: 0; line-height: 1.45; }
+/* Bladeren naar een plaat die nog onderweg is: de huidige bladzijde blijft staan, met deze melding erboven. */
+.pb-straks { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 2; margin: 0; padding: 8px 16px; border-radius: 999px; background: rgba(30, 27, 43, 0.82); color: #fff; font-size: 0.92rem; font-weight: 600; white-space: nowrap; pointer-events: none; animation: pb-in 300ms 350ms both; }
+.pb-straks[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .pb-wacht { animation: none; } .pb-plaat img, .pb-wacht span, .pb-straks { animation-duration: 1ms; animation-delay: 0s; } }
 /* Leesweergave: de tekst onder de plaat, als in een prentenboek. Standaard uit (luisteren en kijken). */
 .pb-tekst { display: none; font-family: var(--schrift); font-size: clamp(1.35rem, 1.05rem + 1vw, 1.85rem); line-height: 1.4; color: var(--inkt); padding: 18px 6px 2px; max-width: 46ch; margin: 0 auto; text-align: center; }
 .pb-tekst p { margin: 0; }
@@ -570,7 +586,7 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
   .pb-knop { width: 52px; height: 52px; }
   .pb-voorlees { min-height: 48px; font-size: 1rem; }
 }
-@media print { .pb-blad { opacity: 1 !important; visibility: visible !important; position: static; break-inside: avoid; margin-bottom: 8mm; } .pb-bladen { display: block; } .pb-bediening, .pb-balk { display: none; } .pb-tekst { display: block; } }
+@media print { .pb-blad { opacity: 1 !important; visibility: visible !important; position: static; break-inside: avoid; margin-bottom: 8mm; } .pb-bladen { display: block; } .pb-bediening, .pb-balk { display: none; } .pb-tekst { display: block; } .pb-straks, .pb-wacht span { display: none; } .pb-wacht { animation: none; } }
 
 /* ===== Dagboek: rustige leesopmaak voor volwassenen en verdieping (geen kaarten) ===== */
 .groep-volwassenen .inhoud, .groep-verdieping .inhoud { padding-top: 28px; }

@@ -19,6 +19,7 @@ import { beeldMaat, schoonJpeg } from "./beeld";
 import { CONTROLEPUNTEN, controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
 import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
 import { zuiverCitaten } from "./hsv";
+import { BREEDTES, CACHE_OPENBAAR, beeldenVoorBezoeker, bronVan, controleerPlaten, controleerVariant, gebruikteBeelden, isGepubliceerdBeeld, ruimVariantenOp, variantSleutel, variantenVanPreek } from "./platen";
 
 const SESSIE_GELDIG = 14 * 86400;
 const COOKIE = "gm_sessie";
@@ -131,7 +132,9 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     const p = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 AND slug = ?2").bind(kerk.slug, pm[1]).first<PreekRij>();
     if (!p || (!voorbeeld && !zichtbaar(p, nu))) return fout("Deze preek is niet (meer) beschikbaar.", 404);
     const inhoud = openbareInhoud(parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud), nu, voorbeeld);
-    return json({ ok: true, voorbeeld, preek: { ...kaart(p, inhoud), status: voorbeeld ? p.status : undefined, predikant: p.predikant, inhoud } });
+    // De snelle versies van de illustraties (WebP/JPEG per breedte): de pagina kiest de passende (zie worker/gemeente/platen.ts).
+    const beelden = await beeldenVoorBezoeker(db, kerk.slug, p.id, inhoud).catch(() => ({}));
+    return json({ ok: true, voorbeeld, preek: { ...kaart(p, inhoud), status: voorbeeld ? p.status : undefined, predikant: p.predikant, inhoud, beelden } });
   }
 
   if (rest === "kleurplaten" && methode === "GET") {
@@ -140,13 +143,23 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     return json({ ok: true, kleurplaten: results });
   }
 
-  // Beelden en ingesproken voorleesaudio (zelfde tabel): /kleurplaat/<id>.jpg en /media/<id>.
-  const km = /^(?:kleurplaat\/(\d+)\.(?:jpg|png)|media\/(\d+))$/.exec(rest);
+  // Beelden en ingesproken voorleesaudio (zelfde tabel): /kleurplaat/<id>.jpg|png|webp en /media/<id>.
+  // Openbaar is: een illustratie (of een variant ervan, of een opname) die in de gepubliceerde inhoud van een zichtbare
+  // preek staat, en een vooraf goedgekeurde of door een bezoeker gemaakte kleurplaat (status actief). Al het andere
+  // (kandidaten, illustraties van concepten) ziet alleen het beheer. Er is geen zichtbaarheid per illustratie.
+  // Een illustratie van een preek verandert nooit van inhoud (elk beeld en elke snelle versie heeft een eigen id) en mag
+  // dus een jaar in de cache; een losse kleurplaat kan in het beheer verborgen worden en krijgt daarom een dag.
+  const km = /^(?:kleurplaat\/(\d+)\.(?:jpg|png|webp)|media\/(\d+))$/.exec(rest);
   if (km && methode === "GET") {
-    const r = await db.prepare("SELECT mime, beeld, soort, status FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +(km[1] ?? km[2])).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string }>();
-    if (!r || (r.status !== "actief" && !lezer) || !open) return new Response("Niet gevonden", { status: 404 });
+    const id = +(km[1] ?? km[2]);
+    const nee = () => new Response("Niet gevonden", { status: 404, headers: { "Cache-Control": "no-store" } });
+    const r = await db.prepare("SELECT mime, beeld, soort, status, sleutel, preek_id FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, id).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string; sleutel: string; preek_id: number | null }>();
+    if (!r || !open) return nee();
+    const vanPreek = r.soort === "prent" || r.soort === "variant" || r.soort === "stem";
+    const openbaar = vanPreek ? await isGepubliceerdBeeld(db, kerk.slug, r.preek_id, bronVan(id, r.soort, r.sleutel), nu) : r.status === "actief";
+    if (!openbaar && !lezer) return nee();
     const bytes = blobBytes(r.beeld);
-    return new Response(bytes, { headers: { "Content-Type": r.mime, "Content-Length": String(bytes.length), "Cache-Control": r.status === "actief" ? "public, max-age=86400" : "private, no-store", "X-Content-Type-Options": "nosniff", ...(r.status === "actief" ? { "Access-Control-Allow-Origin": "*" } : {}) } });
+    return new Response(bytes, { headers: { "Content-Type": r.mime, "Content-Length": String(bytes.length), "Cache-Control": !openbaar ? "private, no-store" : vanPreek ? CACHE_OPENBAAR : "public, max-age=86400", "X-Content-Type-Options": "nosniff", ...(openbaar ? { "Access-Control-Allow-Origin": "*" } : {}) } });
   }
 
   if (rest === "kleurplaat/maak" && methode === "POST") {
@@ -430,6 +443,12 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       if (["concept", "gegenereerd"].includes(p.status) && ["goedgekeurd", "ingepland", "gepubliceerd"].includes(naar)) return fout("Controleer de inhoud eerst (status Gecontroleerd) voordat je goedkeurt.", 409);
       if (!mag[p.status].includes(naar) && naar !== p.status) return fout(`Van ‘${p.status}’ naar ‘${naar}’ kan niet.`, 409);
       if ((naar === "gepubliceerd" || naar === "ingepland") && !["goedgekeurd", "ingepland", "gepubliceerd"].includes(p.status)) return fout("Keur de inhoud eerst goed.", 409);
+      // Publiceren kan pas als elke illustratie aanwezig, heel en van snelle versies voorzien is: een bezoeker mag nooit
+      // een lege of halve plaat zien. De beheerpagina maakt de snelle versies zelf en probeert het dan opnieuw.
+      if (naar === "gepubliceerd" || naar === "ingepland") {
+        const platen = await controleerPlaten(db, kerk.slug, p.id, parse(p.inhoud));
+        if (platen.problemen.length) return fout(`Publiceren kan nog niet: ${platen.problemen.length === 1 ? "één illustratie is" : `${platen.problemen.length} illustraties zijn`} niet in orde.`, 409, { platen });
+      }
       let publiceerOp: number | null = p.publiceer_op;
       let sql = "UPDATE gm_preek SET status = ?1, gewijzigd = ?2";
       const w: unknown[] = [naar, nu];
@@ -450,6 +469,8 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       await db.prepare(sql).bind(...w, id).run();
       await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, ?1, inhoud, ?2, ?3 FROM gm_preek WHERE id = ?4").bind(naar, `status: ${naar}`, nu, id).run();
       await log(db, kerk.slug, `status ${naar}`, p.slug);
+      // Snelle versies van illustraties die niet meer gebruikt worden (vervangen platen) ruimen we bij publicatie op.
+      if (naar === "gepubliceerd" || naar === "ingepland") await ruimVariantenOp(db, kerk.slug, p.id, [parse(p.inhoud)]).catch(() => 0);
       return json({ ok: true, status: naar, publiceer_op: publiceerOp });
     }
 
@@ -663,7 +684,10 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
 
     if (actie === "platen" && methode === "GET") {
       const { results } = await db.prepare("SELECT id, titel, status, sleutel, aangemaakt, length(beeld) AS grootte FROM gm_kleurplaat WHERE kerk = ?1 AND preek_id = ?2 AND soort = 'prent' ORDER BY id DESC LIMIT 200").bind(kerk.slug, p.id).all();
-      return json({ ok: true, platen: results });
+      // Technische controle van de gekozen illustraties en de varianten die er al zijn (zie platen.ts).
+      const inhoud = parse(p.inhoud);
+      const varianten = Object.fromEntries(await variantenVanPreek(db, kerk.slug, p.id));
+      return json({ ok: true, platen: results, varianten, gebruikt: gebruikteBeelden(inhoud), controle: await controleerPlaten(db, kerk.slug, p.id, inhoud), breedtes: BREEDTES });
     }
 
     if (actie === "plaatkies" && methode === "POST") {
@@ -697,33 +721,32 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       return json({ ok: true, status });
     }
 
-    // Een plaat of kleurplaat vervangen door een kleinere JPEG van precies hetzelfde beeld. Het beeldmodel levert
-    // JPEG's van maximale kwaliteit (± 600 kB per plaat); de beheerpagina maakt er in de browser een versie van
-    // ± 150–250 kB van en stuurt die hierheen. Alleen een geldige JPEG met dezelfde afmetingen die echt kleiner is.
-    if (actie === "verklein" && methode === "POST") {
-      const body = await leesJson(request, 2_700_000);
+    // Een snelle versie (variant) van een gekozen illustratie opslaan: WebP of JPEG in een vaste breedte, gemaakt door
+    // de beheerpagina in de browser. Het origineel blijft ongewijzigd bewaard. Een variant is een eigen rij met een eigen
+    // id (het adres verandert nooit van inhoud); een nieuwe variant van dezelfde breedte en soort vervangt de vorige.
+    // Geen nieuwe inhoudsversie: het beeld zelf verandert niet.
+    if (actie === "variant" && methode === "POST") {
+      const body = await leesJson(request, 1_000_000);
       if (body instanceof Response) return body;
-      const beeldId = Number(body.id);
-      const rij = await db.prepare("SELECT id, beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3 AND soort = 'prent'").bind(kerk.slug, beeldId, p.id).first<{ id: number; beeld: ArrayBuffer }>();
-      if (!rij) return fout("Deze plaat hoort niet bij deze preek.", 422);
+      const bronId = Number(body.id), breedte = Number(body.breedte);
+      const gebruik = gebruikteBeelden(parse(p.inhoud)).find((x) => x.id === bronId);
+      if (!gebruik) return fout("Deze illustratie wordt niet gebruikt in de uitwerking.", 422);
+      if (!BREEDTES[gebruik.soort].includes(breedte)) return fout("Deze breedte wordt niet gebruikt.", 422);
+      const bron = await db.prepare("SELECT id, beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3 AND soort = 'prent'").bind(kerk.slug, bronId, p.id).first<{ id: number; beeld: ArrayBuffer }>();
+      if (!bron) return fout("Deze illustratie hoort niet bij deze preek.", 422);
+      const maat = beeldMaat(blobBytes(bron.beeld));
+      if (!maat) return fout("Het origineel heeft een onbekend formaat.", 422);
       const ruw = typeof body.beeld === "string" ? vanB64(body.beeld) : null;
       if (!ruw) return fout("Geen geldige afbeelding ontvangen.", 422);
-      const nieuw = schoonJpeg(ruw);
-      if (!nieuw.ok) return fout(nieuw.reden, 422);
-      const oud = blobBytes(rij.beeld);
-      const maat = beeldMaat(oud);
-      if (!maat) return fout("De huidige plaat heeft een onbekend formaat.", 422);
-      if (maat.breedte !== nieuw.breedte || maat.hoogte !== nieuw.hoogte) return fout("De verkleinde plaat heeft andere afmetingen.", 422);
-      if (nieuw.bytes.length > oud.length * 0.9) return json({ ok: true, gewijzigd: false, grootte: oud.length });
-      await db.prepare("UPDATE gm_kleurplaat SET beeld = ?3, mime = 'image/jpeg' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, beeldId, nieuw.bytes).run();
-      await log(db, kerk.slug, "plaat verkleind", `${p.slug} #${beeldId} ${Math.round(oud.length / 1024)} → ${Math.round(nieuw.bytes.length / 1024)} kB`);
-      // Oude versie uit de cache van dit datacenter (zie bijbelreis-app.ts); elders verloopt hij vanzelf (zelfde beeld).
-      if (typeof caches !== "undefined") {
-        const c = (caches as unknown as { default: Cache }).default;
-        const basis = new URL(request.url).origin + `/api/g/${kerk.slug}/kleurplaat/${beeldId}`;
-        await Promise.all([".jpg", ".png"].map((x) => c.delete(new Request(basis + x)).catch(() => false)));
-      }
-      return json({ ok: true, gewijzigd: true, was: oud.length, grootte: nieuw.bytes.length });
+      const v = controleerVariant(ruw, breedte, maat);
+      if (!v.ok) return fout(v.reden, 422);
+      const sleutel = variantSleutel(bronId, breedte, v.formaat);
+      await db.prepare("DELETE FROM gm_kleurplaat WHERE kerk = ?1 AND preek_id = ?2 AND soort = 'variant' AND sleutel = ?3").bind(kerk.slug, p.id, sleutel).run();
+      const rij = await db
+        .prepare("INSERT INTO gm_kleurplaat (kerk, preek_id, sleutel, soort, status, titel, mime, beeld) VALUES (?1, ?2, ?3, 'variant', 'actief', ?4, ?5, ?6) RETURNING id")
+        .bind(kerk.slug, p.id, sleutel, `variant ${v.breedte} × ${v.hoogte} ${v.formaat} van #${bronId}`, v.mime, ruw)
+        .first<{ id: number }>();
+      return json({ ok: true, id: rij?.id, formaat: v.formaat, breedte: v.breedte, hoogte: v.hoogte, grootte: ruw.length });
     }
 
     if (actie === "verwijder" && methode === "POST") {
@@ -777,7 +800,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
 
   // ---- kleurplaten (vooraf goedgekeurd) ----
   if (rest === "kleurplaten" && methode === "GET") {
-    const { results } = await db.prepare("SELECT k.id, k.titel, k.soort, k.status, k.aangemaakt, p.slug AS preek FROM gm_kleurplaat k LEFT JOIN gm_preek p ON p.id = k.preek_id WHERE k.kerk = ?1 ORDER BY k.id DESC LIMIT 200").bind(kerk.slug).all();
+    const { results } = await db.prepare("SELECT k.id, k.titel, k.soort, k.status, k.aangemaakt, p.slug AS preek FROM gm_kleurplaat k LEFT JOIN gm_preek p ON p.id = k.preek_id WHERE k.kerk = ?1 AND k.soort IN ('ai', 'vooraf') ORDER BY k.id DESC LIMIT 200").bind(kerk.slug).all();
     return json({ ok: true, kleurplaten: results });
   }
   if (rest === "kleurplaat" && methode === "POST") {
@@ -799,6 +822,11 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
   if (kz && methode === "POST") {
     const body = await leesJson(request, 1000);
     if (body instanceof Response) return body;
+    // Alleen losse kleurplaten (vooraf goedgekeurd of door een bezoeker gemaakt). De illustraties van een preek hebben
+    // geen eigen zichtbaarheid: die volgen de publicatie van de preek en zijn hier niet te verbergen of te verwijderen.
+    const los = await db.prepare("SELECT soort FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +kz[1]).first<{ soort: string }>();
+    if (!los) return fout("Onbekende kleurplaat.", 404);
+    if (los.soort !== "ai" && los.soort !== "vooraf") return fout("Dit is een illustratie bij een preek. Die is zichtbaar zodra de preek is gepubliceerd; wijzig haar bij de preek zelf.", 409);
     if (body.actie === "verwijderen") await db.prepare("DELETE FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +kz[1]).run();
     else if (body.actie === "verbergen" || body.actie === "tonen") await db.prepare("UPDATE gm_kleurplaat SET status = ?1 WHERE kerk = ?2 AND id = ?3").bind(body.actie === "tonen" ? "actief" : "verborgen", kerk.slug, +kz[1]).run();
     else if (body.actie === "vooraf") await db.prepare("UPDATE gm_kleurplaat SET soort = 'vooraf', status = 'actief' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, +kz[1]).run();

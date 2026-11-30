@@ -34,6 +34,9 @@ worden hersteld. Het woensdagmoment wordt door de API pas meegestuurd vanaf `woe
 Zolang `instellingen.openbaar` uit staat, ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte
 adres); bezoekers zien ‘Binnenkort’ en de pagina's hebben `noindex`.
 
+Illustraties volgen de preek: gepubliceerd betekent dat alle illustraties van die preek openbaar zijn; concept betekent
+afgeschermd. Er is geen zichtbaarheid per illustratie (zie ‘Illustraties: altijd heel in beeld’).
+
 ### Herkomst van tekst
 
 Elke tekst heeft een zichtbaar label: **Bijbeltekst** (letterlijk HSV, met verwijzing), **Uit de preek** (alleen
@@ -58,6 +61,8 @@ af met een verantwoording (en, als het zo is, dat AI is gebruikt).
    **Eén onderdeel opnieuw** laten schrijven (met een aanwijzing): de rest blijft staan, de vorige versie blijft bewaard,
    de status gaat terug naar Gegenereerd. Platen en kleurplaten opnieuw tekenen kan per bladzijde/scène; voorlezen kan per
    bladzijde worden ingesproken.
+   De **illustraties** worden vanzelf klaargezet voor de website (snelle versies); bovenaan staat of ze alle aanwezig en
+   gecontroleerd zijn. Publiceren kan pas als dat zo is (zie ‘Illustraties: altijd heel in beeld’).
 5. **Goedkeuren** (staat er in de controlelijst nog iets open, dan vraagt het beheer eerst of je zeker bent; de beslissing
    blijft bij de redactie) → **Nu publiceren** of **Inplannen** (datum/tijd). Het woensdagmoment verschijnt daarna vanzelf op
    `woensdag.vanaf` (standaard woensdag 07:00).
@@ -143,25 +148,104 @@ Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, 
 - **Zelf maken** blijft als tweede keuze: kernwoorden (tot 24) als knoppen, getekend met de eigen tekenset (gratis,
   werkt altijd, ook zonder AI). Nieuwe motieven: zandloper (tijd) en boekrol (brief).
 
-## Platen snel laden (feedback Martijn, 30-11-2026: ‘de eerste afbeelding laadt steeds slecht’)
+## Illustraties: altijd heel in beeld (besluit Martijn, 30-11-2026)
 
-Oorzaak (gemeten op een gesimuleerde telefoonverbinding van 12 Mbit/s): alle zes platen van het prentenboek werden
-tegelijk opgehaald (`loading="lazy"` werkt niet, want alle bladzijden liggen op dezelfde plek) en elke plaat was een JPEG
-van maximale kwaliteit uit het beeldmodel (± 600 kB, uit D1 in ± 1 s). De eerste plaat verscheen pas na ± 6 s.
+Melding: op de iPhone stond soms alleen de bovenste strook van een plaat in beeld, de rest bleef beige, en het voorlezen
+liep al. De eerdere aanpak van die ochtend (platen één voor één, kleinere JPEG's, cache) maakte het sneller, maar haalde
+de oorzaak niet weg.
 
-- **Volgorde** (`prentenboek()` in `app.js`): eerst de zichtbare plaat (`fetchpriority="high"`), daarna op de achtergrond
-  de volgende, steeds één tegelijk. Wie doorbladert naar een plaat die nog niet binnen is, krijgt die meteen. Bij
-  afdrukken worden alle platen opgehaald.
-- **Cache** (`worker/bijbelreis-app.ts`): openbare beelden (`/api/g/<kerk>/kleurplaat/<id>.jpg`, status actief, zonder
-  `?v=`) komen uit de Cloudflare-cache van het datacenter. De bytes van een beeld-id veranderen niet, behalve bij
-  verkleinen (zelfde beeld); dan wordt de cache van dat datacenter gewist en verloopt hij elders binnen 24 uur.
-- **Verkleinen** (`POST beheer/preek/<id>/verklein`): bij het openen van een preek in het beheer en na elke nieuwe
-  tekening maakt de beheerpagina van platen boven 320 kB een kleinere JPEG (platen kwaliteit 0,86, kleurplaten 0,92 voor
-  het afdrukken; ± 150–250 kB). De server accepteert alleen een geldige JPEG met dezelfde afmetingen die minstens 10 %
-  kleiner is. Geen nieuwe inhoudsversie en geen nieuwe goedkeuring; het logboek noemt ‘plaat verkleind’.
-- Gevolg van de cache: een plaat die uit de inhoud wordt gehaald, blijft via zijn directe adres tot 24 uur bereikbaar
-  (dat gold al via de browsercache). De pagina's verwijzen er dan niet meer naar.
-- Uitgevoerd op 30-11-2026: 70 platen van de preken van 29-11 verkleind (40,7 MB → 14,4 MB).
+**Oorzaak (onderzocht op de live site, 30-11-2026).** De opslag, de route en de cache waren in orde: alle 34 gepubliceerde
+illustraties kwamen volledig aan (Content-Length gelijk aan de ontvangen bytes, einde van het bestand aanwezig, volledig
+te decoderen; baseline-JPEG's van 133–335 kB uit de Cloudflare-cache). De fout zat in het tonen:
+
+1. De pagina zette een `<img>` met het netwerkadres direct in beeld. Een baseline-JPEG wordt dan van boven naar beneden
+   getekend terwijl hij binnenkomt: op een trage verbinding staat er een strook met daaronder de wachtkleur.
+2. Valt de verbinding onderweg weg, dan blijft die strook staan. De browser meldt de plaat toch als geladen
+   (`complete = true`, `naturalWidth = 1024`); er was geen controle, geen nieuwe poging en geen melding. Nagebootst door
+   het antwoord na 40 kB af te breken: exact het gemelde beeld.
+3. Het voorlezen keek niet naar de plaat en begon meteen na de tik.
+4. Daarnaast: elke illustratie was in het tabblad Kleurplaten los te verbergen of te verwijderen (dan kreeg de bezoeker
+   een leeg vak), en een gekozen plaat van een concept was via haar adres al openbaar.
+
+**Regels.**
+
+- Een illustratie is openbaar als ze in de gepubliceerde inhoud van een zichtbare preek staat (`isGepubliceerdBeeld` in
+  `worker/gemeente/platen.ts`). Geen zichtbaarheid per illustratie; kandidaten en illustraties van concepten ziet alleen
+  het beheer. Het tabblad Kleurplaten toont alleen nog losse kleurplaten (vooraf goedgekeurd of door een bezoeker
+  gemaakt); een illustratie van een preek is daar niet te verbergen of te verwijderen (409). De moderatie van het prikbord
+  is ongewijzigd.
+- Het origineel (zoals het beeldmodel het leverde) blijft bewaard en wordt nooit meer overschreven (het verkleinen van
+  30-11 is vervallen). Bezoekers krijgen een **snelle versie**: platen 768 breed (telefoon) en 1024 breed (tablet,
+  computer), kleurplaten 432 breed (keuzelijst; afdrukken gebruikt het origineel). WebP, of JPEG als de beheerbrowser
+  geen WebP kan maken (Safari).
+- Elke snelle versie is een eigen rij in `gm_kleurplaat` (soort `variant`, sleutel `variant|<bron-id>|<breedte>|<formaat>`)
+  met een eigen id. Een adres `/api/g/<kerk>/kleurplaat/<id>.webp|jpg` krijgt dus nooit andere bytes:
+  `Cache-Control: public, max-age=31536000, s-maxage=604800, immutable` (browser een jaar, Cloudflare-cache een week). Een
+  vervangen plaat is een nieuw id en staat er na publicatie direct. Geen nieuwe tabel, opslagdienst of kosten.
+- **Publiceren of inplannen kan pas** als elke gekozen illustratie bestaat, bij de preek hoort, een volledig bestand is en
+  voor elke breedte een snelle versie heeft, en als een prentenboek met getekende platen op elke bladzijde een plaat heeft
+  (`controleerPlaten`; anders 409 met de lijst). De beheerpagina maakt de snelle versies zelf, in de browser (canvas): bij
+  het openen van een preek en vlak voor publiceren, en toont ‘Illustraties: alle N aanwezig, gecontroleerd en klaargezet’.
+  De server controleert elk aangeleverd bestand (volledig, juiste maat en verhouding, maximale grootte) vóór het opslaan
+  (`POST beheer/preek/<id>/variant`). Geen nieuwe inhoudsversie en geen nieuwe goedkeuring. Bij publicatie worden snelle
+  versies van niet meer gebruikte platen opgeruimd.
+- De preek-API stuurt de snelle versies mee: `preek.beelden = { "<beeld_id>": [{ id, b, f, g }] }`.
+
+**De bezoeker** (`public/bijbelreis/gemeente/platen.js` en `prentenboek()` in `app.js`):
+
+- Een plaat wordt eerst helemaal opgehaald (`fetch`), gecontroleerd (lengte gelijk aan Content-Length, einde van het
+  bestand aanwezig), gedecodeerd, en pas dan als blob in beeld gezet. Er staat nooit een `<img>` met een netwerkadres in
+  het prentenboek. Tot dan een rustig wachtvak.
+- Keuze: de kleinste snelle versie die past bij de breedte van de plaat × schermdichtheid (hoogstens 2), WebP als de
+  browser dat toont, anders JPEG, als laatste het origineel.
+- Vier pogingen met oplopende pauzes (0,7 s, 1,8 s, 4 s; de laatste met het origineel); elke poging hoogstens 20–50 s.
+  Daarna de melding ‘Deze plaat kon niet worden geladen. Controleer je internetverbinding.’ met de knop ‘Probeer
+  opnieuw’. Komt de verbinding terug (`online`), dan gaat het vanzelf verder.
+- De eerste plaat heeft voorrang; de volgende komen op de achtergrond, in leesvolgorde, één tegelijk.
+- Bladeren: de huidige bladzijde blijft staan tot de plaat van de gekozen bladzijde klaar is (‘De plaat wordt geladen…’).
+  Wie snel doorbladert, komt uit op de laatst gekozen bladzijde.
+- Voorlezen begint pas als de plaat van die bladzijde in beeld staat; automatisch doorbladeren wacht op de volgende
+  plaat. Lukt een plaat niet, dan stopt het voorlezen. Binnen de tik op ‘Voorlezen’ worden de stem en de speler
+  vrijgegeven (`GM.voorlees.ontgrendel`), omdat iOS geluid dat later begint alleen toelaat als het in een tik is gestart.
+- De iOS-app gebruikt dezelfde code en dezelfde API (CORS voor `capacitor://localhost`), maar de code zit in de app:
+  **de verbetering komt in de app met de eerstvolgende app-update.** Tot dan laadt de app de originelen op de oude manier.
+
+**Bestaande preken bijwerken en controleren** (idempotent; het origineel verandert niet):
+
+```
+GM_SLEUTEL=… node scripts/gemeente-platen.mjs https://bijbelreis.nl sionkerk              # proefdraai
+GM_SLEUTEL=… node scripts/gemeente-platen.mjs https://bijbelreis.nl sionkerk --uitvoeren  # ontbrekende WebP-versies opslaan
+```
+
+**Gemeten (30-11-2026, de twee preken van 29-11: 24 platen en 8 kleurplaten).**
+
+| | vóór | na |
+|---|---|---|
+| Plaat op de telefoon | JPEG 1024 × 768, gemiddeld 185 kB (133–228) | WebP 768 × 576, gemiddeld 81 kB (48–112) |
+| Plaat op tablet/computer | dezelfde JPEG | WebP 1024 × 768, gemiddeld 120 kB (72–167) |
+| Eén prentenboek (6 platen), telefoon | 1.072 kB | 466 kB |
+| Kleurplaat in de keuzelijst | JPEG 864 × 1088, 172–327 kB | WebP 432 × 544, 32–63 kB |
+| Eerste plaat volledig, zwak bereik (400 kbit/s) | 3,3 s na het boek, van boven naar beneden zichtbaar | 1,3 s, in één keer |
+| Alle 6 platen, zwak bereik | 30,6 s | 16,8 s |
+| Alle 6 platen, matig mobiel (1,6 Mbit/s) | 9,6 s | 5,1 s |
+
+(Chromium als iPhone 13, eerste bezoek zonder cache. ‘Vóór’ op de live site, ‘na’ lokaal met dezelfde inhoud.)
+
+**Tests.** `tests/gemeente.test.ts`: afgeschermd in concept, publicatie geweigerd zonder snelle versies of met een
+ontbrekende of beschadigde plaat, openbaar na publicatie met de juiste koppen, geen losse zichtbaarheid, vervangen,
+intrekken, controle van aangeleverde bestanden. `tests/gemeente-voorkant.test.ts`: afgekapt bestand herkend, keuze van de
+snelle versie, opnieuw proberen, fout na vier pogingen, terugval op het origineel, geen `<img>` met netwerkadres in het
+prentenboek. In de browser nagespeeld (Chromium, lokaal, met de echte platen): trage verbinding, afgebroken download,
+blijvende storing en ‘Probeer opnieuw’, verbinding weg en terug, snel bladeren, voorlezen met automatisch doorbladeren,
+wisselen van leeftijd, herhaald bezoek uit de cache, en alle 48 bladzijden op telefoon en computer.
+**Niet getest:** Safari op een echte iPhone, de ingebouwde browser van WhatsApp en de iOS-app zelf (hier is alleen
+Chromium beschikbaar).
+
+**Opslag.** Een origineel is ± 600 kB, de snelle versies samen ± 200 kB. Met twee preken per zondag (24 platen, 8
+kleurplaten en hun kandidaten; niet-gekozen kandidaten verdwijnen na 45 dagen) groeit `bijbelreis-gemeente` met ± 20 MB
+per zondag, ongeveer 1 GB per jaar. Stand 30-11-2026: 17,6 MB. De grens van D1 hangt af van het abonnement (gratis: 500
+MB per database). Tegen die tijd: originelen naar R2 (een nieuwe opslagdienst: eerst akkoord) of oudere originelen
+verkleinen.
 
 ## Kosten
 

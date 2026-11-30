@@ -564,41 +564,73 @@
     return b;
   }
 
-  /** Prentenboek: één bladzijde tegelijk, met bladeren (knoppen, pijltjes, vegen). Alle tekst blijft voorleesbaar. */
   // Prentenboek: één grote plaat per bladzijde, zonder tekst erover. De verhaaltekst staat los: voorlezen (per bladzijde,
   // bladert vanzelf door) en een optionele leesweergave onder de plaat. Een ingesproken opname (audio_id) gaat voor op de
   // stem van het apparaat.
+  // Platen en voorlezen horen bij elkaar: een bladzijde komt pas in beeld als haar plaat helemaal klaar is (tot dan
+  // blijft de vorige staan), en het voorlezen van een bladzijde begint pas als haar plaat te zien is. Het laden zelf
+  // (volledig ophalen, controleren, decoderen, opnieuw proberen) staat in platen.js.
+  var openBoek = null;
   function prentenboek(delen, opties) {
     opties = opties || {};
-    var i = 0, leest = false, gepauzeerd = false, lezer = null, speler = null;
+    var i = -1, doel = 0, leest = false, gepauzeerd = false, lezer = null, speler = null, geluid = null, leesBeurt = 0, weg = false;
     var leesMee = lees("pb-lees") === "1";
     var boek = el("div", { klas: "prentenboek" + (leesMee ? " met-tekst" : ""), role: "region", "aria-roledescription": "prentenboek", "aria-label": opties.titel || "Het verhaal" });
     var bladen = el("div", { klas: "pb-bladen" });
-    // Platen één voor één laden: eerst de zichtbare (met voorrang), daarna op de achtergrond de volgende, steeds één
-    // tegelijk. ‘loading=lazy’ helpt hier niet: alle bladzijden liggen op dezelfde plek, dus de browser haalde alle
-    // platen tegelijk op en de eerste verscheen pas als alles binnen was. Bladert iemand naar een plaat die nog niet
-    // geladen is, dan begint die meteen.
-    var platen = [], laadt = null;
-    function laadPlaat(k) { var im = platen[k]; if (im && !im.getAttribute("src")) im.setAttribute("src", im.getAttribute("data-src")); }
+    var straks = el("p", { klas: "pb-straks", role: "status", hidden: "" }, ["De plaat wordt geladen…"]);
+    var varianten = opties.beelden || {};
+    // Per bladzijde: het vak van de plaat en haar toestand (klaar | laadt | wacht | fout). Bladzijden met een tekening uit
+    // de eigen tekenset zijn meteen klaar.
+    var platen = [];
+    // Gewenste breedte in beeldpunten: de breedte van de plaat maal de schermdichtheid (hoogstens 2: scherper is op een
+    // telefoon niet te zien en kost alleen laadtijd). Bij het opbouwen staat het boek nog niet in de pagina: dan schatten.
+    function nodigeBreedte() { var b = bladen.clientWidth || Math.min(980, (window.innerWidth || 390) - 24); return Math.round(b * Math.min(2, window.devicePixelRatio || 1)); }
+    function zetWacht(pl) { leeg(pl.vak); pl.vak.appendChild(el("div", { klas: "pb-wacht" }, [el("span", { tekst: "De plaat wordt geladen…" })])); }
+    function zetFout(pl, n) {
+      leeg(pl.vak);
+      pl.vak.appendChild(el("div", { klas: "pb-fout", role: "alert" }, [
+        el("p", {}, [el("strong", { tekst: "Deze plaat kon niet worden geladen." }), el("br"), "Controleer je internetverbinding."]),
+        el("button", { type: "button", klas: "knop", tekst: "Probeer opnieuw", onclick: function () { laad(n, true).then(function () { if (leest && !gepauzeerd && i === n && !lezer && !speler) leesBlad(n); }, function () {}); } }),
+      ]));
+    }
+    /** Laadt de plaat van bladzijde n (één keer tegelijk). De belofte slaagt als de plaat in haar vak staat. */
+    function laad(n, voorrang) {
+      var pl = platen[n];
+      if (!pl || pl.staat === "klaar") return Promise.resolve();
+      if (pl.belofte) return pl.belofte;
+      pl.staat = "laadt";
+      if (!pl.vak.querySelector(".pb-wacht")) zetWacht(pl);
+      pl.belofte = GM.platen.laad({ id: pl.id, varianten: varianten[pl.id], alt: pl.alt, nodig: nodigeBreedte(), voorrang: voorrang, gestopt: function () { return weg; }, adres: beeld, app: APP }).then(function (r) {
+        if (weg) { URL.revokeObjectURL(r.url); return; }
+        pl.staat = "klaar"; pl.url = r.url;
+        leeg(pl.vak); pl.vak.appendChild(r.img);
+        laadVolgende();
+      }, function (e) {
+        pl.belofte = null;
+        if (weg) throw e;
+        pl.staat = "fout"; zetFout(pl, n);
+        laadVolgende();
+        throw e;
+      });
+      return pl.belofte;
+    }
+    /** Op de achtergrond de volgende platen ophalen, in leesvolgorde, één tegelijk naast de plaat waar op gewacht wordt. */
     function laadVolgende() {
-      if (laadt) return;
+      if (weg || platen.some(function (pl) { return pl && pl.staat === "laadt"; })) return;
       for (var d = 0; d < delen.length; d++) {
-        var im = platen[(i + d) % delen.length];
-        if (!im || im.getAttribute("src")) continue;
-        laadt = im;
-        var klaar = function () { laadt = null; laadVolgende(); };
-        im.addEventListener("load", klaar, { once: true }); im.addEventListener("error", klaar, { once: true });
-        im.setAttribute("src", im.getAttribute("data-src"));
-        return;
+        var n = (Math.max(doel, 0) + d) % delen.length;
+        if (platen[n] && platen[n].staat === "wacht") { laad(n, false).catch(function () {}); return; }
       }
     }
-    function laadVanaf(k) { if (laadt) laadPlaat(k); laadVolgende(); }
+    /** Is de plaat van bladzijde n klaar om te tonen? Zo niet: laden (met voorrang) en daarop wachten. */
+    function plaatKlaar(n) { return platen[n] && platen[n].staat !== "klaar" ? laad(n, true) : Promise.resolve(); }
+    function naTekenen() { return new Promise(function (ok) { var f = window.requestAnimationFrame || function (g) { setTimeout(g, 16); }; f(function () { f(ok); }); }); }
     delen.forEach(function (deel, n) {
       var plaat = deel.plaat || {};
       var bd = el("div", { klas: "pb-plaat" });
-      if (plaat.beeld_id) bd.appendChild((platen[n] = el("img", { "data-src": beeld("/kleurplaat/" + plaat.beeld_id + ".jpg"), alt: plaat.alt || "", decoding: "async", fetchpriority: n ? "low" : "high", width: "1024", height: "768" })));
+      if (plaat.beeld_id) { platen[n] = { id: plaat.beeld_id, alt: plaat.alt || "", vak: bd, staat: "wacht", belofte: null, url: null }; zetWacht(platen[n]); }
       else bd.innerHTML = GM.teken.plaat(deel.beeld || "sterren", { breedte: 800, hoogte: 600, kaarsen: 1, label: plaat.alt || "Plaat bij het verhaal" });
-      bladen.appendChild(el("figure", { klas: "pb-blad", "aria-hidden": n ? "true" : "false", "data-n": n }, [bd, el("figcaption", { klas: "pb-tekst" }, [el("p", { tekst: deel.tekst })])]));
+      bladen.appendChild(el("figure", { klas: "pb-blad", "aria-hidden": "true", "data-n": n }, [bd, el("figcaption", { klas: "pb-tekst" }, [el("p", { tekst: deel.tekst })])]));
     });
     var vorige = el("button", { type: "button", klas: "pb-knop", "aria-label": "Vorige bladzijde" }, ["‹"]);
     var volgende = el("button", { type: "button", klas: "pb-knop", "aria-label": "Volgende bladzijde" }, ["›"]);
@@ -615,55 +647,133 @@
       leesKnop.lastChild.textContent = leest && !gepauzeerd ? "Pauze" : gepauzeerd ? "Verder" : "Voorlezen";
     }
     function stopStem() {
+      leesBeurt++;
       if (lezer) { lezer.stop(); lezer = null; }
       if (speler) { speler.pause(); speler = null; }
     }
-    function stop() { stopStem(); leest = false; gepauzeerd = false; zetKnop(); }
+    function stop() { stopStem(); leest = false; gepauzeerd = false; straks.hidden = true; zetKnop(); }
+    function metStem(deel, verder) {
+      lezer = GM.voorlees.lezer([deel.voorlees || deel.tekst], { tempo: 0.88, klaar: function (fout) { if (!fout) verder(); else stop(); } });
+      lezer.start();
+    }
+    /** Na het voorlezen van bladzijde n: de volgende bladzijde, maar pas als haar plaat klaarstaat. */
+    function naBlad(n) {
+      if (!leest) return;
+      if (n + 1 >= delen.length) return stop();
+      var beurt = leesBeurt;
+      lezer = null; speler = null;
+      if (platen[n + 1] && platen[n + 1].staat !== "klaar") { straks.textContent = "De volgende plaat wordt geladen…"; straks.hidden = false; }
+      plaatKlaar(n + 1).then(function () {
+        if (!leest || beurt !== leesBeurt || weg) return;
+        ga(n + 1, true);
+        setTimeout(function () { if (leest && !gepauzeerd && i === n + 1 && beurt === leesBeurt) leesBlad(n + 1); }, 700);
+      }, function () {
+        if (beurt !== leesBeurt || weg) return;
+        toonBlad(n + 1); // met de melding en de knop ‘Probeer opnieuw’
+        stop();
+      });
+    }
+    /** Leest bladzijde n voor zodra haar plaat te zien is. Staat de plaat er al, dan meteen (nog binnen de tik). */
     function leesBlad(n) {
       stopStem();
-      var deel = delen[n], volgendeBlad = function () { if (!leest) return; if (n + 1 < delen.length) { ga(n + 1, true); setTimeout(function () { if (leest && !gepauzeerd && i === n + 1) leesBlad(n + 1); }, 700); } else stop(); };
-      if (deel.audio_id) {
-        speler = new Audio(beeld("/media/" + deel.audio_id));
-        if (GM.voorlees && GM.voorlees.registreer) GM.voorlees.registreer(speler);
-        speler.onended = volgendeBlad;
-        speler.onerror = function () { speler = null; if (spraak) { lezer = GM.voorlees.lezer([deel.voorlees || deel.tekst], { tempo: 0.88, klaar: function (fout) { if (!fout) volgendeBlad(); else stop(); } }); lezer.start(); } else stop(); };
-        speler.play().catch(function () { stop(); });
-      } else if (spraak) {
-        lezer = GM.voorlees.lezer([deel.voorlees || deel.tekst], { tempo: 0.88, klaar: function (fout) { if (!fout) volgendeBlad(); else stop(); } });
-        lezer.start();
-      }
+      var beurt = leesBeurt, deel = delen[n];
+      var begin = function () {
+        if (beurt !== leesBeurt || !leest || gepauzeerd || i !== n || weg) return;
+        var verder = function () { if (beurt === leesBeurt) naBlad(n); };
+        if (deel.audio_id && geluid) {
+          speler = geluid;
+          if (GM.voorlees && GM.voorlees.registreer) GM.voorlees.registreer(speler);
+          var adres = beeld("/media/" + deel.audio_id);
+          if (speler.getAttribute("data-adres") !== adres) { speler.src = adres; speler.setAttribute("data-adres", adres); }
+          speler.onended = verder;
+          speler.onerror = function () { speler = null; if (beurt !== leesBeurt) return; if (spraak) metStem(deel, verder); else stop(); };
+          try { speler.currentTime = 0; } catch (e) { /* nog niet geladen */ }
+          speler.muted = false;
+          var p = speler.play();
+          if (p && p.catch) p.catch(function () { if (beurt !== leesBeurt) return; speler = null; if (spraak) metStem(deel, verder); else stop(); });
+        } else if (spraak) metStem(deel, verder);
+        else stop();
+      };
+      if (!platen[n] || platen[n].staat === "klaar") return begin();
+      plaatKlaar(n).then(naTekenen).then(begin, function () { if (beurt === leesBeurt) stop(); });
+    }
+    /**
+     * Binnen de tik op ‘Voorlezen’: de stem van het toestel en de speler vrijgeven. iOS laat geluid dat later begint (na
+     * het laden van de plaat) alleen toe als het in een tik is gestart.
+     */
+    function geefStemVrij() {
+      if (spraak && GM.voorlees.ontgrendel) GM.voorlees.ontgrendel();
+      var metOpname = delen.filter(function (d) { return d.audio_id; })[0];
+      if (!metOpname || geluid) return;
+      try {
+        geluid = new Audio();
+        geluid.preload = "auto"; geluid.muted = true;
+        var adres = beeld("/media/" + (delen[Math.max(i, 0)].audio_id || metOpname.audio_id));
+        geluid.src = adres; geluid.setAttribute("data-adres", adres);
+        var p = geluid.play(), stil = function () { if (speler !== geluid) { geluid.pause(); } };
+        if (p && p.then) p.then(stil, function () {}); else stil();
+      } catch (e) { geluid = null; }
     }
     if (leesKnop) leesKnop.addEventListener("click", function () {
       if (leest && !gepauzeerd) { gepauzeerd = true; if (lezer) lezer.pauze(); if (speler) speler.pause(); zetKnop(); return; }
-      if (leest && gepauzeerd) { gepauzeerd = false; if (lezer) lezer.verder(); else if (speler) speler.play(); else leesBlad(i); zetKnop(); return; }
-      leest = true; gepauzeerd = false; zetKnop(); leesBlad(i);
+      if (leest && gepauzeerd) { gepauzeerd = false; if (lezer) lezer.verder(); else if (speler) speler.play(); else leesBlad(Math.max(i, 0)); zetKnop(); return; }
+      leest = true; gepauzeerd = false; zetKnop(); geefStemVrij(); leesBlad(Math.max(i, 0));
     });
     meeKnop.addEventListener("click", function () { leesMee = !leesMee; bewaar("pb-lees", leesMee ? "1" : null); boek.classList.toggle("met-tekst", leesMee); meeKnop.setAttribute("aria-pressed", String(leesMee)); });
-    function ga(n, doorLezer) {
-      var oud = i;
-      i = Math.max(0, Math.min(delen.length - 1, n));
-      [].forEach.call(bladen.children, function (b, k) { b.classList.toggle("nu", k === i); b.classList.toggle("voor", k < i); b.setAttribute("aria-hidden", String(k !== i)); });
+    /** Zet bladzijde n in beeld. */
+    function toonBlad(n) {
+      i = n; doel = n; straks.hidden = true;
+      [].forEach.call(bladen.children, function (b, k) { if (b === straks) return; b.classList.toggle("nu", k === i); b.classList.toggle("voor", k < i); b.setAttribute("aria-hidden", String(k !== i)); });
       [].forEach.call(stippen.children, function (st, k) { st.classList.toggle("nu", k === i); });
       vorige.disabled = i === 0; volgende.disabled = i === delen.length - 1;
-      laadVanaf(i);
-      status.textContent = "Bladzijde " + (i + 1) + " van " + delen.length;
-      // Zelf bladeren tijdens het voorlezen: de nieuwe bladzijde wordt voorgelezen (geen overlappende stem).
-      if (!doorLezer && leest && oud !== i) { gepauzeerd = false; zetKnop(); leesBlad(i); }
+      status.textContent = "Bladzijde " + (i + 1) + " van " + delen.length + (platen[i] && platen[i].staat === "fout" ? ". De plaat kon niet worden geladen." : "");
+      laadVolgende();
     }
-    vorige.addEventListener("click", function () { ga(i - 1); });
-    volgende.addEventListener("click", function () { ga(i + 1); });
-    boek.addEventListener("keydown", function (e) { if (e.target.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return; if (e.key === "ArrowRight") { ga(i + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { ga(i - 1); e.preventDefault(); } });
+    /**
+     * Naar bladzijde n. Staat haar plaat nog niet klaar, dan blijft de huidige bladzijde staan tot die er is (bij de
+     * eerste bladzijde is er nog niets: dan staat er een rustig wachtvak). Wie snel doorbladert, komt uit op de laatst
+     * gekozen bladzijde.
+     */
+    function ga(n, doorLezer) {
+      n = Math.max(0, Math.min(delen.length - 1, n));
+      var oud = i, metLezen = !doorLezer && leest;
+      doel = n;
+      vorige.disabled = n === 0; volgende.disabled = n === delen.length - 1;
+      var klaar = function () {
+        if (weg || doel !== n) return;
+        toonBlad(n);
+        // Zelf bladeren tijdens het voorlezen: de nieuwe bladzijde wordt voorgelezen (geen overlappende stem).
+        if (metLezen && leest && oud !== n) { gepauzeerd = false; zetKnop(); leesBlad(n); }
+      };
+      if (i < 0 || !platen[n] || platen[n].staat === "klaar") { if (i < 0) plaatKlaar(n).catch(function () { if (!weg && i === n) toonBlad(n); }); return klaar(); }
+      straks.textContent = "De plaat wordt geladen…"; straks.hidden = false;
+      plaatKlaar(n).then(klaar, klaar);
+    }
+    vorige.addEventListener("click", function () { ga(doel - 1); });
+    volgende.addEventListener("click", function () { ga(doel + 1); });
+    boek.addEventListener("keydown", function (e) { if (e.target.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return; if (e.key === "ArrowRight") { ga(doel + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { ga(doel - 1); e.preventDefault(); } });
     var x0 = null;
     bladen.addEventListener("pointerdown", function (e) { x0 = e.clientX; });
-    bladen.addEventListener("pointerup", function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) ga(i + (dx < 0 ? 1 : -1)); });
+    bladen.addEventListener("pointerup", function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) ga(doel + (dx < 0 ? 1 : -1)); });
+    bladen.appendChild(straks);
     boek.appendChild(el("div", { klas: "pb-balk" }, [leesKnop, meeKnop]));
     boek.appendChild(bladen);
     boek.appendChild(el("div", { klas: "pb-bediening" }, [vorige, stippen, volgende]));
     boek.appendChild(status);
+    // Verbinding terug: platen die niet lukten opnieuw proberen, de zichtbare bladzijde eerst.
+    function weerOnline() { platen.forEach(function (pl, n) { if (pl && pl.staat === "fout" && n === i) laad(n, true).catch(function () {}); }); platen.forEach(function (pl) { if (pl && pl.staat === "fout") { pl.staat = "wacht"; zetWacht(pl); } }); laadVolgende(); }
+    window.addEventListener("online", weerOnline);
     ga(0);
-    // Afdrukken toont alle bladzijden: dan alle platen ophalen.
-    window.addEventListener("beforeprint", function () { platen.forEach(function (im, k) { laadPlaat(k); }); });
     boek.stopVoorlezen = stop;
+    /** Het boek sluiten (andere pagina of leeftijd): voorlezen stopt, lopende downloads tellen niet meer, geheugen vrij. */
+    boek.ruimOp = function () {
+      stop(); weg = true;
+      window.removeEventListener("online", weerOnline);
+      platen.forEach(function (pl) { if (pl && pl.url) { URL.revokeObjectURL(pl.url); pl.url = null; } });
+      if (geluid) { try { geluid.pause(); geluid.removeAttribute("src"); geluid.load(); } catch (e) { /* al weg */ } geluid = null; }
+    };
+    if (openBoek) openBoek.ruimOp();
+    openBoek = boek;
     return boek;
   }
 
@@ -679,7 +789,7 @@
     f.appendChild(kopVoor(p, "kinderen", keuze));
     var w = el("div", { klas: "wrap inhoud" });
     if (d.titel) w.appendChild(el("h2", { tekst: d.titel }));
-    var verhaal = prentenboek(d.verhaal || [], { titel: d.titel });
+    var verhaal = prentenboek(d.verhaal || [], { titel: d.titel, beelden: p.beelden });
     w.appendChild(el("section", { klas: "boek-sectie" }, [el("div", { klas: "boek-kop" }, [herkomst("verwerking", "Het verhaal, verteld voor kinderen")]), verhaal]));
     if (d.kern) w.appendChild(blok("Wat leren we?", [el("p", { klas: "kern", tekst: d.kern })]));
     if (d.onthoudtekst) w.appendChild(blok("Om te onthouden", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(d.onthoudtekst)], "onthoud"));
@@ -986,6 +1096,14 @@
   }
 
   // ---------- kleurplaat ----------
+  /** Klein voorbeeld van een kleurplaat voor de keuzelijst: de snelle versie (WebP, anders JPEG), anders het origineel. */
+  function kpVoorbeeld(id, beelden) {
+    var v = (beelden && beelden[id]) || [], webp = null, jpg = null;
+    v.forEach(function (x) { if (x.f === "webp") webp = webp || x; else jpg = jpg || x; });
+    var img = el("img", { src: beeld("/kleurplaat/" + (jpg ? jpg.id : id) + ".jpg"), alt: "", loading: "lazy", decoding: "async", width: "864", height: "1088" });
+    if (!webp) return img;
+    return el("picture", {}, [el("source", { type: "image/webp", srcset: beeld("/kleurplaat/" + webp.id + ".webp") }), img]);
+  }
   function paginaSvg(woorden, variant, onderschrift, beeldUrl) {
     var W = 1000, H = 1414;
     var binnen = beeldUrl
@@ -1111,7 +1229,7 @@
         sceneDeel.hidden = false;
         woordKop.textContent = "Of maak er zelf een met woorden";
         scenes.forEach(function (x) {
-          var b = el("button", { type: "button", klas: "kp-scene", "data-n": String(x.n), "aria-pressed": "false" }, [el("img", { src: beeld("/kleurplaat/" + x.sc.beeld_id + ".jpg"), alt: "", loading: "lazy", width: "864", height: "1088" }), el("span", { tekst: x.sc.titel || "Kleurplaat" })]);
+          var b = el("button", { type: "button", klas: "kp-scene", "data-n": String(x.n), "aria-pressed": "false" }, [kpVoorbeeld(x.sc.beeld_id, p && p.beelden), el("span", { tekst: x.sc.titel || "Kleurplaat" })]);
           b.addEventListener("click", function () { kiesScene(x.n, x.sc).then(function () { if (matchMedia("(max-width: 760px)").matches) papier.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
           sceneVak.appendChild(b);
         });
@@ -1360,6 +1478,7 @@
   var eerste = true;
   function toon() {
     var r = route();
+    if (openBoek) { openBoek.ruimOp(); openBoek = null; }
     if (GM.voorlees) GM.voorlees.stop();
     var delen = r.split("/");
     var p0 = delen[0];
