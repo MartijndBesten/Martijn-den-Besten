@@ -152,7 +152,9 @@
     var vandaag = K.vandaag();
     var verleden = p.filter(function (x) { return x.datum <= vandaag; });
     var datum = (verleden[0] || p[p.length - 1]).datum;
-    return p.filter(function (x) { return x.datum === datum; }).sort(function (a, b) { return a.dienst < b.dienst ? 1 : -1; }).reverse();
+    // Diensten in de volgorde van de dag: ochtend, middag, avond (daarna overige).
+    var ORDE = { ochtend: 0, middag: 1, avond: 2 };
+    return p.filter(function (x) { return x.datum === datum; }).sort(function (a, b) { return (ORDE[a.dienst] != null ? ORDE[a.dienst] : 9) - (ORDE[b.dienst] != null ? ORDE[b.dienst] : 9); });
   }
   function periodeNu(datum) { return K.periodeOp(datum || K.vandaag(), (staat.start && staat.start.periodes) || []) || { sleutel: "trinitatis", naam: "", thema: "groen", uitleg: "" }; }
   function adventWeek(datum) {
@@ -814,7 +816,9 @@
   // ---------- woensdag ----------
   function woensdag(slug) {
     titel("Even stilstaan");
-    var kies = slug || ((dezeWeek()[0] || {}).slug);
+    var week = dezeWeek();
+    // Eén woensdagmoment per week: van de eerste dienst die er een heeft (meestal de ochtenddienst).
+    var kies = slug || ((week.filter(function (x) { return x.woensdag_vanaf; })[0] || week[0] || {}).slug);
     if (!kies) return Promise.resolve(el("div", { klas: "wrap inhoud" }, [el("p", { tekst: "Er is nog geen preek." })]));
     return preek(kies).then(function (p) {
       thema(p.datum);
