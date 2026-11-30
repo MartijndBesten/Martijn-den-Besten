@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { maakBijbelreisWorker, type Bestanden } from "../worker/bijbelreis-app";
 // @ts-expect-error gewone JavaScript-modules zonder typen
-import { beeldmerk, icoon, favicon, LETTERS, ONTWERPEN } from "../ontwerp/merk.js";
+import { beeldmerk, icoon, favicon, LETTERS, RONDE1, RONDE2, ONTWERPEN, baanDoorSter, sterSlank } from "../ontwerp/merk.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
 import { houding, kogel, loopCss, LOOP, POSE } from "../ontwerp/kameel.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
@@ -75,7 +75,7 @@ describe("ontwerpstudio: afgeschermd achter een toegangscode", () => {
   });
 });
 
-describe("de vijf ontwerpen: geldige, losstaande SVG's", () => {
+describe("de ontwerpen (ronde 1: A–E, ronde 2: F–J): geldige, losstaande SVG's", () => {
   const goed = (svg: string) => {
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="/);
     expect(svg.endsWith("</svg>")).toBe(true);
@@ -84,15 +84,17 @@ describe("de vijf ontwerpen: geldige, losstaande SVG's", () => {
     // Elke verwijzing naar een verloop of uitsnede bestaat ook in het bestand zelf.
     const ids = new Set([...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
     for (const m of svg.matchAll(/url\(#([^)]+)\)/g)) expect(ids.has(m[1])).toBe(true);
-    for (const tag of ["g", "svg", "defs", "clipPath", "linearGradient", "radialGradient"]) {
+    for (const tag of ["g", "svg", "defs", "clipPath", "mask", "linearGradient", "radialGradient"]) {
       expect((svg.match(new RegExp(`<${tag}[ >]`, "g")) ?? []).length).toBe((svg.match(new RegExp(`</${tag}>`, "g")) ?? []).length);
     }
   };
-  it("zijn er vijf, A tot en met E", () => {
-    expect(LETTERS).toEqual(["a", "b", "c", "d", "e"]);
+  it("zijn er tien: A tot en met E en F tot en met J", () => {
+    expect(LETTERS).toEqual(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]);
+    expect(RONDE1).toEqual(["a", "b", "c", "d", "e"]);
+    expect(RONDE2).toEqual(["f", "g", "h", "i", "j"]);
     for (const l of LETTERS) expect(ONTWERPEN[l].naam.length).toBeGreaterThan(5);
   });
-  it.each(["a", "b", "c", "d", "e"])("ontwerp %s: beeldmerk in drie kleurstellingen, app-icoon en favicon", (l) => {
+  it.each(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"])("ontwerp %s: beeldmerk in drie kleurstellingen, app-icoon en favicon", (l) => {
     for (const thema of ["donker", "licht", "inkt"]) goed(beeldmerk(l, { thema }));
     goed(beeldmerk(l, { klein: true }));
     goed(beeldmerk(l, { anim: true }));
@@ -119,11 +121,67 @@ describe("de vijf ontwerpen: geldige, losstaande SVG's", () => {
   });
   it("de losse bestanden per ontwerp, met de wandelende versie voor de ontwerpen met een kameel", () => {
     expect(Object.keys(bestandenVan("a"))).toEqual(["beeldmerk-a-goud.svg", "beeldmerk-a-licht.svg", "beeldmerk-a-eenkleur.svg", "app-icoon-a.svg", "favicon-a.svg"]);
-    for (const l of ["b", "c", "d", "e"]) {
+    for (const l of ["b", "c", "d", "e", "f", "g", "h", "i", "j"]) {
       const b = bestandenVan(l);
       expect(Object.keys(b)).toContain(`beeldmerk-${l}-wandelend.svg`);
       expect(b[`beeldmerk-${l}-wandelend.svg`]).toContain("@media (prefers-reduced-motion:reduce)");
       for (const inhoud of Object.values(b) as string[]) expect(inhoud.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<svg ')).toBe(true);
+    }
+  });
+});
+
+describe("ronde 2: ster en kameel als één beeldmerk", () => {
+  it("de kameel is een echte uitsparing (masker), zonder cirkel, horizon of kader", () => {
+    for (const l of RONDE2) {
+      const svg = beeldmerk(l);
+      expect(svg).toMatch(/<mask id="[^"]+-m"/);
+      expect(svg).toMatch(/<g mask="url\(#[^)]+-m\)"><g class="m-ster"/);
+      expect(svg).not.toMatch(/<circle class="m-(rand|venster)"|class="m-(weg|duin|keien)"/);
+      // De uitsparing is zwart in het masker; de ster zelf bevat geen kameel in een kleur.
+      expect(svg).toMatch(/<mask [^>]*>.*<g class="kameel" fill="#000"/s);
+    }
+  });
+
+  it("in beweging is de kameel een vorm in de kleur van de achtergrond, afgesneden op de ster (werkt in elke browser)", () => {
+    for (const l of RONDE2) {
+      const svg = beeldmerk(l, { anim: true });
+      expect(svg).not.toContain("<mask");
+      expect(svg).toMatch(/<g clip-path="url\(#[^)]+-in\)"><g class="m-kameel"/);
+      expect(svg).toContain('<g class="kameel" fill="#241638"');
+      expect(beeldmerk(l, { anim: true, gat: "#101010" })).toContain('<g class="kameel" fill="#101010"');
+    }
+  });
+
+  it("de ster blijft een ster: de zijden zijn duidelijk hol, de punten slank", () => {
+    // Het punt halverwege een zijde (op de diagonaal) ligt bij een ruit op 0,50 van de punt; bij deze sterren ruim daarbinnen.
+    const hol = (pad: string, rh: number, rv: number) => {
+      const c = /M256,[\d.]+ (?:C|Q)([\d., -]+?) (\d[\d.]*),256/.exec(pad)!;
+      const g = c[1].trim().split(/[ ,]+/).map(Number), eind = [+c[2], 256], begin = [256, 256 - rv];
+      const m = g.length === 4
+        ? [(begin[0] + 3 * g[0] + 3 * g[2] + eind[0]) / 8, (begin[1] + 3 * g[1] + 3 * g[3] + eind[1]) / 8]
+        : [(begin[0] + 2 * g[0] + eind[0]) / 4, (begin[1] + 2 * g[1] + eind[1]) / 4];
+      return Math.max((m[0] - 256) / rh, (256 - m[1]) / rv);
+    };
+    const vormen: Record<string, [number, number]> = { f: [152, 184], g: [210, 246], h: [240, 240], i: [204, 244], j: [250, 205] };
+    for (const l of RONDE2) {
+      const pad = /class="m-stervorm" d="([^"]+)"/.exec(beeldmerk(l))![1];
+      expect(hol(pad, ...vormen[l])).toBeLessThan(0.37);
+    }
+    // Ter vergelijking: de volle ster van B (die als ruit werd ervaren) komt op 0,42.
+    expect(hol(/class="m-stervorm" d="([^"]+)"/.exec(beeldmerk("b"))![1], 236, 236)).toBeGreaterThan(0.4);
+    expect(sterSlank(256, 256, 200, 200, 0.08, 0.5).facetten).toHaveLength(8);
+  });
+
+  it("de baan door de ster: onzichtbaar begin en eind even ver van de rustplek, binnen de punten van de ster", () => {
+    expect(baanDoorSter("a")).toBeNull();
+    for (const l of RONDE2) {
+      const b = baanDoorSter(l);
+      expect(b.start).toBeLessThan(b.rust);
+      expect(b.rust - b.start).toBeCloseTo(b.eind - b.rust, 6);
+      expect(b.lang).toBeGreaterThan(200);
+      const wandelend = bestandenVan(l)[`beeldmerk-${l}-wandelend.svg`] as string;
+      expect(wandelend).toContain("@keyframes lv-door");
+      expect(wandelend).toContain("@keyframes lv-zicht{0%{opacity:0}30%{opacity:1}70%{opacity:1}100%{opacity:0}}");
     }
   });
 });

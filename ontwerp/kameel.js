@@ -10,8 +10,9 @@
 //
 // Dit bestand werkt in de browser en in Node (scripts/ontwerp-export.mjs). Geen afhankelijkheden.
 
-export const KAMEEL_VAK = { x: 14, y: 4, b: 196, h: 172 }; // viewBox waar de staande kameel in past
+export const KAMEEL_VAK = { x: 14, y: 4, b: 200, h: 172 }; // viewBox waar de staande kameel in past
 export const GROND = 172;
+export const MIDDEN = 115; // het midden van het silhouet (van staart tot neus), voor het uitlijnen in een beeldmerk
 
 const VP = { x: 137, y: 104 }; // voorpoot: draaipunt bij de elleboog
 const AP = { x: 58, y: 97 }; // achterpoot: draaipunt in de flank
@@ -117,38 +118,41 @@ export function kogel(fase, poot) {
 // ---- vormen -----------------------------------------------------------------------------------------------------
 
 const ROMP =
-  "M42,68 C45,60 52,56 61,55 C67,54.5 71,49 76,44 C81,38.5 88,35 95,36 C103,37 108,44 112,51 C115,56 120,59.5 127,61.5 " +
-  "C133,63 138,65 141,68 C149,76 152,88 150,98 C149,102 147,105 143,106.5 C136,108 128,106 120,105 " +
-  "C106,103 92,100.5 80,96.5 C74,94.5 69,93.5 64,93.5 C56,93.5 48,91 44.5,84 C42.5,79 41.5,73 42,68 Z";
+  "M43,66 C45.5,60.5 52,57 60,55.6 C65,54.8 69.5,51 73,46.5 C77.5,40.5 83.5,33.6 90.5,33.6 C97.5,33.6 102.5,39.5 107,46.5 " +
+  "C110.5,52 115.5,57.6 122,60 C127,61.8 132,62.6 136,64.4 C146,69.5 152,84 150.4,96.4 C149.6,100.8 147.6,103.6 143.6,104.8 " +
+  "C137,106.2 129,104.6 121,103.4 C107,101.2 93,98 81,93.8 C75,91.8 70,91 65,91 C56.5,91 48.6,89 45,83 C42.8,78.4 42,72 43,66 Z";
 
 // Hals en kop als één vorm; de voet van de hals steekt ruim in de romp, zodat hij licht kan knikken zonder naad.
+// De hals komt laag uit de borst, buigt naar voren en draagt de kop hoog; de onderkant is licht bol, de bovenkant hol.
 const HALS =
-  "M124,68 C133,64.5 141,63.5 145,59.4 C149,54 151.5,47.5 153.6,42 C155.2,37 156.6,32.5 158,29.2 C158.8,26.6 160,24 161.5,22 " +
-  "C161.2,19.6 161.8,16.6 163.2,15.2 C164.9,15.5 165.9,17.7 166.1,20 C169.6,19.7 174,20.8 178.4,22.8 C181.8,24.3 184.8,26 186.6,27.9 " +
-  "C188.5,29.7 189.1,32.2 188,34.1 C187.2,35.5 185.8,36.5 184.2,37 C182.2,37.6 180.4,37.2 178.6,36.6 C177,36 175.6,35.8 174.4,36.1 C172.4,36.6 170.6,37.8 169.4,39.6 " +
-  "C167.6,42.6 165.8,44.6 164.4,47 C162.2,53 160.6,59 159,64.6 C157,74 154,90 149.5,102 C141,103 128,92 124,68 Z";
+  "M124,68 C132,65.6 141,65.4 147.4,63 C152.4,61 155.6,54.6 157.6,47.6 C159.4,41 161.8,32 166.6,22.4 " +
+  "C166,20 166.4,17 167.8,15.2 C169.5,16.2 170.4,18.6 170.5,21 C172.4,20.4 175,20.7 177.2,21.8 C181,23.7 185.2,25.2 189,27.2 " +
+  "C191.4,28.5 193.6,30.2 193.9,32.4 C194.1,34.1 193.1,35.4 191.5,35.9 C190.4,36.2 189.6,37.2 188.2,37.4 C186.4,37.7 184.6,37.1 182.8,36.4 " +
+  "C180.2,34.7 177.4,34 175.2,34.7 C173.4,35.6 172.2,38.6 171.4,42 C169.6,47 168.4,52.6 167.4,58 C166,65.6 164.4,73 160.6,80.6 " +
+  "C157.4,87 153.6,94 149.6,101.6 C141,103 128,92 124,68 Z";
 const HALS_DRAAI = { x: 142, y: 82 };
 
-const STAART = "M43.4,65 C39.6,68 37.8,76 37.9,90 C37.9,95 37.4,99.5 36,104 C38.6,102.6 40.2,99 40.3,94.6 C40.4,82 41.2,73.4 45,68.6 Z";
-const STAART_DRAAI = { x: 43.5, y: 66 };
+const STAART = "M43.6,64.6 C40.2,66.8 38.4,73 38.2,84 C38.1,89 37.6,93.6 36.2,98.4 C36,99.6 36.6,100.2 37.6,99.6 C39.8,97.6 40.9,94 41,89.6 C41.2,80 42,72.6 45.2,68 Z";
+const STAART_DRAAI = { x: 43.8, y: 65.6 };
 
 function pootVormen(g) {
   const w = g;
   // Voetzool ten opzichte van de kogel (0,0); de grond ligt op y = 6. Hiel achter, tenen naar voren.
   const zool =
-    `M${n(-2.6 * w)},-1.6 C${n(-3.8 * w)},0.4 ${n(-4.4 * w)},2.8 ${n(-4.4 * w)},4.4 C${n(-4.4 * w)},5.5 ${n(-3.7 * w)},6 ${n(-2.7 * w)},6 ` +
-    `L${n(4.6 + w)},6 C${n(6.4 + w)},6 ${n(6.8 + w)},4.5 ${n(5.7 + w)},3.3 C${n(4.2 + w)},1.6 ${n(2.6 + w)},0.2 ${n(2.6 * w)},-1.6 Z`;
+    `M${n(-2.4 * w)},-1.4 C${n(-3.4 * w)},0.4 ${n(-4 * w)},2.6 ${n(-4 * w)},4.2 C${n(-4 * w)},5.4 ${n(-3.3 * w)},6 ${n(-2.4 * w)},6 ` +
+    `L${n(4.2 + w)},6 C${n(5.9 + w)},6 ${n(6.3 + w)},4.7 ${n(5.3 + w)},3.6 C${n(3.9 + w)},2 ${n(2.5 + w)},0.4 ${n(2.4 * w)},-1.4 Z`;
   return {
-    voorBoven: `M${n(-6.4 * w)},-12 C${n(-6.2 * w)},4 ${n(-4.6 * w)},22 ${n(-3.5 * w)},36 L${n(3.5 * w)},36 C${n(4.2 * w)},24 ${n(6 * w)},8 ${n(6.2 * w)},-12 Z`,
-    voorKnie: n(3.9 * w),
-    voorOnder: `M${n(-3.3 * w)},0 L${n(-2.6 * w)},${VOOR.b} L${n(2.6 * w)},${VOOR.b} L${n(3.3 * w)},0 Z`,
+    // Onderarm: achter een lichte spierbolling, voor bijna recht.
+    voorBoven: `M${n(-6.2 * w)},-12 C${n(-6.6 * w)},2 ${n(-4.6 * w)},20 ${n(-3 * w)},36 L${n(3 * w)},36 C${n(3.4 * w)},24 ${n(4.5 * w)},10 ${n(5.2 * w)},-12 Z`,
+    voorKnie: n(3.5 * w),
+    voorOnder: `M${n(-2.9 * w)},0 C${n(-2.5 * w)},9 ${n(-2.2 * w)},18 ${n(-2.15 * w)},${VOOR.b} L${n(2.15 * w)},${VOOR.b} C${n(2.2 * w)},18 ${n(2.5 * w)},9 ${n(2.9 * w)},0 Z`,
     achterBoven:
-      `M-11.4,-14 L9,-12 C8.8,-3 ${n(6 + w)},6 ${n(2.6 + w)},14 C${n(w)},20 ${n(-3.4 + w)},27 ${n(HAK.x + 3.3 * w)},${HAK.y - 1} ` +
-      `L${n(HAK.x - 4.2 * w)},${HAK.y + 1.6} C${n(-11.9 - 0.6 * w)},28 ${n(-11.7 - 0.6 * w)},20 ${n(-11.7 - 0.5 * w)},12 C-12.3,4 -12.2,-5 -11.4,-14 Z`,
-    achterHak: n(4 * w),
-    achterOnder: `M${n(-3.3 * w)},0 L${n(-2.6 * w)},${ACHTER.b} L${n(2.6 * w)},${ACHTER.b} L${n(3.3 * w)},0 Z`,
+      `M-11.4,-14 L9,-12 C8.2,-3 ${n(4.4 + w)},6 ${n(1.2 + w)},14 C${n(-1.4 + w)},20 ${n(-4.2 + w)},27 ${n(HAK.x + 2.9 * w)},${HAK.y - 1} ` +
+      `L${n(HAK.x - 3.8 * w)},${HAK.y + 1.6} C${n(-11.6 - 0.6 * w)},28 ${n(-11.5 - 0.6 * w)},20 ${n(-11.7 - 0.5 * w)},12 C-12.3,4 -12.2,-5 -11.4,-14 Z`,
+    achterHak: n(3.6 * w),
+    achterOnder: `M${n(-2.9 * w)},0 C${n(-2.5 * w)},12 ${n(-2.2 * w)},24 ${n(-2.15 * w)},${ACHTER.b} L${n(2.15 * w)},${ACHTER.b} C${n(2.2 * w)},24 ${n(2.5 * w)},12 ${n(2.9 * w)},0 Z`,
     zool,
-    kogel: n(2.9 * w),
+    kogel: n(2.5 * w),
   };
 }
 
@@ -186,10 +190,10 @@ export function kameel(opt = {}) {
   // wat erachter staat. Teken eerst de omlijning, daarna de kameel zelf.
   const rand = opt.omlijning ? ` stroke="${kleur}" stroke-width="${opt.omlijning}" stroke-linejoin="round" stroke-linecap="round"` : "";
   const dek = opt.dek
-    ? `<path class="k-dek" fill="${opt.dek}" stroke="none" d="M76,44 C81,38.5 88,35 95,36 C103,37 108,44 112,51 C113.4,60 113,70 111,79 C99,83 84,82 73,77.5 C71.5,66 72.5,54 76,44 Z"/>` +
-      (opt.dekRand ? `<path class="k-dekrand" fill="none" stroke="${opt.dekRand}" stroke-width="1.6" stroke-linecap="round" d="M73.6,72.4 C85,76.6 99,77.4 111.6,74"/>` : "")
+    ? `<path class="k-dek" fill="${opt.dek}" stroke="none" d="M73,46.5 C77.5,40.5 83.5,33.6 90.5,33.6 C97.5,33.6 102.5,39.5 107,46.5 C108.8,49.4 110.6,52.2 112.6,54.6 C113.6,62.6 113,71 111,79 C99,83 84,82 73,77.5 C71.2,67 71.2,56 73,46.5 Z"/>` +
+      (opt.dekRand ? `<path class="k-dekrand" fill="none" stroke="${opt.dekRand}" stroke-width="1.6" stroke-linecap="round" d="M73.4,72.4 C85,76.6 99,77.4 111.8,74"/>` : "")
     : "";
-  const oog = opt.oog ? `<circle class="k-oog" cx="174.2" cy="26" r="1.3" fill="${opt.oog}"/>` : "";
+  const oog = opt.oog ? `<circle class="k-oog" cx="178.6" cy="26" r="1.2" fill="${opt.oog}"/>` : "";
   return (
     `<g class="kameel" fill="${kleur}"${rand}><g class="k-lijf" transform="translate(0 ${h.zak})">` +
     `<g class="k-ver" fill="${ver}">${poot("k-vv", false, true, h.vv, v)}${poot("k-av", true, true, h.av, v)}</g>` +

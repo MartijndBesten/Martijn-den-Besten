@@ -220,3 +220,9 @@ select.keuze { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--
 .bestand-kop .tegel { width: 52px; border-radius: 22.37%; overflow: hidden; flex: none; }
 .bestand-lijst { display: flex; flex-wrap: wrap; gap: 8px; }
 .bestand-lijst .knop { min-height: 40px; font-size: 0.86rem; padding: 0 14px; }
+
+/* Ronde 2: effen achtergrond achter een bewegend beeldmerk (de uitsparing heeft dan exact dezelfde kleur) */
+.podium.egaal, .opening-scherm.egaal { background: var(--nacht); }
+.ov-raster.klein .ov-kaart { padding: 10px; }
+.ov-raster.klein .ov-kaart b { font-size: 0.92rem; }
+.ov-raster.klein .ov-kaart .st-klein { display: none; }

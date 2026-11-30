@@ -4,7 +4,7 @@
 //
 // Toegankelijkheid: staat ‘verminder beweging’ aan, dan speelt niets vanzelf; het beeldmerk staat dan meteen in zijn
 // eindstand. (Bewust opnieuw afspelen kan wel: speel(…, { toch: true }).)
-import { houding, zetHouding, LOOP, POSE } from "./kameel.js";
+import { houding, zetHouding, LOOP, POSE, MIDDEN } from "./kameel.js";
 
 export const SCHREDE_DUUR = 1.65; // seconden per volledige pas: rustig wandelen
 const klem = (v) => Math.max(0, Math.min(1, v));
@@ -118,7 +118,7 @@ export const ANIMATIES = {
     teken(d, t) {
       const lang = loopDuur(this.schreden), rest = nogTeGaan(deel(t, 0.3, 0.3 + lang), this.schreden);
       const k = d.kameel.dataset, dx = -rest * stap(d);
-      const midden = +k.x + 112 * +k.s;
+      const midden = +k.x + MIDDEN * +k.s;
       zetKameel(d, POSE - rest, dx, horizon(midden + dx) - horizon(midden), zacht(deel(t, 0.3, 0.9)));
       if (d.weg) d.weg.setAttribute("transform", `translate(22 0) scale(${uit(deel(t, 0, 1.6)).toFixed(4)} 1) translate(-22 0)`);
       const groei = zacht(deel(t, 0.9, 0.3 + lang));
@@ -156,6 +156,45 @@ export const ANIMATIES = {
     },
   },
 };
+
+// ---- ronde 2 (F–J): de kameel is een uitsparing in de ster en alleen daarbinnen te zien ---------------------------------
+// De baan loopt van de ene punt van de ster naar de andere. Bij de punten is de ster te smal om een kameel te tonen:
+// daar is hij nog niet (of niet meer) te zien en wordt hij al lopend zichtbaar. Zo verschijnt hij vloeiend aan de ene
+// zijde en verdwijnt hij aan de andere; de herhaling valt in het onzichtbare deel en is dus nergens te zien.
+function baan(d) {
+  const k = d.kameel.dataset, st = d.ster.dataset;
+  const rust = +k.x + MIDDEN * +k.s, rh = +st.rh;
+  const start = +st.cx - 0.74 * rh, eind = +st.cx + 0.74 * rh + (rust - +st.cx) * 2; // even ver voor als na de rustplek
+  return { rust, start, eind, lang: eind - start, rand: 0.3 * (eind - start) };
+}
+const zichtbaar = (b, x) => zacht((x - b.start) / b.rand) * zacht((b.eind - x) / b.rand);
+const uitgespaard = (naam, uitleg) => ({
+  naam, uitleg,
+  get duur() { return 0.5 + this.loopTijd + 0.6; },
+  loopTijd: 5.2,
+  // Opening: de kameel komt van links de ster in en komt op zijn plek tot stilstand.
+  teken(d, t) {
+    const b = baan(d), schreden = (b.rust - b.start) / stap(d);
+    this.loopTijd = loopDuur(schreden);
+    const rest = nogTeGaan(deel(t, 0.5, 0.5 + this.loopTijd), schreden), x = b.rust - rest * stap(d);
+    zetSter(d, 0.94 + 0.06 * uit(deel(t, 0, 0.8)), 0, zacht(deel(t, 0, 0.5)));
+    zetKameel(d, POSE - rest, x - b.rust, 0, zacht((x - b.start) / b.rand));
+    zetDekking(d.flits, 0.16 * bel(deel(t, 0.5 + this.loopTijd - 0.2, this.duur)));
+  },
+  // Doorlopend: vanaf zijn plek loopt de kameel rechts de ster uit, komt links weer op en loopt door.
+  loop(d, t) {
+    const b = baan(d), pas = t / SCHREDE_DUUR;
+    const x = b.start + ((((b.rust - b.start + pas * stap(d)) % b.lang) + b.lang) % b.lang);
+    zetKameel(d, POSE + pas, x - b.rust, 0, zichtbaar(b, x));
+  },
+});
+Object.assign(ANIMATIES, {
+  f: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
+  g: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
+  h: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
+  i: uitgespaard("De kameel loopt door de ster", "De kameel wordt links in de ster zichtbaar, loopt rustig door het hart en verdwijnt aan de andere punt."),
+  j: uitgespaard("De kameel blijft door de ster wandelen", "De ster is de weg: de kameel komt aan de ene punt op, loopt door het hart en gaat aan de andere punt weg. Dan begint hij opnieuw."),
+});
 
 // Doorlopend wandelen op de plaats voor de ontwerpen zonder eigen loop: de pas loopt door, de ster ademt heel licht.
 function gewoneLoop(d, t) {
@@ -199,4 +238,11 @@ export function speel(svg, letter, opt = {}) {
 export function zetMoment(svg, letter, t) {
   const a = ANIMATIES[letter], d = onderdelen(svg);
   if (t >= a.duur) rust(d); else a.teken(d, t);
+}
+
+/** Zet een beeldmerk op één moment van het doorlopend wandelen (voor stilstaande voorbeelden en tests). */
+export function zetLoop(svg, letter, t) {
+  const a = ANIMATIES[letter], d = onderdelen(svg);
+  rust(d);
+  (a.loop ? a.loop.bind(a) : gewoneLoop)(d, t);
 }

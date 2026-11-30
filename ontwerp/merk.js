@@ -1,9 +1,10 @@
-// Bijbelreis – beeldmerk: de ster, de reisgenoot en vijf ontwerpen (A–E) als schaalbare SVG.
+// Bijbelreis – beeldmerk: de ster, de reisgenoot en de ontwerpen als schaalbare SVG: ronde 1 (A–E) en ronde 2 (F–J,
+// de ster van A met de uitgespaarde kameel van B).
 //
 // Alles wordt uit code getekend op een vlak van 512 × 512: het losse beeldmerk, het app-icoon, de favicon en de
 // beeldmerken met woordmerk gebruiken dezelfde vormen. Zo blijven ze onderling exact gelijk.
 // Werkt in de browser (ontwerpstudio) en in Node (scripts/ontwerp-export.mjs). Geen afhankelijkheden.
-import { kameel, POSE, GROND } from "./kameel.js";
+import { kameel, POSE, GROND, MIDDEN } from "./kameel.js";
 
 const n = (v) => +v.toFixed(2);
 
@@ -65,9 +66,72 @@ const verloop = (t, id, anim) =>
 
 /** De kameel op zijn plek: voeten op y = `grond`, het midden van het silhouet op x = `midden`. */
 function reisgenoot(midden, grond, schaal, opt) {
-  const tx = n(midden - 112 * schaal), ty = n(grond - GROND * schaal);
+  const tx = n(midden - MIDDEN * schaal), ty = n(grond - GROND * schaal);
   return `<g class="m-kameel" data-x="${tx}" data-y="${ty}" data-s="${schaal}" transform="translate(${tx} ${ty}) scale(${schaal})">${opt.map((o) => kameel(o)).join("")}</g>`;
 }
+
+/**
+ * Ster met lange, slanke punten en een voller hart: per kwart één kromme die bij de punt bijna langs de as loopt en pas
+ * dicht bij het hart naar buiten buigt. `u` = hoe scherp de punt is (klein = naald), `v` = hoe ver de punt slank blijft.
+ * Geeft het pad en de acht facetten (zoals sterFacetten).
+ */
+export function sterSlank(cx, cy, rh, rv, u, v) {
+  const p = (q) => `${n(q[0])},${n(q[1])}`, half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const kwadranten = [[0, -1, 1, 0], [1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1]];
+  let pad = `M${cx},${n(cy - rv)}`;
+  const facetten = [];
+  for (const [ax, ay, bx, by] of kwadranten) {
+    const A = [cx + ax * rh, cy + ay * rv], B = [cx + bx * rh, cy + by * rv];
+    const P1 = [cx + ax * rh * v + bx * rh * u, cy + ay * rv * v + by * rv * u], P2 = [cx + bx * rh * v + ax * rh * u, cy + by * rv * v + ay * rv * u];
+    pad += ` C${p(P1)} ${p(P2)} ${p(B)}`;
+    // De kromme in tweeën (De Casteljau): elk kwart levert een facet voor de ene en een voor de andere punt.
+    const a1 = half(A, P1), m1 = half(P1, P2), b1 = half(P2, B), a2 = half(a1, m1), b2 = half(m1, b1), M = half(a2, b2);
+    facetten.push({ d: `M${cx},${cy} L${p(A)} C${p(a1)} ${p(a2)} ${p(M)} Z`, licht: false });
+    facetten.push({ d: `M${cx},${cy} L${p(M)} C${p(b2)} ${p(b1)} ${p(B)} Z`, licht: true });
+  }
+  return { pad: pad + " Z", facetten };
+}
+
+/**
+ * Ster en kameel als één beeldmerk (ronde 2): de kameel is een echte uitsparing in de ster (een masker, dus doorzichtig
+ * op elke achtergrond). Tijdens een animatie beweegt de kameel binnen het masker: buiten de ster is hij niet te zien.
+ * `vorm`: { pad, facetten, cx, cy, rh, s, ox, oy } – s, ox, oy: grootte en plek van de kameel (uitgerekend: zo groot
+ * als past met een rand van 8 eenheden goud eromheen). `afwerking`: facet | subtiel | verloop | vlak.
+ */
+function uitgespaard(t, id, opt, vorm, afwerking) {
+  const s = vorm.s, goud = t.eenkleur || afwerking === "vlak" ? t.ster : `url(#${id}-g)`;
+  let vlakken = `<path class="m-stervorm" d="${vorm.pad}" fill="${afwerking === "verloop" ? goud : t.ster}"/>`;
+  if (!t.eenkleur && (afwerking === "facet" || afwerking === "subtiel")) {
+    vlakken += vorm.facetten.map((f) => `<path class="m-facet" d="${f.d}" fill="${f.licht ? t.sterLicht : t.sterDiep}"${afwerking === "subtiel" ? ' fill-opacity="0.42"' : ""}/>`).join("");
+  }
+  const sterGroep = (extra = "") => `<g class="m-ster" data-cx="${vorm.cx}" data-cy="${vorm.cy}" data-rh="${vorm.rh}">${vlakken}${extra}</g>`;
+  const dier = (kleur) => reisgenoot(vorm.cx + vorm.ox, vorm.cy + vorm.oy + (GROND - 93) * s, s, [{ kleur, gewicht: opt.klein ? 1.5 : 1.18, fase: opt.fase, stil: opt.stil }]);
+  if (opt.anim) {
+    // In beweging: de kameel is een vorm in de kleur van de achtergrond (opt.gat), afgesneden op de ster. Dat ziet er
+    // precies zo uit als de uitsparing, maar beweegt in elke browser betrouwbaar (een masker dat elke beeldtik
+    // verandert, doet dat niet overal).
+    return {
+      defs: verloop(t, id, true) + `<clipPath id="${id}-in"><path d="${vorm.pad}"/></clipPath>`,
+      inhoud:
+        `<circle class="m-gloed" cx="${vorm.cx}" cy="${vorm.cy}" r="${n(vorm.rh * 1.25)}" fill="url(#${id}-gl)" opacity="0"/>` +
+        sterGroep(`<path class="m-flits" d="${vorm.pad}" fill="#fff6d8" opacity="0"/>`) +
+        `<g clip-path="url(#${id}-in)">${dier(opt.gat || t.grond)}</g>`,
+    };
+  }
+  return {
+    defs: verloop(t, id) + `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="-64" y="-64" width="640" height="640"><rect x="-64" y="-64" width="640" height="640" fill="#fff"/>${dier("#000")}</mask>`,
+    inhoud: `<g mask="url(#${id}-m)">${sterGroep()}</g>`,
+  };
+}
+
+// De vijf vormen van ronde 2. De plek en grootte van de kameel zijn uitgerekend (zie docs/bijbelreis-beeldmerk).
+const VORM = {
+  f: { ...{ pad: sterPad(256, 256, 152, 184, 0.04), facetten: sterFacetten(256, 256, 152, 184, 0.04) }, cx: 256, cy: 256, rh: 152, s: 0.515, ox: -10, oy: -16 },
+  g: { ...sterSlank(256, 256, 210, 246, 0.07, 0.56), cx: 256, cy: 256, rh: 210, s: 0.995, ox: -2, oy: -16 },
+  h: { ...sterSlank(256, 256, 240, 240, 0.08, 0.5), cx: 256, cy: 256, rh: 240, s: 1.005, ox: -4, oy: -16 },
+  i: { ...{ pad: sterPad(256, 256, 204, 244, 0.17), facetten: sterFacetten(256, 256, 204, 244, 0.17) }, cx: 256, cy: 256, rh: 204, s: 0.905, ox: -4, oy: -16 },
+  j: { ...sterSlank(256, 256, 250, 205, 0.08, 0.55), cx: 256, cy: 256, rh: 250, s: 1.005, ox: -4, oy: -16 },
+};
 
 const VOL = 0.34; // de volle ster van B en E: breed genoeg voor de kameel, nog duidelijk een ster
 
@@ -160,7 +224,54 @@ export const ONTWERPEN = {
   },
 };
 
+// ---- ronde 2: de ster van A met de uitgespaarde kameel van B ----------------------------------------------------------
+Object.assign(ONTWERPEN, {
+  f: {
+    naam: "De ster van A, met kameel",
+    kort: "Precies de slanke ster van A, in facetten. De kameel is uitgespaard in het hart.",
+    vak: [92, 60, 328, 392], icoon: 0.84,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.f, "facet"),
+  },
+  g: {
+    naam: "De sierlijke ster",
+    kort: "Iets breder in het hart, met lange slanke punten. Goud in één verloop.",
+    vak: [38, 2, 436, 508], icoon: 0.9,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.g, "verloop"),
+  },
+  h: {
+    naam: "De ster in facetten",
+    kort: "Gelijke punten, met zachte goudfacetten waar de kameel in is opgenomen.",
+    vak: [8, 8, 496, 496], icoon: 0.9,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.h, "subtiel"),
+  },
+  i: {
+    naam: "De stille ster",
+    kort: "Zo eenvoudig als kan: één vlak goud, geen facetten, geen verloop.",
+    vak: [44, 4, 424, 504], icoon: 0.9,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.i, "vlak"),
+  },
+  j: {
+    naam: "De ster waarin hij loopt",
+    kort: "Een ster die in de breedte reikt: de kameel komt aan de ene punt op en gaat aan de andere weg.",
+    vak: [-2, 43, 516, 426], icoon: 0.92,
+    teken: (t, id, opt = {}) => uitgespaard(t, id, opt, VORM.j, "verloop"),
+  },
+});
+
+/**
+ * De baan van de kameel door de ster (ronde 2), in eenheden van het vlak: waar hij onzichtbaar begint en eindigt en
+ * waar hij in rust staat. Voor de animatie (animatie.js rekent hetzelfde uit) en voor het losse bestand met CSS-animatie.
+ */
+export function baanDoorSter(letter) {
+  const v = VORM[letter];
+  if (!v) return null;
+  const rust = v.cx + v.ox, start = v.cx - 0.74 * v.rh, eind = 2 * rust - start;
+  return { rust, start, eind, lang: eind - start, schaal: v.s, y: v.cy + v.oy + (GROND - 93) * v.s - GROND * v.s, midden: MIDDEN };
+}
+
 export const LETTERS = Object.keys(ONTWERPEN);
+export const RONDE1 = ["a", "b", "c", "d", "e"];
+export const RONDE2 = ["f", "g", "h", "i", "j"];
 
 let teller = 0;
 const nieuwId = (voor) => `${voor}${(++teller).toString(36)}`;
