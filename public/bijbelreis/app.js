@@ -381,13 +381,14 @@
   });
   const lyAlt = L.layerGroup().addTo(map);
 
-  const CAMEL = `<div class="camel"><svg viewBox="0 0 48 40" aria-hidden="true"><path class="leg a" d="M12 30v8"/><path class="leg b" d="M17 30v8"/><path class="leg b" d="M29 30v8"/><path class="leg a" d="M34 30v8"/><path class="body" d="M6 25c0-6 4-10 9-9 2-6 9-7 11 0 1-3 6-3 7 1 1 2 2 3 2 6l3-12c1-3 4-4 7-3l3 1-1 3h-4l-4 16c-1 2-2 3-4 3H9c-2 0-3-2-3-6z"/><path class="saddle" d="M15 17c4-2 10-2 15 1l-2 6H16z"/><circle class="eye" cx="42.5" cy="11.5" r="1"/></svg><span class="walker"></span></div>`;
+  // De reiziger op de kaart: de dromedaris uit het beeldmerk (merk/, via merk.js), staand; zijn pas staat in merk.css.
+  const CAMEL = `<div class="camel">${window.BRMerk ? BRMerk.reisgenootSvg({ stil: true, gewicht: 1.5 }) : "<svg></svg>"}<span class="walker"></span></div>`;
   const camel = L.marker([31.5, 35.2], { icon: icon(CAMEL), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(map);
   camel.getElement().querySelector(".camel").classList.add("gone"); // nog nergens: de eerste stap of het overzicht zet hem neer
   function camelStyle(who, walking, flip, gone) {
     const e = camel.getElement(); const el = e && e.querySelector(".camel"); if (!el) return;
-    el.querySelector(".saddle").style.fill = color(who || "kobalt");
-    // In het Nieuwe Testament geen kameel maar een eenvoudige stip: geen afbeelding bij de reizen van de Heere Jezus.
+    const dek = el.querySelector(".k-dek"); if (dek) dek.style.fill = color(who || "kobalt");
+    // In het Nieuwe Testament geen dromedaris maar een eenvoudige stip: geen afbeelding bij de reizen van de Heere Jezus.
     el.classList.toggle("nt", ntNu()); el.querySelector(".walker").style.background = color(who || "kobalt");
     el.classList.toggle("walk", !!walking);
     el.classList.toggle("gone", !!gone);
@@ -1800,9 +1801,16 @@
   // ---------- tijdlijn ----------
   // Jaartallen zijn reconstructies (zie tijdNoot per deel); Genesis 1–11 krijgt bewust geen jaartal.
   // Voorlezen: alleen de volgorde, zonder jaartallen: de 16 delen van de reis door de Bijbel.
+  // De reisgenoot uit het beeldmerk boven de tijdlijn (merk/, via merk.js): hij loopt één keer aan en blijft dan staan.
+  let bandGelopen = false;
+  function tijdBand() {
+    const h = $("p-tijd").querySelector("h2"); if (!h || !window.BRMerk) return;
+    const band = document.createElement("div"); band.setAttribute("aria-hidden", "true"); h.after(band);
+    try { BRMerk.reisband(band, { stil: bandGelopen, begonnen: () => { bandGelopen = true; } }); } catch { band.remove(); }
+  }
   function renderTijdSamen() {
     const g = (vOpen && GBYNR.get(vOpen)) || huidigeGeschiedenis().g;
-    $("p-tijd").innerHTML = `<h2>Wat kwam <em>eerst</em>?</h2><p class="ref">De Bijbel vertelt de geschiedenissen in een volgorde. Zo loopt de reis, van boven naar beneden.</p><ol class="samentijd">${SECTIES.map(([naam, sk, hier]) => { const nu = g && g.sectie === sk; return `<li class="${nu ? "nu" : ""}"><span class="st-stip" aria-hidden="true"></span><details${nu ? " open" : ""}><summary><b>${esc(naam)}</b><span class="st-aantal">${hier.length} ${hier.length === 1 ? "geschiedenis" : "geschiedenissen"}${nu ? ' · <em>hier ben je nu</em>' : ""}</span></summary><div class="st-lijst">${hier.map((x) => `<button type="button" class="linkbtn" data-v="${x.nr}">${esc(x.t)}</button>`).join("")}</div></details></li>`; }).join("")}</ol>`;
+    $("p-tijd").innerHTML = `<h2>Wat kwam <em>eerst</em>?</h2><p class="ref">De Bijbel vertelt de geschiedenissen in een volgorde. Zo loopt de reis, van boven naar beneden.</p><ol class="samentijd">${SECTIES.map(([naam, sk, hier]) => { const nu = g && g.sectie === sk; return `<li class="${nu ? "nu" : ""}"><span class="st-stip" aria-hidden="true"></span><details${nu ? " open" : ""}><summary><b>${esc(naam)}</b><span class="st-aantal">${hier.length} ${hier.length === 1 ? "geschiedenis" : "geschiedenissen"}${nu ? ' · <em>hier ben je nu</em>' : ""}</span></summary><div class="st-lijst">${hier.map((x) => `<button type="button" class="linkbtn" data-v="${x.nr}">${esc(x.t)}</button>`).join("")}</div></details></li>`; }).join("")}</ol>`; tijdBand();
   }
   $("p-tijd").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) openVerhaal(+b.dataset.v); });
   function renderTijd() {
@@ -1822,7 +1830,7 @@
     // Zelf lezen: de volgorde en de naam van het deel; het jaartal met zijn grond staat achter ‘Wanneer was dat?’.
     if (niveau === "b") {
       const rij = (d) => { const dt = datering(d); return `<li class="tl-item${isCur(d) ? " cur" : ""}" style="--pc:${color(d.c)}"><span class="tl-dot" aria-hidden="true"></span><div><button type="button" class="tl-go" data-go="${d.key}:-1"${d === deel ? ' aria-current="true"' : ""}><b>${esc(d.n)}</b><small>${waar(d)}</small></button>${onder(d)}${dt ? `<details><summary>Wanneer was dat?</summary><p class="tl-when">${dt.soort === "geen" ? "Oergeschiedenis" : esc(dt.tekst)}<span class="tl-grond">${datTags(dt)}</span></p>${d.tijdNoot ? `<p>${esc(d.tijdNoot)}</p>` : ""}</details>` : ""}</div></li>`; };
-      $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">Van boven naar beneden: in deze volgorde vertelt de Bijbel het. Bij elk deel kun je zien wanneer dat ongeveer was, en hoe zeker dat is.</p><ol class="tijdlijn">${undated.concat(dated).map(rij).join("")}</ol>${themaLijn(rij)}`;
+      $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">Van boven naar beneden: in deze volgorde vertelt de Bijbel het. Bij elk deel kun je zien wanneer dat ongeveer was, en hoe zeker dat is.</p><ol class="tijdlijn">${undated.concat(dated).map(rij).join("")}</ol>${themaLijn(rij)}`; tijdBand();
       const c = $("p-tijd").querySelector(".cur"); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: "nearest" }));
       return;
     }
@@ -1832,7 +1840,7 @@
       if (prev && d.tl[0] - prev.tl[1] >= 40) h += `<li class="tl-gap" aria-hidden="true">ruim ${fmt(Math.floor((d.tl[0] - prev.tl[1]) / 10) * 10)} jaar later</li>`;
       h += row(d); prev = !prev || d.tl[1] > prev.tl[1] ? d : prev;
     });
-    $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">De Bijbel rekent in levensjaren en regeringsjaren, niet in onze jaartelling. Elk jaartal hier is dus omgerekend, en bij elk jaartal staat waarop het rust. Genesis 1–11 krijgt geen jaartal.</p><ul class="tl-uitleg"><li><span class="tl-dot-l" aria-hidden="true"></span><span>De <b>volgorde</b> komt uit de Bijbel.</span></li>${["bijbel", "historie", "onzeker", "geen"].map((k) => `<li class="dtrij">${datTags(k === "onzeker" ? { soort: "x", onzeker: true } : { soort: k }).replace(/<span class="dt dt-x"[^>]*>x<\/span>/, "")}<span>${esc(DAT.soorten[k] ? DAT.soorten[k].uitleg : "")}</span></li>`).join("")}</ul><ol class="tijdlijn">${undated.map((d) => row(d)).join("")}${undated.length ? `<li class="tl-gap" aria-hidden="true">geen jaartallen bekend</li>` : ""}${h}</ol>${themaLijn(row)}`;
+    $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">De Bijbel rekent in levensjaren en regeringsjaren, niet in onze jaartelling. Elk jaartal hier is dus omgerekend, en bij elk jaartal staat waarop het rust. Genesis 1–11 krijgt geen jaartal.</p><ul class="tl-uitleg"><li><span class="tl-dot-l" aria-hidden="true"></span><span>De <b>volgorde</b> komt uit de Bijbel.</span></li>${["bijbel", "historie", "onzeker", "geen"].map((k) => `<li class="dtrij">${datTags(k === "onzeker" ? { soort: "x", onzeker: true } : { soort: k }).replace(/<span class="dt dt-x"[^>]*>x<\/span>/, "")}<span>${esc(DAT.soorten[k] ? DAT.soorten[k].uitleg : "")}</span></li>`).join("")}</ul><ol class="tijdlijn">${undated.map((d) => row(d)).join("")}${undated.length ? `<li class="tl-gap" aria-hidden="true">geen jaartallen bekend</li>` : ""}${h}</ol>${themaLijn(row)}`; tijdBand();
     const c = $("p-tijd").querySelector(".cur"); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: "nearest" }));
   }
 
@@ -3016,7 +3024,7 @@
     }).join("");
     const sub = document.querySelector(".kop-sub-tekst");
     el.innerHTML = `<div class="vs-in" tabindex="-1">
-      <div class="vs-boven"><span class="vs-merk">${(document.querySelector(".kop-kameel") || { outerHTML: "" }).outerHTML}<span>Bijbelreis</span></span><button type="button" class="vs-sluit" data-vs-sluit>Naar de atlas <span aria-hidden="true">✕</span></button></div>
+      <div class="vs-boven"><span class="vs-merk">${window.BRMerk ? BRMerk.icoon({ klein: true, rond: true, anim: true, decoratief: true, klas: "vs-beeld", id: "bm-vs" }) : ""}<span>Bijbelreis</span></span><button type="button" class="vs-sluit" data-vs-sluit>Naar de atlas <span aria-hidden="true">✕</span></button></div>
       <div class="vs-held">
         <h2 class="vs-titel" id="vsTitel">Op reis door de <em>Bijbel</em></h2>
         <p class="vs-zin">${esc(START_ZIN)}</p>
@@ -3033,6 +3041,8 @@
     // De focus op het scherm zelf (niet op de knop): een schermlezer begint bij de titel, en er staat geen focusrand op de
     // grote knop voordat iemand iets doet. Tab gaat daarna naar ‘Naar de atlas’ en de grote knop.
     el.querySelector(".vs-in").focus({ preventScroll: true });
+    // Het beeldmerk komt één keer tot leven: de dromedaris loopt de ster in en blijft staan. Niet bij ‘verminder beweging’.
+    try { const bm = el.querySelector(".vs-beeld"); if (bm && window.BRMerk) BRMerk.speel(bm); } catch { /* dan staat het beeldmerk stil */ }
   }
   function sluitVoorscherm(focus) {
     const el = $("voorscherm"); if (!el || el.hidden) return;

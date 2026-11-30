@@ -183,7 +183,8 @@ describe("boekje.html laadt dezelfde inhoud als de atlas", () => {
   // personen: het boekje toont geen personenkaarten; seizoen: het boekje heeft geen seizoeningang (Thema’s staan er vast onder de Bijbelboeken);
   // pwa: alleen de atlas is de installeerbare app (docs/bijbelreis-pwa/README.md)
   // wereld/ingang.js: ‘De wereld in die tijd’ is een laag van de atlas, niet van het boekje (docs/bijbelreis-wereld/README.md)
-  const alleenAtlas = /^(leaflet|app|vandaag|verhuis|personen|seizoen|pwa|wereld\/ingang)\.js$/;
+  // merk.js: het beeldmerk en de reisgenoot op de kaart (merk/); het boekje toont alleen de ster, vast in de pagina
+  const alleenAtlas = /^(leaflet|app|vandaag|verhuis|personen|seizoen|pwa|merk|wereld\/ingang)\.js$/;
   it("elk script van de atlas (behalve kaartmotor, app, personen, het seizoen en de laag Vandaag) staat ook in het boekje, in dezelfde volgorde", () => {
     const atlas = lijst("bijbelreis.html").filter((s) => !alleenAtlas.test(s));
     const boekje = lijst(join("bijbelreis", "boekje.html")).filter((s) => !/^boekje/.test(s));

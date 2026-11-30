@@ -70,15 +70,20 @@ writeFileSync(
 // De Bijbelreis heeft een eigen Worker (bijbelreis.nl, worker/bijbelreis.ts) met alleen haar eigen bestanden.
 const eigen = (p) => p === "/bijbelreis.html" || /^\/bijbelreis-sw(-[a-z]{2})?\.js$/.test(p) || p.startsWith("/bijbelreis/") || p.startsWith("/fonts/");
 const reisFiles = Object.fromEntries(Object.entries(files).filter(([p]) => eigen(p)));
-// De tijdelijke ontwerpstudio voor het beeldmerk (ontwerp/, docs/bijbelreis-beeldmerk/README.md) staat bewust buiten
-// public/: zo komt hij niet op de hoofdsite, niet in de app en niet in de offline-lijst van de atlas. Alleen de Worker
-// van bijbelreis.nl krijgt hem mee en toont hem achter de toegangscode (/ontwerp).
-if (existsSync("ontwerp")) {
-  for (const naam of readdirSync("ontwerp")) {
-    if (!/\.(html|css|js)$/.test(naam)) continue;
-    const buf = readFileSync(join("ontwerp", naam));
-    reisFiles[`/ontwerp/${naam}`] = [TYPES[extname(naam)], createHash("sha256").update(buf).digest("hex").slice(0, 16), buf.toString("base64")];
-  }
+// Het ontwerparchief van het beeldmerk (merk/archief, docs/bijbelreis-beeldmerk/README.md) staat bewust buiten public/:
+// zo komt het niet in dist/, niet in de sitemap en niet in de iOS-app. Alleen de Worker van bijbelreis.nl krijgt het
+// mee en toont het achter de toegangscode (/ontwerp). De studio tekent met de centrale bron (merk/*.js): die gaat mee
+// onder /ontwerp/, het archief zelf onder /ontwerp/archief/.
+if (existsSync("merk/archief")) {
+  const voegToe = (map, voor) => {
+    for (const naam of readdirSync(map)) {
+      if (!/\.(html|css|js)$/.test(naam)) continue;
+      const buf = readFileSync(join(map, naam));
+      reisFiles[`${voor}${naam}`] = [TYPES[extname(naam)], createHash("sha256").update(buf).digest("hex").slice(0, 16), buf.toString("base64")];
+    }
+  };
+  voegToe("merk", "/ontwerp/");
+  voegToe("merk/archief", "/ontwerp/archief/");
 }
 const reisRules = rules.filter((r) => ["/*", "/fonts/*", "/bijbelreis/*"].includes(r.pattern));
 writeFileSync(

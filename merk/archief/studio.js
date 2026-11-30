@@ -2,7 +2,7 @@
 // websitekop, favicon), in beweging, naast elkaar en als downloadbaar bestand. Alle beelden komen uit merk.js.
 import { beeldmerk, icoon, favicon, ONTWERPEN, RONDE1, RONDE2, SLOT, DROMEDARIS_VANAF, BESTAAND, K } from "./merk.js";
 import { KAMEEL_RONDE1 } from "./kameel-ronde1.js";
-import { kameel, houding, zetHouding, POSE, GROND, LOOP, MIDDEN } from "./kameel.js";
+import { kameel, houding, zetHouding, POSE, GROND, LOOP, MIDDEN } from "../dromedaris.js";
 import { speel, ANIMATIES, wilRust, SCHREDE_DUUR } from "./animatie.js";
 import { bestandenVan, svgReisgenoot, svgIcoon, svgFavicon } from "./bestanden.js";
 

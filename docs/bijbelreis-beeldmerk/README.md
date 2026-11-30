@@ -1,12 +1,70 @@
-# Bijbelreis – nieuw beeldmerk en reisgenoot (ontwerpfase)
+# Bijbelreis – beeldmerk en reisgenoot (H3, definitief)
 
-Opdracht Martijn, 30 november 2026: de gouden vierpuntige ster uit de kop van de site en de kameel uit de atlas
-samenbrengen tot één beeldmerk in dieppaars en warm goud; de kameel verfijnen; vijf ontwerpen uitwerken met animaties
-en ze tonen in een tijdelijke, afgeschermde ontwerpstudio.
+**Merkidentiteit, vastgesteld door Martijn op 30 november 2026: variant H3 is het beeldmerk van Bijbelreis.** Een
+goudkleurige vierpuntige ster met lange, slanke punten en zachte facetten, waarin de dromedaris met één bult is
+uitgespaard, op dieppaars. Geen verdere ontwerprondes.
 
-**Stand (slotronde, 30-11-2026):** na ronde 1 (A–E) en ronde 2 (F–J) koos Martijn **variant H** als uitgangspunt voor
-het definitieve beeldmerk. De slotronde levert drie verfijningen (H1, H2, H3) naast de oorspronkelijke H. Martijn kiest
-daaruit het definitieve beeldmerk; daarna wordt het doorgevoerd in website, app en communicatie.
+Het beeldmerk is doorgevoerd in de website (ook mobiel), de Sionkerk-omgeving, de favicon en de iconen, het
+welkomstscherm, het laadscherm, de deelafbeelding en – met de eerstvolgende app-update – het app-icoon en het
+openingsscherm van de iOS-app. De dromedaris uit het beeldmerk is ook de reiziger op de kaart van de atlas en de
+reisgenoot boven de tijdlijnen.
+
+## Eén centrale bron: `merk/`
+
+Alles wat het beeldmerk toont, wordt gemaakt uit de map `merk/`. **Wijzig het beeldmerk, de dromedaris, de kleuren of
+de animatie alleen daar** en draai daarna `node scripts/merk-bouw.mjs`; dan verandert alles mee.
+
+| Bestand | Wat |
+|---|---|
+| `merk/kleuren.js` | De merkkleuren (dieppaars, goud) en de drie kleurstellingen: donker, licht, één kleur |
+| `merk/dromedaris.js` | De dromedaris: vormen, de pas (telgang) en de CSS-pas |
+| `merk/beeldmerk.js` | **H3**: de ster, de uitsparing, uitsnede en afwerking; beeldmerk, app-icoon, favicon, de versie voor een laadscherm |
+| `merk/animatie.js` | De animatie ‘de dromedaris loopt door de ster’ |
+| `merk/reisgenoot.js` | De reisgenoot met zadeldek: de reiziger op de kaart en de band boven een tijdlijn |
+| `merk/pagina.js` | Wat de browser krijgt (`window.BRMerk`) |
+| `merk/merk.css` | De opmaak van het beeldmerk op de website |
+| `merk/beelden.json` | Vingerafdrukken van de gemaakte PNG's (om te zien of ze nog bij de bron horen) |
+| `merk/archief/` | Het ontwerparchief: alle ontwerpen uit de drie rondes en de ontwerpstudio |
+| `scripts/merk-bouw.mjs` | Maakt alles hieronder uit `merk/`; met `--controleer` meldt het wat niet meer klopt |
+| `tests/bijbelreis-merk.test.ts` | Bewaakt de synchronisatie, de regels van H3 en dat het vorige beeldmerk nergens achterblijft |
+
+### Wat `scripts/merk-bouw.mjs` maakt
+
+| Uiting | Bestand | Vorm |
+|---|---|---|
+| Het beeldmerk in de browser | `public/bijbelreis/merk.js` | bundel van `merk/pagina.js` |
+| Kleuren en pas op de website | `public/bijbelreis/merk.css` | `--merk-…`-variabelen, `.camel.walk`, `merk/merk.css` |
+| Kop van de atlas | `public/bijbelreis.html` (`<!-- merk:tegel -->`) | dieppaarse tegel; vanaf 48 px met dromedaris, op de telefoon alleen de ster |
+| Kop van lesroutes, boekje, hulp, privacy | `public/bijbelreis/*.html` (`<!-- merk:ster -->`) | de gouden ster |
+| Kop van de Sionkerk-omgeving en het beheer | `public/bijbelreis/gemeente/*.html` (`<!-- merk:los -->`) | het gouden beeldmerk, 48 px hoog; smalste telefoons en beheer: de ster |
+| Laadscherm Sionkerk | `gemeente/index.html` (`<!-- merk:laden -->`) | de dromedaris loopt door de ster (CSS, staat stil bij ‘verminder beweging’) |
+| Favicon | `public/bijbelreis/favicon.svg`, `favicon-32.png` | tegel met alleen de ster |
+| Iconen website | `apple-touch-icon.png`, `icoon-192/512.png`, `icoon-maskable-192/512.png` | tegel met het beeldmerk |
+| App-icoon iOS | `apps/ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` | 1024 × 1024, zonder transparantie |
+| Openingsscherm iOS | `…/Splash.imageset/splash-2732x2732*.png` | het beeldmerk op dieppaars |
+
+Niet door het script, maar wel uit dezelfde bron: de reiziger op de kaart en het welkomstscherm van de atlas
+(`BRMerk.reisgenootSvg` en `BRMerk.icoon` in `public/bijbelreis/app.js`), de reisgenoot boven de tijdlijn van de atlas
+en van de Sionkerk-omgeving (`BRMerk.reisband`) en de deelafbeelding `og.jpg` (`scripts/bijbelreis-og.mjs`, gebruikt
+`icoon-512.png`).
+
+### Waar beweegt het beeldmerk
+
+Alleen waar het past, en nooit doorlopend in de kop van een pagina:
+
+- **welkomstscherm van de atlas:** de dromedaris loopt één keer de ster in en blijft staan;
+- **laadscherm van de Sionkerk-omgeving:** hij loopt door de ster zolang de pagina laadt;
+- **tijdlijnen:** de reisgenoot komt één keer aanlopen en blijft dan staan;
+- **kaart van de atlas:** hij loopt alleen tijdens een reis.
+
+Bij ‘verminder beweging’ staat alles stil. In het Nieuwe Testament loopt er op de kaart geen dromedaris mee (een stip):
+geen afbeelding bij de reizen van de Heere Jezus.
+
+### iOS-app
+
+De lopende App Store-aanvraag (1.0.0) houdt het oude icoon; die wordt niet ingetrokken. Het nieuwe app-icoon, het
+openingsscherm en de nieuwe schermafbeeldingen gaan mee in de eerstvolgende update (1.0.1), die na goedkeuring door
+Apple automatisch wordt gepubliceerd (zie `docs/bijbelreis-ios/APPSTORE.md`).
 
 ## Definitieve ontwerpuitgangspunten (vastgesteld door Martijn, 30-11-2026)
 
@@ -69,32 +127,34 @@ wandelende dromedaris (CSS), app-icoon 1024 (SVG en PNG), apple-touch-icon 180, 
 ‘maskable’), favicon als SVG en als PNG van 16, 24, 32 (alleen de ster), 48 en 64 pixels (met dromedaris). De kop met de
 naam (met het lettertype erin) download je in de studio. Deze map staat niet op de site.
 
-## Bekijken
+## Het ontwerparchief bekijken
 
-`https://bijbelreis.nl/ontwerp` – alleen met de toegangscode (Martijn heeft de link met code). Zonder code toont de
-pagina alleen een codevraag; de bestanden van de studio geven dan 404. De code staat nergens in de broncode: in
+`https://bijbelreis.nl/ontwerp` – alleen met de toegangscode (Martijn heeft de link met code). Het archief blijft
+bewaard als intern ontwerparchief: alle ontwerpen uit de drie rondes, de animaties en de losse bestanden. Zonder code
+toont de pagina alleen een codevraag; de bestanden geven dan 404. De code staat nergens in de broncode: in
 `worker/bijbelreis-app.ts` staat alleen haar SHA-256 (`ONTWERP_HASH`). De pagina heeft `noindex`, wordt niet bewaard in
 tussenopslag (`private, no-store`) en staat niet in de sitemap.
 
 Een nieuwe code instellen: kies een willekeurige code van 16–64 letters en cijfers, bereken
 `sha256("ontwerp|" + code)` en zet die waarde in `ONTWERP_HASH`.
 
-## Waar staat wat
-
 | Bestand | Wat |
 |---|---|
-| `ontwerp/kameel.js` | De reisgenoot: vormen, de loop (telgang) en de CSS-loop voor losse bestanden |
-| `ontwerp/merk.js` | De ster, de kleuren en de ontwerpen (ronde 1: A–E, ronde 2: F–J); beeldmerk, app-icoon en favicon uit één tekening |
-| `ontwerp/kameel-ronde1.js` | De kameel van de eerste ronde, bevroren, alleen om in de studio te vergelijken |
-| `ontwerp/animatie.js` | De animaties per ontwerp en het doorlopend wandelen |
-| `ontwerp/bestanden.js` | De losse bestanden per ontwerp (SVG) |
-| `ontwerp/index.html`, `studio.css`, `studio.js` | De ontwerpstudio |
-| `scripts/ontwerp-export.mjs` | Schrijft de bestanden weg: `node scripts/ontwerp-export.mjs <map> [--png] [letters]` |
-| `tests/bijbelreis-ontwerp.test.ts` | Afscherming, geldige SVG's, de loop van de kameel |
+| `merk/archief/merk.js` | Alle ontwerpen (A–E, F–J, H, H1, H2, H3). H3 komt uit de centrale bron |
+| `merk/archief/animatie.js` | De animaties van alle ontwerpen |
+| `merk/archief/kameel-ronde1.js` | De kameel van de eerste ronde, bevroren, alleen om te vergelijken |
+| `merk/archief/bestanden.js`, `export/` | De losse bestanden per ontwerp |
+| `merk/archief/index.html`, `studio.css`, `studio.js` | De ontwerpstudio |
+| `scripts/ontwerp-export.mjs` | Schrijft de bestanden van het archief weg |
+| `tests/bijbelreis-ontwerp.test.ts` | Afscherming, geldige SVG's, de loop van de dromedaris |
 
-De map `ontwerp/` staat bewust **buiten `public/`**. Daardoor komt de studio niet op de hoofdsite, niet in de iOS-app en
-niet in de offline-lijst van de atlas. Alleen `scripts/embed-assets.mjs` neemt de `.html`, `.css` en `.js` uit die map
-mee in de Worker van bijbelreis.nl, onder `/ontwerp/…`.
+De map `merk/` staat bewust **buiten `public/`**: het archief komt daardoor niet in de sitemap en niet in de iOS-app.
+`scripts/embed-assets.mjs` neemt de bron mee in de Worker van bijbelreis.nl onder `/ontwerp/…` en het archief onder
+`/ontwerp/archief/…`, achter de toegangscode.
+
+# Ontwerpgeschiedenis
+
+Wat hieronder staat, beschrijft de ontwerprondes die tot H3 leidden.
 
 ## De kameel
 
@@ -172,17 +232,3 @@ Staart: eindigt in een kwastje. De loop (telgang, voetpad) is ongewijzigd.
 
 Elke animatie eindigt exact in het stilstaande beeldmerk. Bij ‘verminder beweging’ speelt niets vanzelf. Het app-icoon
 is altijd de stilstaande versie.
-
-## Na de keuze
-
-1. De gekozen variant (H1, H2 of H3) vastleggen als definitief; eventuele laatste wens (bijvoorbeeld de dromedaris nog
-   iets groter in H3) verwerken.
-2. Doorvoeren: `public/bijbelreis/favicon.svg`, de iconen (`scripts/bijbelreis-iconen.mjs`), `apple-touch-icon.png`,
-   het manifest, de kop van de atlas en de gemeentepagina, `og.jpg`, het app-icoon in
-   `apps/ios/ios/App/App/Assets.xcassets` en de schermafbeeldingen voor de winkel. Het app-icoon wijzigen vraagt een
-   nieuwe app-versie; de lopende App Store-aanvraag (1.0.0) wordt daarvoor niet ingetrokken.
-   De reisgenoot in de atlas (`CAMEL` in `public/bijbelreis/app.js`, nu de oude kameel) en op de tijdlijn vervangen
-   door de dromedaris uit `ontwerp/kameel.js`, met dezelfde loop. Daarna de overige communicatie (onder meer `og.jpg`,
-   de hulppagina, de App Store-teksten en -beelden).
-3. De studio en de route `/ontwerp` verwijderen (map `ontwerp/` naar de definitieve plek of weg, het blok in
-   `worker/bijbelreis-app.ts`, de regels in `scripts/embed-assets.mjs`).

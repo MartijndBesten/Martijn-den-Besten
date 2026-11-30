@@ -972,7 +972,10 @@
           if (bij.length) { var pl = el("div", { klas: "preeklinks" }); bij.forEach(function (p) { pl.appendChild(nav("preek/" + p.slug, "Preek: " + p.titel)); }); li.appendChild(pl); }
           ol.appendChild(li);
         });
-        vak.appendChild(blok("De Bijbelse tijdlijn", [el("p", { klas: "klein", tekst: "Geschiedenis staat in Bijbelse volgorde, zonder jaartallen. De wederkomst en de nieuwe aarde zijn Bijbelse verwachting: we weten dat ze komen, niet wanneer." }), ol]));
+        // De reisgenoot uit het beeldmerk loopt één keer aan boven de tijdlijn en blijft dan staan (merk/, via merk.js).
+        var band = el("div", { "aria-hidden": "true" });
+        try { if (window.BRMerk) window.BRMerk.reisband(band); } catch (e) { /* zonder reisgenoot blijft de tijdlijn gewoon werken */ }
+        vak.appendChild(blok("De Bijbelse tijdlijn", [band, el("p", { klas: "klein", tekst: "Geschiedenis staat in Bijbelse volgorde, zonder jaartallen. De wederkomst en de nieuwe aarde zijn Bijbelse verwachting: we weten dat ze komen, niet wanneer." }), ol]));
       }
     }
     [["jaar", "Kerkelijk jaar"], ["tijdlijn", "Bijbelse tijdlijn"]].forEach(function (x) { keuze.appendChild(el("button", { type: "button", "data-s": x[0], tekst: x[1], onclick: function () { teken(x[0]); } })); });

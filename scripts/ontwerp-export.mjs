@@ -1,4 +1,4 @@
-// Schrijft de losse bestanden van de beeldmerk-ontwerpen (ontwerp/merk.js) naar een map: per ontwerp het beeldmerk
+// Schrijft de losse bestanden van de beeldmerk-ontwerpen (merk/archief/merk.js; het gekozen beeldmerk H3 staat in merk/ en wordt doorgevoerd met scripts/merk-bouw.mjs) naar een map: per ontwerp het beeldmerk
 // (goud, licht, één kleur), het app-icoon, de favicon en het beeldmerk met wandelende kameel, plus de reisgenoot los.
 // Met --png ook de PNG's (via sharp). Voor de slotronde (H, H1, H2, H3) is dat de volledige set voor website en app:
 // app-icoon 1024, apple-touch-icon 180, iconen 192/512 (gewoon en ‘maskable’) en favicons van 16 tot 64 pixels
@@ -6,8 +6,8 @@
 //   node scripts/ontwerp-export.mjs [map] [--png] [letters, bijvoorbeeld h1,h3]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bestandenVan, svgReisgenoot, svgIcoon, svgFavicon, svgIcoonKlein, svgAppleTouch, svgMaskable } from "../ontwerp/bestanden.js";
-import { LETTERS, SLOT, DROMEDARIS_VANAF } from "../ontwerp/merk.js";
+import { bestandenVan, svgReisgenoot, svgIcoon, svgFavicon, svgIcoonKlein, svgAppleTouch, svgMaskable } from "../merk/archief/bestanden.js";
+import { LETTERS, SLOT, DROMEDARIS_VANAF } from "../merk/archief/merk.js";
 
 const args = process.argv.slice(2);
 const png = args.includes("--png");

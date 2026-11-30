@@ -77,7 +77,7 @@ button { font: inherit; }
 /* ===== Kop met titel en de zes onderdelen ===== */
 .kop { flex: none; background: var(--nacht); color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) 470px; align-items: center; gap: 4px 16px; min-height: var(--kop-h); padding: 0 0 0 max(18px, env(safe-area-inset-left, 0px)); position: relative; z-index: 1300; }
 .kop-titel { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.kop-kameel { flex: none; width: 40px; height: 34px; }
+.kop-merk { flex: none; display: block; width: 48px; height: 48px; }
 .kop h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kop h1 em { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: 0; color: #f0d9b5; font-size: 1.12em; }
 .kop-sub { margin: 1px 0 0; font-size: 0.78rem; color: rgba(255, 255, 255, 0.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -784,18 +784,12 @@ body[data-niveau="a"] #vandaagBtn, body[data-niveau="a"] #vandaagLijstBtn, body[
 .quizmode .plaats { visibility: hidden; }
 .quizmode .leaflet-overlay-pane .leaflet-interactive { pointer-events: none; }
 
-/* De reiziger: kameel in het Oude Testament, een stip in het Nieuwe. */
-.camel { position: absolute; left: -22px; top: -36px; width: 44px; height: 36px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); transition: opacity 0.3s; }
-.camel svg { width: 100%; height: 100%; display: block; }
+/* De reiziger: de dromedaris uit het beeldmerk in het Oude Testament, een stip in het Nieuwe. De tekening komt uit
+   merk/ (BRMerk.reisgenootSvg), zijn pas uit merk.css (.camel.walk). Het zadeldek krijgt de kleur van de reiziger. */
+.camel { position: absolute; left: -23px; top: -39px; width: 46px; height: 41px; filter: drop-shadow(0 1px 0 rgba(255, 252, 246, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.28)); transition: opacity 0.3s; }
+.camel svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .camel.gone { opacity: 0; }
 .camel.flip svg { transform: scaleX(-1); }
-.camel .body { fill: var(--camel); stroke: var(--camel-dark); stroke-width: 1.4; stroke-linejoin: round; }
-.camel .leg { stroke: var(--camel-dark); stroke-width: 3; stroke-linecap: round; }
-.camel .eye { fill: var(--camel-dark); }
-.camel .saddle { fill: var(--terra); }
-.camel.walk .leg.a { animation: step 0.35s ease-in-out infinite alternate; transform-origin: 50% 0; transform-box: fill-box; }
-.camel.walk .leg.b { animation: step 0.35s ease-in-out infinite alternate-reverse; transform-origin: 50% 0; transform-box: fill-box; }
-@keyframes step { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
 .camel .walker { display: none; position: absolute; left: 14px; top: 20px; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--wit); box-shadow: 0 0 0 2px var(--inkt); }
 .camel.nt svg { display: none; }
 .camel.nt .walker { display: block; }
@@ -893,7 +887,7 @@ body[data-modus="reis"] .mapacties { bottom: 84px; }
   .mapwrap { scroll-margin-top: -8px; }
   /* De melding (nieuwe stempel) onder de kop, niet eroverheen. */
   .toast { top: calc(var(--kop-h) + env(safe-area-inset-top, 0px) + 8px); max-width: calc(100vw - 24px); }
-  .kop-kameel { width: 28px; height: 23px; }
+  .kop-merk { width: 34px; height: 34px; }
   .kop h1 { font-size: 1.06rem; min-width: 0; }
   .kop-sub { display: block; flex: none; margin: 0; overflow: visible; }
   .kop-sub-tekst { display: none; }
@@ -945,7 +939,7 @@ body[data-modus="reis"] .mapacties { bottom: 84px; }
   .vitem { grid-template-columns: 2rem minmax(0, 1fr) auto; }
   h2 { font-size: 1.3rem; }
   .verhaal h2 { font-size: 1.5rem; }
-  .camel { left: -18px; top: -30px; width: 36px; height: 30px; }
+  .camel { left: -20px; top: -34px; width: 40px; height: 36px; }
   .passtats b { font-size: 1.35rem; }
   /* Grote kaart: de kaart vult het scherm, met ruimte voor notch en thuisbalk; de onderbalk wijkt. */
   body.mapfull { overflow: hidden; }
@@ -1138,7 +1132,7 @@ body[data-modus="reis"] .mapacties { bottom: 84px; }
 }
 @media (max-width: 340px) {
   .leaflet-control-scale { display: none; }
-  .kop-kameel { display: none; }
+  .kop-merk { display: none; }
   .kop h1 { font-size: 0.97rem; }
   body[data-modus="reis"] #heleBtn { width: 44px; padding: 0; justify-content: center; }
   body[data-modus="reis"] #heleBtn span { display: none; }
@@ -1150,7 +1144,7 @@ body[data-modus="reis"] .mapacties { bottom: 84px; }
 @media (max-width: 380px) {
   .kop h1 { font-size: 1rem; }
   .kop-titel, .kop-titel > div { gap: 6px; }
-  .kop-kameel { width: 26px; height: 22px; }
+  .kop-merk { width: 30px; height: 30px; }
 }
 /* Kaart voorop op een laag scherm (een kleine telefoon met de browserbalken in beeld): kop en knoppenrij iets lager;
    titel en korte tekst samen twee regels (app.js). */
@@ -1175,7 +1169,7 @@ body[data-modus="reis"] .mapacties { bottom: 84px; }
 
 @media (prefers-reduced-motion: reduce) {
   .rt, .toast, .progress div, .prog div, .camel, .btn, .opt, .bladknop svg { transition: none; }
-  .camel.walk .leg { animation: none; }
+  .camel.walk * { animation: none !important; }
 }
 
 /* ===== Reisniveaus (proef) ===== */
@@ -1499,10 +1493,10 @@ body[data-thema="kerst"] .mapbar { box-shadow: var(--schaduw-kaart), inset 0 2px
   /* De kop is op de telefoon één regel met rechts het reisniveau: geen losse sterren (ze zouden over de knop vallen);
      de ster achter de titel en de lijn lamplicht blijven. */
   body[data-thema="kerst"] .kop { background: linear-gradient(180deg, var(--kerst-nacht) 0%, var(--kerst-nacht-2) 70%, var(--kerst-schemer) 135%); }
-  /* De ster staat niet achter de titel (dan past een langere niveaunaam er niet meer naast) maar klein boven de kameel. */
+  /* De ster staat niet achter de titel (dan past een langere niveaunaam er niet meer naast) maar klein naast het beeldmerk. */
   body[data-thema="kerst"] .kop h1::after { content: none; }
   body[data-thema="kerst"] .kop-titel { position: relative; }
-  body[data-thema="kerst"] .kop-titel::before { content: ""; position: absolute; left: 25px; top: calc(50% - 18px); width: 10px; height: 10px; background: var(--kerst-licht); clip-path: var(--kerst-ster); animation: kerst-adem 7s ease-in-out infinite alternate; }
+  body[data-thema="kerst"] .kop-titel::before { content: ""; position: absolute; left: 35px; top: calc(50% - 22px); width: 10px; height: 10px; background: var(--kerst-licht); clip-path: var(--kerst-ster); animation: kerst-adem 7s ease-in-out infinite alternate; }
   /* Na de laatste stap van het thema staat de verwijzing naar Raadkoord Kerst er al: de algemene regel eronder hoeft dan niet. */
   body[data-modus="reis"] .panel:has(#sOok:not([hidden])) > .ook { display: none; }
   .sz-titel { font-size: 1.2rem; }
@@ -1831,7 +1825,7 @@ body.vs-open { overflow: hidden; }
 .vs-in { position: relative; z-index: 1; width: 100%; max-width: 1040px; margin: auto; padding: max(20px, env(safe-area-inset-top)) clamp(18px, 4vw, 48px) max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: clamp(24px, 4.5vh, 44px); }
 .vs-boven { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .vs-merk { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: 0.01em; color: var(--nacht); }
-.vs-merk .kop-kameel { display: block; width: 40px; height: 34px; }
+.vs-merk .vs-beeld { display: block; flex: none; width: 56px; height: 56px; }
 .vs-sluit { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--lijn-sterk); border-radius: 999px; background: color-mix(in srgb, var(--wit) 80%, transparent); color: var(--nacht); font: inherit; font-weight: 600; cursor: pointer; }
 .vs-sluit:hover { background: var(--wit); }
 /* De tekst blijft smal; de knoppen mogen breder (in de kersttijd staan er drie naast elkaar). */
@@ -1882,7 +1876,7 @@ body.vs-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .vs-deel { transition: none; } .vs-deel:hover { transform: none; } }
 
 /* ---------- Lichte kop (21-11-2026, keuze Martijn: ‘licht, als app’, overal) ----------
-   De kop gaat over in de pagina: papier, een dunne lijn eronder, de kameel in een donkerblauw tegeltje, ‘Bijbelreis’ als
+   De kop gaat over in de pagina: papier, een dunne lijn eronder, het beeldmerk in een dieppaars tegeltje, ‘Bijbelreis’ als
    merknaam en een donkere niveauknop. De tabbladen op de computer krijgen hun eigen kleur op licht (de -diep-tinten halen
    het contrast). Het thema Kerst houdt op de website zijn sterrenhemel; in de app (donkere statusbalktekst) is ook de
    kerstkop licht. */
@@ -1890,7 +1884,9 @@ body.vs-open { overflow: hidden; }
 .kop h1 { color: var(--nacht); letter-spacing: -0.025em; }
 .kop h1 em { color: var(--terra-diep); }
 .kop-sub { color: var(--inkt-3); }
-.kop-kameel { box-sizing: content-box; width: 30px; height: 25px; padding: 7px 8px; border-radius: 12px; background: var(--nacht); }
+/* Het beeldmerk (merk/, via scripts/merk-bouw.mjs): een dieppaarse tegel met de gouden ster. Vanaf 48 pixels met de
+   dromedaris; kleiner (telefoon) alleen de ster. */
+.kop-merk { width: 48px; height: 48px; }
 .niveauknop { background: var(--nacht); border-color: transparent; color: #fff; }
 .niveauknop > svg:first-child { color: #f0d9b5; }
 .niveauknop:hover, .niveauknop[aria-expanded="true"] { background: var(--nacht-2); color: #fff; }
@@ -1909,7 +1905,9 @@ body.vs-open { overflow: hidden; }
   .tabs button[aria-selected="true"] .tabuitleg, .tabs button:hover .tabuitleg { color: var(--inkt-2); }
 }
 @media (max-width: 900px) {
-  .kop-kameel { width: 22px; height: 19px; padding: 6px 7px; border-radius: 10px; }
+  .kop-merk { width: 34px; height: 34px; }
+  .kop-merk .merk-vol { display: none; }
+  .kop-merk .merk-ster { display: block; }
   .kop h1 { font-size: 1.18rem; }
   .niveauknop { padding: 2px 10px 2px 12px; }
 }
@@ -1918,7 +1916,6 @@ html:not([data-app]) body[data-thema="kerst"] .kop { color: #fff; box-shadow: in
 html:not([data-app]) body[data-thema="kerst"] .kop h1 { color: #fff; }
 html:not([data-app]) body[data-thema="kerst"] .kop h1 em { color: #f0d9b5; }
 html:not([data-app]) body[data-thema="kerst"] .kop-sub { color: rgba(255, 255, 255, 0.66); }
-html:not([data-app]) body[data-thema="kerst"] .kop-kameel { background: rgba(255, 255, 255, 0.1); }
 html:not([data-app]) body[data-thema="kerst"] .niveauknop { background: rgba(255, 255, 255, 0.12); color: #fff; }
 @media (min-width: 901px) {
   html:not([data-app]) body[data-thema="kerst"] .tabs button { color: rgba(255, 255, 255, 0.78); }

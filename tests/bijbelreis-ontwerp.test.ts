@@ -1,4 +1,4 @@
-// Beeldmerk-ontwerpen en de tijdelijke ontwerpstudio (ontwerp/, docs/bijbelreis-beeldmerk/README.md):
+// Het ontwerparchief van het beeldmerk (merk/archief, docs/bijbelreis-beeldmerk/README.md):
 // - de studio op bijbelreis.nl/ontwerp is alleen met de toegangscode te openen;
 // - de vijf ontwerpen leveren geldige, losstaande SVG's;
 // - de kameel loopt zoals beschreven: telgang, voeten op de grond en zonder glijden.
@@ -7,20 +7,20 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { maakBijbelreisWorker, type Bestanden } from "../worker/bijbelreis-app";
 // @ts-expect-error gewone JavaScript-modules zonder typen
-import { beeldmerk, icoon, favicon, LETTERS, RONDE1, RONDE2, SLOT, DROMEDARIS_VANAF, ONTWERPEN, baanDoorSter, sterSlank } from "../ontwerp/merk.js";
+import { beeldmerk, icoon, favicon, LETTERS, RONDE1, RONDE2, SLOT, DROMEDARIS_VANAF, ONTWERPEN, baanDoorSter, sterSlank } from "../merk/archief/merk.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
-import { ANIMATIES } from "../ontwerp/animatie.js";
+import { ANIMATIES } from "../merk/archief/animatie.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
-import { houding, kogel, loopCss, LOOP, POSE } from "../ontwerp/kameel.js";
+import { houding, kogel, loopCss, LOOP, POSE } from "../merk/dromedaris.js";
 // @ts-expect-error gewone JavaScript-modules zonder typen
-import { bestandenVan, svgReisgenoot } from "../ontwerp/bestanden.js";
+import { bestandenVan, svgReisgenoot } from "../merk/archief/bestanden.js";
 
 const CODE = "TestCodeVoorDeStudio2026";
 const HASH = createHash("sha256").update(`ontwerp|${CODE}`).digest("hex");
 const FILES: Bestanden = {
   "/bijbelreis.html": ["text/html; charset=utf-8", "a1", btoa("<!doctype html><title>atlas</title>")],
-  "/ontwerp/index.html": ["text/html; charset=utf-8", "o1", btoa("<!doctype html><title>studio</title>")],
-  "/ontwerp/merk.js": ["text/javascript; charset=utf-8", "o2", btoa("export const merk = 1;")],
+  "/ontwerp/archief/index.html": ["text/html; charset=utf-8", "o1", btoa("<!doctype html><title>studio</title>")],
+  "/ontwerp/archief/merk.js": ["text/javascript; charset=utf-8", "o2", btoa("export const merk = 1;")],
 };
 const REGELS = [{ pattern: "/*", headers: { "Content-Security-Policy": "default-src 'self'" } }];
 const worker = maakBijbelreisWorker(FILES, REGELS, {}, {}, [], HASH) as unknown as { fetch: (r: Request, env?: unknown, ctx?: unknown) => Promise<Response> };
@@ -35,15 +35,15 @@ describe("ontwerpstudio: afgeschermd achter een toegangscode", () => {
     expect(html).not.toContain("studio");
     expect(r.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
     expect(r.headers.get("Cache-Control")).toBe("private, no-store");
-    expect((await haal("/ontwerp/merk.js")).status).toBe(404);
-    expect((await haal("/ontwerp/index.html")).status).toBe(404);
+    expect((await haal("/ontwerp/archief/merk.js")).status).toBe(404);
+    expect((await haal("/ontwerp/archief/index.html")).status).toBe(404);
   });
 
   it("een verkeerde code of een verzonnen koekje geeft geen toegang", async () => {
     expect((await haal("/ontwerp?code=FouteCodeFouteCode123")).status).toBe(401);
     expect((await haal("/ontwerp?code=kort")).status).toBe(401);
     expect((await haal("/ontwerp", { headers: { Cookie: "br_ontwerp=FouteCodeFouteCode123" } })).status).toBe(401);
-    expect((await haal("/ontwerp/merk.js", { headers: { Cookie: "br_ontwerp=FouteCodeFouteCode123" } })).status).toBe(404);
+    expect((await haal("/ontwerp/archief/merk.js", { headers: { Cookie: "br_ontwerp=FouteCodeFouteCode123" } })).status).toBe(404);
   });
 
   it("de juiste code zet een koekje en haalt de code uit het adres; daarna zijn pagina en bestanden bereikbaar", async () => {
@@ -59,7 +59,7 @@ describe("ontwerpstudio: afgeschermd achter een toegangscode", () => {
     expect(pagina.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
     expect(pagina.headers.get("Cache-Control")).toBe("private, no-store");
     expect(pagina.headers.get("Content-Security-Policy")).toBe("default-src 'self'");
-    const js = await haal("/ontwerp/merk.js", met);
+    const js = await haal("/ontwerp/archief/merk.js", met);
     expect(js.status).toBe(200);
     expect(js.headers.get("Content-Type")).toContain("javascript");
     expect((await haal("/ontwerp/bestaat-niet.js", met)).status).toBe(404);
@@ -73,7 +73,7 @@ describe("ontwerpstudio: afgeschermd achter een toegangscode", () => {
     // De studio staat buiten public/: niet op de hoofdsite, niet in de app en niet in de offline-lijst van de atlas.
     expect(existsSync("public/ontwerp")).toBe(false);
     expect(existsSync("public/bijbelreis/ontwerp")).toBe(false);
-    expect(readFileSync("ontwerp/index.html", "utf8")).toContain('name="robots" content="noindex, nofollow"');
+    expect(readFileSync("merk/archief/index.html", "utf8")).toContain('name="robots" content="noindex, nofollow"');
   });
 });
 

@@ -8,7 +8,9 @@
 // uit het pad van de voet (omgekeerde kinematica): een voet die staat, blijft op zijn plek op de grond; de romp deint
 // licht mee. De voorknie buigt naar voren, de hak van de achterpoot naar achteren.
 //
-// Dit bestand werkt in de browser en in Node (scripts/ontwerp-export.mjs). Geen afhankelijkheden.
+// Centrale bron: het beeldmerk (beeldmerk.js), de reisgenoot op de kaart en in de tijdlijn (reisgenoot.js) en het
+// ontwerparchief (archief/) tekenen allemaal deze ene dromedaris. Werkt in de browser en in Node. Geen afhankelijkheden.
+// (In de code heet hij nog ‘kameel’: de klassen .kameel en .k-… zijn de haakjes voor CSS en animatie.)
 
 export const KAMEEL_VAK = { x: 14, y: 4, b: 200, h: 172 }; // viewBox waar de staande kameel in past
 export const GROND = 172;
@@ -242,3 +244,6 @@ export function loopCss(voorvoegsel, duur = 1.9, stappen = 28) {
   css += `@media (prefers-reduced-motion:reduce){${voorvoegsel} *{animation:none!important}}`;
   return css;
 }
+
+/** De dromedaris: dezelfde functie onder zijn eigen naam. */
+export const dromedaris = kameel;

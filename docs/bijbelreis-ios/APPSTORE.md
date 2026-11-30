@@ -35,8 +35,8 @@ getest: ondertekenen en uploaden (daarvoor zijn jouw geheimen nodig) en een echt
 | Toestellen | **iPhone en iPad** | zie hieronder |
 | Standen | iPhone staand en liggend; iPad alle vier | `Info.plist` |
 | Minimaal | iOS 16.4 (de CSS gebruikt `color-mix()` en `:has()`) | Xcode → General → Minimum Deployments |
-| Pictogram | 1024×1024, geen transparantie (gecontroleerd met sharp) — voorlopig de kameel | `Assets.xcassets/AppIcon` |
-| Opstartscherm | kameel op papierkleur | `LaunchScreen.storyboard` + `Splash` |
+| Pictogram | 1024×1024, geen transparantie (gecontroleerd met sharp) — het beeldmerk H3, gemaakt door `scripts/merk-bouw.mjs` (versie 1.0.0 in de winkel heeft nog de kameel; H3 gaat mee met 1.0.1) | `Assets.xcassets/AppIcon` |
+| Opstartscherm | het beeldmerk H3 op dieppaars (vanaf 1.0.1) | `LaunchScreen.storyboard` + `Splash` |
 
 **Waarom ook iPad.** De atlas heeft een eigen indeling voor brede schermen (kaart links, reisboek rechts), die al in de
 tests zit (tablet 820×1180, desktop 1440×900). Gezinnen en scholen gebruiken vaak een iPad, en de lesroutes zijn voor

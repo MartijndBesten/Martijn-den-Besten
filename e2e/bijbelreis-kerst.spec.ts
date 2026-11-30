@@ -269,7 +269,7 @@ test("kerst: binnen het thema heeft de atlas een eigen uiterlijk, daarbuiten ver
       kop: cs(".kop").backgroundImage, kopKleur: cs(".kop").backgroundColor, rand: cs(".stapkaart").borderTopWidth,
       // De strook avondlucht: op de desktop boven de stapkaart, op de telefoon bovenaan het stapblad (achter de greep).
       kaartBg: cs(innerWidth <= 900 ? ".bladbalk" : ".stapkaart").backgroundImage, blad: document.getElementById("reisboek")!.getBoundingClientRect().height,
-      // De ster in de kop: op de desktop achter de titel, op de telefoon klein boven de kameel.
+      // De ster in de kop: op de desktop achter de titel, op de telefoon klein naast het beeldmerk.
       titel: cs("#sTitle").color, knop: [knop.color, knop.backgroundColor], ster: innerWidth <= 900 ? getComputedStyle(document.querySelector(".kop-titel")!, "::before").content : getComputedStyle(document.querySelector(".kop h1")!, "::after").content,
       bladknop: innerWidth <= 900 ? [cs("#bladBtn").color, cs("#kaartBtn").color] : [],
       statusbalk: document.querySelector('meta[name="theme-color"]')!.getAttribute("content"), zee: cs("#map").backgroundColor,

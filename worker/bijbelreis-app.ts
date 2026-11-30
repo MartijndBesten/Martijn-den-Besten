@@ -9,7 +9,7 @@ import { haalKerk, type GmEnv } from "./gemeente/basis";
 export type Bestanden = Record<string, [type: string, etag: string, base64: string]>;
 export type Kopregels = { pattern: string; headers: Record<string, string> }[];
 
-// Tijdelijke ontwerpstudio voor het beeldmerk (docs/bijbelreis-beeldmerk/README.md): bijbelreis.nl/ontwerp, alleen met
+// Ontwerparchief van het beeldmerk (merk/archief, docs/bijbelreis-beeldmerk/README.md): bijbelreis.nl/ontwerp, alleen met
 // de toegangscode. De code zelf staat nergens in de broncode; dit is haar SHA-256 (van "ontwerp|<code>").
 const ONTWERP_HASH = "b4d445bdd8b698a14bffe404f4028b3d0c9010a64adc62e81621d7a6e7d05c87";
 
@@ -90,6 +90,7 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
 
   // ---- ontwerpstudio (afgeschermd) ----
   const ONTWERP_KOEK = "br_ontwerp";
+  const ONTWERP_PAGINA = "/ontwerp/archief/index.html";
   const ONTWERP_KOPPEN: Record<string, string> = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
   const codeVraag = (fout: boolean) =>
     `<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Toegangscode — Bijbelreis</title><meta name="robots" content="noindex, nofollow">` +
@@ -107,7 +108,7 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
       return new Response(r.body, { status: r.status, headers: h });
     };
     const weg = () => met(text(request, url.pathname, NIET_GEVONDEN, "text/html; charset=utf-8", 404));
-    if (!FILES["/ontwerp/index.html"]) return weg();
+    if (!FILES[ONTWERP_PAGINA]) return weg();
     const code = url.searchParams.get("code");
     if (url.pathname === "/ontwerp" && code !== null) {
       if (!(await codeKlopt(code))) return met(text(request, url.pathname, codeVraag(true), "text/html; charset=utf-8", 401));
@@ -116,8 +117,8 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
     }
     const koek = new RegExp(`(?:^|;\\s*)${ONTWERP_KOEK}=([A-Za-z0-9]+)`).exec(request.headers.get("Cookie") ?? "")?.[1] ?? "";
     if (!(await codeKlopt(koek))) return url.pathname === "/ontwerp" ? met(text(request, url.pathname, codeVraag(false), "text/html; charset=utf-8", 401)) : weg();
-    const bestand = url.pathname === "/ontwerp" ? "/ontwerp/index.html" : url.pathname;
-    if (!FILES[bestand] || url.pathname === "/ontwerp/index.html") return weg();
+    const bestand = url.pathname === "/ontwerp" ? ONTWERP_PAGINA : url.pathname;
+    if (!FILES[bestand] || url.pathname === ONTWERP_PAGINA) return weg();
     return met(serve(request, url.pathname, bestand));
   }
 

@@ -1,7 +1,7 @@
 // Bijbelreis – beeldmerk: de losse bestanden per ontwerp, als tekst (SVG). Gebruikt door de ontwerpstudio (downloaden)
 // en door scripts/ontwerp-export.mjs (wegschrijven). PNG's maakt de studio in de browser uit dezelfde SVG.
 import { beeldmerk, icoon, favicon, ONTWERPEN, K, SLOT, baanDoorSter } from "./merk.js";
-import { kameel, loopCss, POSE, LOOP } from "./kameel.js";
+import { kameel, loopCss, POSE, LOOP } from "../dromedaris.js";
 
 const KOP = `<?xml version="1.0" encoding="UTF-8"?>\n`;
 const metMaat = (px) => ({ maat: px });

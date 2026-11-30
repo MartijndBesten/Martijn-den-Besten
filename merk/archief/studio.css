@@ -275,3 +275,4 @@ select.keuze { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--
 .tl-vlak svg { width: 100%; min-width: 620px; height: auto; }
 @media (min-width: 760px) { .oordeel.drie-op-rij { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .oordeel.drie-op-rij { margin-top: 14px; }
+.st-archief { margin: 18px auto 0; padding: 12px 16px; border: 1px solid var(--lijn); border-left: 4px solid #d4a94b; border-radius: 10px; background: #fff; font-size: 0.95rem; }
