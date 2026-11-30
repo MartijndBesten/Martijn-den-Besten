@@ -37,6 +37,14 @@ const tekstRef = (v: unknown) => {
   const tekst = s(o.tekst, 700);
   return ref || tekst ? { ref, tekst, vertaling: s(o.vertaling, 10) || "HSV" } : null;
 };
+// De kerntekst mag een heel gedeelte zijn (tot 1.500 tekens) met één vers dat centraal staat (‘nadruk’).
+const kernTekst = (v: unknown) => {
+  const o = obj(v);
+  const basis = tekstRef(o);
+  if (!basis) return null;
+  const nadruk = tekstRef(o.nadruk);
+  return { ...basis, tekst: s(o.tekst, 1500), ...(nadruk ? { nadruk } : {}) };
+};
 const kopTekst = (v: unknown) => {
   const o = obj(v);
   const kop = s(o.kop, 120);
@@ -180,7 +188,7 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
       const y = obj(x);
       return s(y.ref, 80) ? { ref: s(y.ref, 80), hoofd: !!y.hoofd } : null;
     }),
-    kerntekst: tekstRef(o.kerntekst),
+    kerntekst: kernTekst(o.kerntekst),
     uitspraken: arr(o.uitspraken, 8, (x) => {
       const y = obj(x);
       if (!s(y.tekst, 300)) return null;

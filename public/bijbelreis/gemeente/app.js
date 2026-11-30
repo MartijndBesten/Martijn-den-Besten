@@ -134,7 +134,11 @@
   function bijbeltekst(t) {
     if (!t || (!t.tekst && !t.ref)) return null;
     if (!t.tekst) return el("p", { klas: "schrift", tekst: "Lees: " + t.ref });
-    return el("blockquote", { klas: "bijbeltekst" }, [t.tekst, el("cite", { tekst: t.ref + " (" + (t.vertaling || "HSV") + ")" })]);
+    var b = el("blockquote", { klas: "bijbeltekst" }, [t.tekst, el("cite", { tekst: t.ref + " (" + (t.vertaling || "HSV") + ")" })]);
+    // Eén vers uit het gedeelte staat centraal (bijvoorbeeld de vraag waar de preek om draait).
+    if (!t.nadruk || !t.nadruk.tekst) return b;
+    var vers = String(t.nadruk.ref || "").split(":")[1] || "";
+    return el("div", { klas: "kerntekst-groep" }, [b, el("p", { klas: "kernvers" }, [el("span", { klas: "kernvers-label", tekst: "Centraal" + (vers ? " (vers " + vers + ")" : "") }), " ", el("q", { tekst: t.nadruk.tekst.replace(/^en zei tegen Hem: /, "") })])]);
   }
   function lijst(items, tag) { var l = el(tag || "ul"); (items || []).forEach(function (t) { l.appendChild(el("li", { tekst: t })); }); return l; }
   function blok(titel, kinderen, klas, label) { return el("section", { klas: "blok " + (klas || "") }, [label || null, titel ? el("h2", { tekst: titel }) : null].concat(kinderen)); }
@@ -691,6 +695,9 @@
           speler.muted = false;
           var p = speler.play();
           if (p && p.catch) p.catch(function () { if (beurt !== leesBeurt) return; speler = null; if (spraak) metStem(deel, verder); else stop(); });
+          // De opname van de volgende bladzijde alvast ophalen (komt daarna uit de cache: geen stilte tussen bladzijden).
+          var na = delen[n + 1];
+          if (na && na.audio_id && window.fetch && !na.opgehaald) { na.opgehaald = true; try { fetch(beeld("/media/" + na.audio_id), { priority: "low" }).catch(function () {}); } catch (e) { /* oude browser */ } }
         } else if (spraak) metStem(deel, verder);
         else stop();
       };

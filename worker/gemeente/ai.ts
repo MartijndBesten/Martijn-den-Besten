@@ -1,8 +1,9 @@
 // Workers AI met een hard dagbudget. Workers AI rekent in ‘neurons’; elk Cloudflare-account heeft 10.000 gratis
-// neurons per UTC-dag (daarboven betaald op het Paid-plan). Deze module schat het verbruik vóór elke aanroep en
-// weigert als het dagbudget van de kerk (standaard 8.000) of het account-plafond (9.000, alle kerken samen) zou worden
-// overschreden. Daarmee blijft het gebruik binnen het gratis tegoed. Tarieven: developers.cloudflare.com/workers-ai/platform/pricing
-// (geraadpleegd 29-11-2026).
+// neurons per UTC-dag; daarboven $0,011 per 1.000 neurons (Workers Paid). Deze module schat het verbruik vóór elke
+// aanroep en weigert als het dagbudget van de kerk of het account-plafond (alle kerken samen) zou worden overschreden.
+// Besluit Martijn 30-11-2026: dagbudget 15.000 (was 8.000). Het plafond van 16.000 begrenst de meerkosten op
+// hoogstens 6.000 × $0,011/1.000 = $0,066 per dag, alleen op dagen dat het nodig is.
+// Tarieven: developers.cloudflare.com/workers-ai/platform/pricing (geraadpleegd 30-11-2026).
 
 import type { GmEnv } from "./basis";
 
@@ -15,7 +16,7 @@ export const MODELLEN = {
   prent: "@cf/black-forest-labs/flux-2-klein-4b",
 } as const;
 
-export const ACCOUNT_PLAFOND = 9000;
+export const ACCOUNT_PLAFOND = 16000;
 export const tokensVan = (tekst: string) => Math.ceil(tekst.length / 3.4);
 export const schat = {
   transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63,
@@ -39,14 +40,27 @@ export class BudgetOp extends Error {}
 export async function reserveer(db: D1Database, kerk: string, dagbudget: number, geschat: number, nuSec: number): Promise<void> {
   const [eigen, totaal] = await Promise.all([verbruikVandaag(db, kerk, nuSec), verbruikVandaag(db, null, nuSec)]);
   if (eigen + geschat > dagbudget) throw new BudgetOp(`Het AI-dagbudget van ${dagbudget} neurons is bereikt (vandaag ${Math.round(eigen)}). Morgen (na 01:00 uur) kan het weer.`);
-  if (totaal + geschat > ACCOUNT_PLAFOND) throw new BudgetOp("Het gratis AI-tegoed van vandaag is op. Morgen (na 01:00 uur) kan het weer.");
+  if (totaal + geschat > ACCOUNT_PLAFOND) throw new BudgetOp(`Het AI-plafond van vandaag (${ACCOUNT_PLAFOND} neurons, alle kerken samen) is bereikt. Morgen (na 01:00 uur) kan het weer.`);
 }
 
-export async function boek(db: D1Database, kerk: string, soort: string, model: string, neurons: number, ok: boolean, detail: string, nuSec: number): Promise<void> {
+export async function boek(db: D1Database, kerk: string, soort: string, model: string, neurons: number, ok: boolean, detail: string, nuSec: number, dollar = 0): Promise<void> {
   await db
-    .prepare("INSERT INTO gm_ai_log (kerk, dag, soort, model, neurons, ok, detail, tijd) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-    .bind(kerk, dag(nuSec), soort, model, Math.round(neurons * 100) / 100, ok ? 1 : 0, detail.slice(0, 300), nuSec)
+    .prepare("INSERT INTO gm_ai_log (kerk, dag, soort, model, neurons, ok, detail, tijd, dollar) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
+    .bind(kerk, dag(nuSec), soort, model, Math.round(neurons * 100) / 100, ok ? 1 : 0, detail.slice(0, 300), nuSec, Math.round(dollar * 1e6) / 1e6)
     .run();
+}
+
+/** Uitgegeven tegoed (dollar) in de kalendermaand (UTC) van nuSec. */
+export async function tegoedDezeMaand(db: D1Database, kerk: string, nuSec: number): Promise<number> {
+  const maand = dag(nuSec).slice(0, 7);
+  const r = await db.prepare("SELECT COALESCE(SUM(dollar), 0) AS d FROM gm_ai_log WHERE kerk = ?1 AND dag LIKE ?2").bind(kerk, maand + "-%").first<{ d: number }>();
+  return r?.d ?? 0;
+}
+
+/** Mag een betaalde aanroep (tegoed van AI Gateway) met deze geschatte kosten nog binnen het maandbudget? */
+export async function reserveerTegoed(db: D1Database, kerk: string, maandbudget: number, geschat: number, nuSec: number): Promise<void> {
+  const al = await tegoedDezeMaand(db, kerk, nuSec);
+  if (al + geschat > maandbudget) throw new BudgetOp("Het maandbudget voor tegoed (" + maandbudget.toFixed(2) + " dollar) is bereikt (deze maand " + al.toFixed(2) + " dollar). Verhoog het in Beheer → Instellingen, of wacht tot volgende maand.");
 }
 
 /** Tekst uit het antwoord van een tekstmodel halen (Workers AI geeft per model een andere vorm). */
@@ -56,6 +70,8 @@ export function antwoordTekst(r: unknown): string {
   if (typeof o.response === "string") return o.response;
   if (o.response && typeof o.response === "object") return JSON.stringify(o.response);
   if (typeof o.output_text === "string") return o.output_text;
+  if (Array.isArray(o.content)) return (o.content as { type?: string; text?: string }[]).filter((c) => c?.type === "text" || typeof c?.text === "string").map((c) => c.text ?? "").join("");
+  if (o.result && typeof o.result === "object") return antwoordTekst(o.result);
   const choices = o.choices as { message?: { content?: string } }[] | undefined;
   if (choices?.[0]?.message?.content) return choices[0].message.content;
   const output = o.output as { type?: string; content?: { type?: string; text?: string }[] }[] | undefined;
@@ -96,26 +112,58 @@ export async function transcribeer(env: GmEnv, db: D1Database, kerk: string, dag
 
 export const MAX_UITVOER = 14000;
 
+/**
+ * Tekstmodellen voor de uitwerking. Workers AI rekent in neurons (per miljoen tokens in/uit); de Claude-modellen
+ * lopen via AI Gateway en worden betaald uit tegoed (dollar per miljoen tokens). Bron: developers.cloudflare.com
+ * (workers-ai/models en ai/models), geraadpleegd 30-11-2026.
+ */
+export const TEKSTMODELLEN: Record<string, { soort: "neurons" | "tegoed"; in: number; uit: number; vorm: "responses" | "chat" | "anthropic"; naam: string }> = {
+  "@cf/openai/gpt-oss-120b": { soort: "neurons", in: 31818, uit: 68182, vorm: "responses", naam: "GPT-OSS 120B (Workers AI)" },
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1017": { soort: "neurons", in: 27273, uit: 109091, vorm: "chat", naam: "DeepSeek V4.1 Flash (Workers AI)" },
+  "anthropic/claude-sonnet-5.5": { soort: "tegoed", in: 2, uit: 10, vorm: "anthropic", naam: "Claude Sonnet 5.5 (tegoed)" },
+  "anthropic/claude-haiku-5.5": { soort: "tegoed", in: 0.1, uit: 0.5, vorm: "anthropic", naam: "Claude Haiku 5.5 (tegoed)" },
+};
+
 export async function genereer(env: GmEnv, db: D1Database, kerk: string, dagbudget: number, instructies: string, invoer: string, nuSec: number): Promise<unknown> {
+  return (await genereerMet(env, db, kerk, { dagbudget, maandbudget: 0 }, MODELLEN.generatie, instructies, invoer, nuSec)).json;
+}
+
+/**
+ * Laat een tekstmodel een JSON-antwoord schrijven. Vooraf wordt het maximum gereserveerd (dagbudget in neurons, of
+ * het maandbudget in dollar voor tegoed), achteraf het werkelijke verbruik geboekt.
+ */
+export async function genereerMet(
+  env: GmEnv, db: D1Database, kerk: string, budget: { dagbudget: number; maandbudget: number }, model: string, instructies: string, invoer: string, nuSec: number,
+  opt: { maxUit?: number; soort?: string } = {},
+): Promise<{ json: unknown; tekst: string; kosten: number }> {
   if (!env.AI) throw new Error("Workers AI is niet gekoppeld aan deze Worker.");
+  const m = TEKSTMODELLEN[model] ?? TEKSTMODELLEN[MODELLEN.generatie];
+  const maxUit = opt.maxUit ?? MAX_UITVOER;
   const inTokens = tokensVan(instructies + invoer);
-  const geschat = schat.generatie(inTokens, MAX_UITVOER);
-  await reserveer(db, kerk, dagbudget, geschat, nuSec);
+  const prijs = (i: number, u: number) => (i * m.in + u * m.uit) / 1e6; // neurons of dollar, afhankelijk van het model
+  const soort = opt.soort ?? "generatie";
+  if (m.soort === "neurons") await reserveer(db, kerk, budget.dagbudget, prijs(inTokens, maxUit), nuSec);
+  else await reserveerTegoed(db, kerk, budget.maandbudget, prijs(inTokens, maxUit), nuSec);
+  const invoerVoor =
+    m.vorm === "responses" ? { instructions: instructies, input: invoer, reasoning: { effort: "medium" }, max_output_tokens: maxUit }
+    : m.vorm === "chat" ? { messages: [{ role: "system", content: instructies }, { role: "user", content: invoer }], max_tokens: maxUit, temperature: 0.4 }
+    : { max_tokens: maxUit, system: instructies, messages: [{ role: "user", content: invoer }] };
   let r: unknown;
   try {
-    r = await env.AI.run(MODELLEN.generatie, { instructions: instructies, input: invoer, reasoning: { effort: "medium" }, max_output_tokens: MAX_UITVOER });
+    r = await env.AI.run(model, invoerVoor, m.soort === "tegoed" ? { gateway: { id: "default" } } : undefined);
   } catch (e) {
-    await boek(db, kerk, "generatie", MODELLEN.generatie, 0, false, String(e), nuSec);
+    await boek(db, kerk, soort, model, 0, false, String(e), nuSec);
     throw e;
   }
   const tekst = antwoordTekst(r);
-  const usage = ((r ?? {}) as { usage?: { input_tokens?: number; output_tokens?: number; prompt_tokens?: number; completion_tokens?: number } }).usage;
-  const werkelijk = usage
-    ? schat.generatie(usage.input_tokens ?? usage.prompt_tokens ?? inTokens, usage.output_tokens ?? usage.completion_tokens ?? tokensVan(tekst))
-    : schat.generatie(inTokens, tokensVan(tekst) * 2); // zonder telling: denkstappen meetellen
-  await boek(db, kerk, "generatie", MODELLEN.generatie, werkelijk, !!tekst, `${inTokens} tokens in`, nuSec);
+  const ru = (r ?? {}) as { usage?: Record<string, number>; result?: { usage?: Record<string, number> } };
+  const u = ru.usage ?? ru.result?.usage;
+  const inW = u?.input_tokens ?? u?.prompt_tokens ?? inTokens;
+  const uitW = u?.output_tokens ?? u?.completion_tokens ?? tokensVan(tekst) * 2; // zonder telling: denkstappen meetellen
+  const kosten = prijs(inW, uitW);
+  await boek(db, kerk, soort, model, m.soort === "neurons" ? kosten : 0, !!tekst, `${inW} in, ${uitW} uit`, nuSec, m.soort === "tegoed" ? kosten : 0);
   if (!tekst) throw new Error("Het model gaf geen antwoord.");
-  return haalJson(tekst);
+  return { json: haalJson(tekst), tekst, kosten };
 }
 
 /** Vaste woorden die naar een beeld mogen (geen vrije tekst in de opdracht aan het beeldmodel). */

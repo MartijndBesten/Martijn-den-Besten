@@ -14,7 +14,11 @@ export const HSV: Record<string, string> = {
   "Psalm 90:14": "Verzadig ons in de morgen met Uw goedertierenheid, dan zullen wij juichen en verblijd zijn, tijdens al onze dagen.",
   "2 Korinthe 5:17": "Daarom, als iemand in Christus is, is hij een nieuwe schepping: het oude is voorbijgegaan, zie, alles is nieuw geworden.",
   // Toegevoegd 30-11-2026, letterlijk van bible.com/bible/1990/MAT.11.HSV (het vers begint in de HSV met ‘en’).
+  // 11:2, 11:4 en 11:5 toegevoegd 30-11-2026 (zelfde bron, in de browser gecontroleerd): samen het gedeelte 11:2-6.
+  "Mattheüs 11:2": "Toen Johannes in de gevangenis over de werken van Christus gehoord had, stuurde hij twee van zijn discipelen,",
   "Mattheüs 11:3": "en zei tegen Hem: Bent U het Die komen zou, of verwachten wij een ander?",
+  "Mattheüs 11:4": "En Jezus antwoordde en zei tegen hen: Ga heen en bericht Johannes wat u hoort en ziet:",
+  "Mattheüs 11:5": "blinden worden ziende en kreupelen kunnen lopen; melaatsen worden gereinigd en doven kunnen horen; doden worden opgewekt en aan armen wordt het Evangelie verkondigd;",
   "Mattheüs 11:6": "en zalig is hij die aan Mij geen aanstoot neemt.",
   "Mattheüs 6:9": "Bidt u dan zo: Onze Vader, Die in de hemelen zijt. Uw Naam worde geheiligd.",
   "Mattheüs 6:10": "Uw Koninkrijk kome. Uw wil geschiede, zoals in de hemel zo ook op de aarde.",
@@ -27,9 +31,30 @@ export const HSV: Record<string, string> = {
 const sleutel = (ref: string) =>
   ref.replace(/\s+/g, " ").replace(/\s*:\s*/g, ":").replace(/^Matteüs|^Matth?eus/i, "Mattheüs").replace(/^Psalmen /, "Psalm ").replace(/^Efeziërs /, "Efeze ").trim();
 
-export const geverifieerd = (ref: string): string | null => HSV[sleutel(ref)] ?? null;
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const versnummer = (n: number) => String(n).split("").map((c) => SUP[+c]).join("");
 
-type Citaat = { ref?: string; tekst?: string; vertaling?: string } | null | undefined;
+/**
+ * De geverifieerde HSV-tekst van één vers (‘Mattheüs 11:3’) of van een gedeelte binnen één hoofdstuk
+ * (‘Mattheüs 11:2-6’). Een gedeelte alleen als élk vers geverifieerd is; dan met versnummers (superscript).
+ */
+export function geverifieerd(ref: string): string | null {
+  const k = sleutel(ref);
+  if (HSV[k]) return HSV[k];
+  const m = /^(.+ \d+):(\d+)\s*[-–]\s*(\d+)$/.exec(k);
+  if (!m) return null;
+  const [, boekHfd, van, tot] = m;
+  if (+tot <= +van || +tot - +van > 40) return null;
+  const delen: string[] = [];
+  for (let v = +van; v <= +tot; v++) {
+    const t = HSV[`${boekHfd}:${v}`];
+    if (!t) return null;
+    delen.push(`${versnummer(v)} ${t}`);
+  }
+  return delen.join(" ");
+}
+
+type Citaat = { ref?: string; tekst?: string; vertaling?: string; nadruk?: Citaat } | null | undefined;
 
 /**
  * Vervangt in door AI (of extern) gemaakte inhoud elk Bijbelcitaat door de geverifieerde HSV-tekst, of maakt het leeg.
@@ -50,6 +75,8 @@ export function zuiverCitaten(inhoud: Record<string, any>): string[] {
     }
   };
   zuiver(inhoud.kerntekst, "Kerntekst");
+  // Het vers dat binnen de kerntekst centraal staat (bijvoorbeeld de centrale vraag): zelfde regel.
+  if (inhoud.kerntekst?.nadruk) zuiver(inhoud.kerntekst.nadruk, "Kerntekst (centraal vers)");
   for (const n of ["jong", "oud"]) zuiver(inhoud.groepen?.kinderen?.[n]?.onthoudtekst, `Kinderen ${n === "jong" ? "4–7" : "8–11"}: onthoudtekst`);
   for (const [g, x] of Object.entries(inhoud.woensdag?.groepen ?? {})) zuiver((x as { tekst?: Citaat })?.tekst, `Woensdag (${g})`);
   // Tekst aanvullen: alleen houden als het een geverifieerd vers is en de tekst (zonder haken) daarmee overeenkomt.

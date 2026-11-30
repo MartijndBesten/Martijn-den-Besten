@@ -42,7 +42,7 @@
     }, function (e) { if (!/Log/.test(e.message)) { leeg(main); main.appendChild(melding("fout", e.message)); } });
   }
   document.getElementById("uitloggen").addEventListener("click", function () { post("/uitloggen").then(inloggen); });
-  var TABS = [["preken", "Preken"], ["inzendingen", "Inzendingen"], ["kleurplaten", "Kleurplaten"], ["reis", "Series en kerkelijk jaar"], ["instellingen", "Instellingen"], ["kosten", "AI-verbruik"], ["logboek", "Logboek"]];
+  var TABS = [["preken", "Preken"], ["inzendingen", "Inzendingen"], ["kleurplaten", "Kleurplaten"], ["stem", "Luisterstudio"], ["reis", "Series en kerkelijk jaar"], ["instellingen", "Instellingen"], ["kosten", "AI-verbruik"], ["logboek", "Logboek"]];
   function tekenTabs() {
     leeg(tabs);
     TABS.forEach(function (t) {
@@ -55,7 +55,7 @@
   function toon() {
     leeg(main);
     if (tab.indexOf("preek/") === 0) return preek(+tab.split("/")[1]);
-    ({ preken: preken, inzendingen: inzendingen, kleurplaten: kleurplaten, reis: reisBeheer, instellingen: instellingen, kosten: kosten, logboek: logboek }[tab] || preken)();
+    ({ preken: preken, inzendingen: inzendingen, kleurplaten: kleurplaten, stem: luisterstudio, reis: reisBeheer, instellingen: instellingen, kosten: kosten, logboek: logboek }[tab] || preken)();
   }
   function ververs() { return get("/overzicht").then(function (j) { data = j; tekenTabs(); }); }
 
@@ -83,10 +83,16 @@
     var datum = el("input", { type: "date", value: zondag });
     var dienst = el("select", {}, [["ochtend", "Ochtenddienst"], ["middag", "Middagdienst"], ["avond", "Avonddienst"], ["extra", "Andere dienst"]].map(function (x) { return el("option", { value: x[0], tekst: x[1] }); }));
     var titelIn = el("input", { type: "text", placeholder: "Voorlopig thema" }), schrift = el("input", { type: "text", placeholder: "bijv. 2 Petrus 3:3-13" }), predikant = el("input", { type: "text" });
+    var link = el("input", { type: "url", placeholder: "https://www.hervormdhouten.nl/…/2026-11-29-1500 (alleen preek).mp3", inputmode: "url" });
     var m = el("div");
-    var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Nieuwe preek" }), el("div", { klas: "rij" }, [veld("Datum (zondag)", datum), veld("Dienst", dienst), veld("Schriftgedeelte", schrift), veld("Predikant (optioneel)", predikant)]), veld("Voorlopig thema", titelIn), el("p", { klas: "hint", tekst: "Na het aanmaken voeg je de opname, het audiobestand, de transcriptie of je aantekeningen toe." }), el("button", { type: "button", klas: "knop", tekst: "Preek aanmaken", onclick: function () {
+    var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Nieuwe preek" }), el("div", { klas: "rij" }, [veld("Datum (zondag)", datum), veld("Dienst", dienst), veld("Schriftgedeelte", schrift), veld("Predikant (optioneel)", predikant)]), veld("Voorlopig thema", titelIn),
+      veld("Link naar de opname (MP3, optioneel)", link, "De snelste route: plak de link naar de MP3 ‘alleen preek’ van de kerkwebsite (Beluister diensten → rechtermuisknop op de preek → link kopiëren). Alles wordt dan automatisch uitgeschreven en uitgewerkt; jij doet daarna alleen de eindcontrole. Zonder link voeg je na het aanmaken een bestand of transcriptie toe."),
+      el("button", { type: "button", klas: "knop", tekst: "Preek aanmaken", onclick: function () {
       leeg(m);
-      post("/preek", { datum: datum.value, dienst: dienst.value, titel: titelIn.value, schrift: schrift.value, predikant: predikant.value }).then(function (j) { return ververs().then(function () { location.hash = "preek/" + j.id; }); }, function (e) { m.appendChild(melding("fout", e.message)); });
+      post("/preek", { datum: datum.value, dienst: dienst.value, titel: titelIn.value, schrift: schrift.value, predikant: predikant.value }).then(function (j) {
+        var start = link.value.trim() ? post("/preek/" + j.id + "/verwerk", { link: link.value.trim() }) : Promise.resolve();
+        return start.then(null, function (e) { alert("De preek is aangemaakt, maar automatisch verwerken lukte niet: " + e.message); }).then(ververs).then(function () { location.hash = "preek/" + j.id; });
+      }, function (e) { m.appendChild(melding("fout", e.message)); });
     } }), m]);
     return k;
   }
@@ -111,6 +117,7 @@
       kop.appendChild(platenMeld);
       kop.appendChild(statusKnoppen(p));
       main.appendChild(kop);
+      main.appendChild(verwerkKaart(p));
       if (p.inhoud && p.inhoud.thema) main.appendChild(controleKaart(p));
       main.appendChild(bronKaart(p));
       main.appendChild(generatieKaart(p));
@@ -854,7 +861,7 @@
     var i = data.instellingen, m = el("div");
     function schakel(k, tekst, uitleg) { var cb = el("input", { type: "checkbox", id: "s-" + k }); cb.checked = !!i[k]; cb.addEventListener("change", function () { opslaan({ [k]: cb.checked }); }); return el("div", {}, [el("label", { klas: "schakel", for: "s-" + k }, [cb, el("strong", { tekst: tekst })]), el("p", { klas: "hint", style: "margin:-4px 0 10px 32px", tekst: uitleg })]); }
     function opslaan(w) { leeg(m); put("/instellingen", w).then(function (j) { data.instellingen = j.instellingen; m.appendChild(melding("ok", "Opgeslagen.")); }, function (e) { m.appendChild(melding("fout", e.message)); }); }
-    var budget = el("input", { type: "number", value: String(i.ai_dagbudget), min: "0", max: "9000" }), perDag = el("input", { type: "number", value: String(i.ai_kleurplaat_per_dag), min: "0", max: "100" }), bewaar = el("input", { type: "number", value: String(i.bewaar_dagen), min: "7", max: "730" });
+    var budget = el("input", { type: "number", value: String(i.ai_dagbudget), min: "0", max: String(data.ai.plafond || 16000) }), tegoed = el("input", { type: "number", value: String(i.tegoed_maandbudget == null ? 3 : i.tegoed_maandbudget), min: "0", max: "25", step: "0.5" }), perDag = el("input", { type: "number", value: String(i.ai_kleurplaat_per_dag), min: "0", max: "100" }), bewaar = el("input", { type: "number", value: String(i.bewaar_dagen), min: "7", max: "730" });
     main.appendChild(el("section", { klas: "bh-kaart" }, [
       el("h2", { tekst: "Openbaarheid" }),
       schakel("openbaar", "Omgeving openbaar", "Uit = voorvertoning: alleen jij ziet de inhoud (ingelogd). Aan = iedereen ziet de gepubliceerde preken."),
@@ -865,8 +872,8 @@
     ]));
     main.appendChild(el("section", { klas: "bh-kaart" }, [
       el("h2", { tekst: "Limieten" }),
-      el("div", { klas: "rij" }, [veld("AI-dagbudget (neurons)", budget, "Gratis tegoed van het Cloudflare-account: 10.000 per dag, voor alle projecten samen. Plafond in de code: 9.000."), veld("AI-kleurplaten per dag", perDag), veld("Bewaartermijn goedgekeurde inzendingen (dagen)", bewaar)]),
-      el("button", { type: "button", klas: "knop", tekst: "Limieten opslaan", onclick: function () { opslaan({ ai_dagbudget: +budget.value, ai_kleurplaat_per_dag: +perDag.value, bewaar_dagen: +bewaar.value }); } }),
+      el("div", { klas: "rij" }, [veld("AI-dagbudget (neurons)", budget, "10.000 per dag zijn gratis (hele Cloudflare-account); daarboven $0,011 per 1.000. Plafond in de code: " + (data.ai.plafond || 16000) + " (hoogstens $0,066 per dag extra)."), veld("Tegoed per maand (dollar)", tegoed, "Voor de voorleesstem (AI Gateway-tegoed). Daarboven stopt het inspreken tot de volgende maand."), veld("AI-kleurplaten per dag", perDag), veld("Bewaartermijn goedgekeurde inzendingen (dagen)", bewaar)]),
+      el("button", { type: "button", klas: "knop", tekst: "Limieten opslaan", onclick: function () { opslaan({ ai_dagbudget: +budget.value, tegoed_maandbudget: +tegoed.value, ai_kleurplaat_per_dag: +perDag.value, bewaar_dagen: +bewaar.value }); } }),
     ]));
     // Voorvertoningscode: bekijken zonder beheerrechten (ook in de iOS-app), bijvoorbeeld voor de predikant of jezelf op de telefoon.
     var vm = el("div");
@@ -896,12 +903,142 @@
   function kosten() {
     var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "AI-verbruik" }), el("p", {}, ["Vandaag: ", el("strong", { tekst: data.ai.vandaag + " neurons" }), " (deze kerk) · " + data.ai.account_vandaag + " voor alle kerken · dagbudget " + data.ai.dagbudget + " · plafond " + data.ai.plafond + (data.ai.gekoppeld ? "" : " · Workers AI is niet gekoppeld")]), el("p", { klas: "hint", tekst: "Schattingen op basis van de tarieven van Cloudflare. Binnen 10.000 neurons per dag (hele account) kost het niets; het plafond voorkomt dat dit wordt overschreden." })]);
     get("/ai").then(function (j) {
-      var t = el("table", { klas: "bh-tabel" }, [el("thead", {}, [el("tr", {}, ["Dag", "Soort", "Aanroepen", "Neurons", "Mislukt"].map(function (x) { return el("th", { tekst: x }); }))]), el("tbody", {}, j.verbruik.map(function (r) { return el("tr", {}, [r.dag, r.soort, String(r.aantal), String(r.neurons), String(r.mislukt)].map(function (x) { return el("td", { tekst: x }); })); }))]);
+      if (j.tegoed) k.appendChild(el("p", {}, ["Tegoed (voorleesstem) deze maand: ", el("strong", { tekst: "$" + j.tegoed.deze_maand.toFixed(2) }), " van $" + Number(j.tegoed.maandbudget).toFixed(2) + " per maand."]));
+      var t = el("table", { klas: "bh-tabel" }, [el("thead", {}, [el("tr", {}, ["Dag", "Soort", "Aanroepen", "Neurons", "Dollar", "Mislukt"].map(function (x) { return el("th", { tekst: x }); }))]), el("tbody", {}, j.verbruik.map(function (r) { return el("tr", {}, [r.dag, r.soort, String(r.aantal), String(r.neurons), r.dollar ? "$" + Number(r.dollar).toFixed(3) : "", String(r.mislukt)].map(function (x) { return el("td", { tekst: x }); })); }))]);
       k.appendChild(j.verbruik.length ? t : el("p", { tekst: "Nog geen AI-gebruik." }));
       k.appendChild(el("p", { klas: "hint", tekst: "Tarief boven het gratis tegoed: " + j.tarief + "." }));
     });
     main.appendChild(k);
   }
+  // ---------- automatisch verwerken (worker/gemeente/verwerking.ts, docs/gemeente/automatisering.md) ----------
+  var STAPNAAM = { transcriptie: "Opname uitschrijven", uitwerking: "Uitwerking schrijven (vijf delen)", platen: "Platen en kleurplaten tekenen", voorlezen: "Voorlezen inspreken", klaar: "Klaar voor jouw eindcontrole" };
+  function duur(s) { s = Math.max(0, Math.round(s)); return s < 90 ? s + " s" : Math.round(s / 60) + " min"; }
+  function verwerkKaart(p) {
+    var k = el("section", { klas: "bh-kaart", id: "verwerking" }, [el("h2", { tekst: "Automatisch verwerken" })]);
+    var vak = el("div", { "aria-live": "polite" }), timer = null;
+    k.appendChild(vak);
+    function volg() { clearTimeout(timer); timer = setTimeout(function () { if (!document.body.contains(k)) return; get("/preek/" + p.id + "/verwerking").then(function (j) { var v = j.verwerking; if (v && v.status === "klaar") return preekOpnieuw(p.id); teken(v); }, function () { volg(); }); }, 20000); }
+    function meldingen(v) {
+      if (!v || !v.meldingen || !v.meldingen.length) return null;
+      var d = el("details", {}, [el("summary", { tekst: "Verloop (" + v.meldingen.length + ")" }), el("ul", {}, v.meldingen.slice().reverse().map(function (x) { return el("li", {}, [el("span", { klas: "hint", tekst: tijd(x.tijd) + " · " }), x.tekst]); }))]);
+      return d;
+    }
+    function start(extra) {
+      leeg(vak); vak.appendChild(el("p", { klas: "laden", tekst: "Starten…" }));
+      post("/preek/" + p.id + "/verwerk", extra).then(function (j) { teken(j.verwerking); }, function (e) { teken(null, e.message); });
+    }
+    function teken(v, fout) {
+      leeg(vak);
+      var loopt = v && (v.status === "bezig" || v.status === "wacht");
+      if (loopt) {
+        var ol = el("ol", { klas: "verwerk-stappen" });
+        ["transcriptie", "uitwerking", "platen", "voorlezen", "klaar"].forEach(function (s) {
+          var t = v.tijden && v.tijden[s], nu = v.stap === s;
+          if (!t && !nu && s === "transcriptie") return;
+          ol.appendChild(el("li", { klas: t && t.tot ? "klaar" : nu ? "nu" : "" }, [STAPNAAM[s], t && t.tot ? " ✓ " + duur(t.tot - t.van) : nu ? (s === "transcriptie" && v.audio ? " … " + v.audio.klaar + "%" : " …") : ""]));
+        });
+        vak.appendChild(ol);
+        if (v.wacht_tot) vak.appendChild(melding("let", "Het AI-dagbudget van vandaag is op. De verwerking gaat vanzelf verder op " + tijd(v.wacht_tot) + "."));
+        vak.appendChild(el("p", { klas: "hint", tekst: "Dit loopt op de server door; je kunt dit scherm sluiten. Er wordt niets gepubliceerd: als het klaar is, staat alles hieronder klaar voor jouw controle." }));
+        vak.appendChild(el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Stoppen", onclick: function () { post("/preek/" + p.id + "/stopverwerking").then(function (j) { teken(j.verwerking); }); } }));
+        vak.appendChild(meldingen(v) || el("span"));
+        volg();
+        return;
+      }
+      if (fout) vak.appendChild(melding("fout", fout));
+      if (v && v.status === "klaar") {
+        var totaal = v.tijden && v.tijden.klaar ? v.tijden.klaar.tot - v.gestart : 0;
+        vak.appendChild(melding("ok", "Automatisch verwerkt in " + duur(totaal) + ". Nu jouw eindcontrole: lees de uitwerking na, bekijk de platen, luister het voorlezen, vink de controlelijst af en publiceer.", (v.mislukt || []).map(function (x) { return "Niet gelukt: " + x + " (opnieuw tekenen in het prentenboek hieronder)"; })));
+        var sc = v.stemcontrole || {}, keys = Object.keys(sc);
+        if (keys.length) vak.appendChild(melding("let", "Luister na: deze woorden hoorde de controle niet terug in het voorlezen.", keys.map(function (x) { return x + ": " + sc[x].join(", "); })));
+      } else if (v && v.status === "fout") vak.appendChild(melding("fout", "De vorige verwerking is gestopt. Zie het verloop; je kunt opnieuw starten (wat klaar was, blijft bewaard)."));
+      else if (v && v.status === "gestopt") vak.appendChild(melding("let", "De vorige verwerking is gestopt."));
+      var link = el("input", { type: "url", placeholder: "https://… .mp3", inputmode: "url" }), van = el("input", { type: "number", min: "0", step: "1", placeholder: "min" }), tot = el("input", { type: "number", min: "0", step: "1", placeholder: "min" });
+      var yt = el("input", { type: "url", placeholder: "https://www.youtube.com/watch?v=…", value: (p.bron && p.bron.youtube) || "" });
+      vak.appendChild(el("p", { klas: "hint", tekst: "Eén keer plakken, de rest gaat vanzelf: uitschrijven, de uitwerking voor alle groepen, het prentenboek met platen, kleurplaten, het woensdagmoment en het voorlezen. Daarna controleer jij alles en publiceer je. Reken op ongeveer een uur verwerking; jouw werk is de eindcontrole." }));
+      vak.appendChild(el("div", { klas: "rij" }, [veld("Link naar de MP3", link, "Bij voorkeur de MP3 ‘alleen preek’ van de kerkwebsite. Een YouTube-link kan niet worden uitgeschreven (dat verbieden de voorwaarden van YouTube)."), veld("Preek begint bij (minuut)", van, "Alleen bij een opname van de hele dienst."), veld("en eindigt bij (minuut)", tot)]));
+      vak.appendChild(veld("YouTube-link van de dienst (optioneel, om terug te kijken)", yt));
+      var acties = el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop", tekst: "Verwerk de opname automatisch", onclick: function () { if (!link.value.trim()) { link.focus(); return; } start({ link: link.value.trim(), van: +van.value || undefined, tot: +tot.value || undefined, youtube: yt.value.trim() || undefined }); } })]);
+      if (p.bron && p.bron.tekst && p.bron.tekst.length >= 400) acties.appendChild(el("button", { type: "button", klas: "knop knop-zacht", tekst: "Verwerk met de transcriptie die er al is", onclick: function () { if (!p.inhoud || !p.inhoud.thema || confirm("Er is al een uitwerking. Een nieuwe automatische uitwerking komt als nieuwe versie (de oude blijft in de versiegeschiedenis). Doorgaan?")) start({ youtube: yt.value.trim() || undefined }); } }));
+      if (p.inhoud && p.inhoud.groepen && p.inhoud.groepen.kinderen) {
+        acties.appendChild(el("button", { type: "button", klas: "knop knop-zacht", tekst: "Alleen ontbrekende platen en voorlezen", onclick: function () { start({ stap: "platen" }); } }));
+        acties.appendChild(el("button", { type: "button", klas: "knop knop-zacht", tekst: "Alleen voorlezen", onclick: function () { start({ stap: "voorlezen" }); } }));
+      }
+      vak.appendChild(acties);
+      if (v) vak.appendChild(meldingen(v) || el("span"));
+    }
+    get("/preek/" + p.id + "/verwerking").then(function (j) { teken(j.verwerking); }, function (e) { teken(null, e.message); });
+    return k;
+  }
+
+  // ---------- Luisterstudio: proeffragmenten van de stemmen beluisteren en er één kiezen (worker/gemeente/stem.ts) ----------
+  function luisterstudio() {
+    var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Luisterstudio: kies de voorleesstem" })]);
+    main.appendChild(k);
+    var m = el("div", { "aria-live": "polite" });
+    function geld(x) { return "$" + Number(x || 0).toFixed(2); }
+    get("/stem").then(function (j) {
+      var proeven = j.proeven || {}, gekozen = j.gekozen;
+      var werkt = j.kandidaten.filter(function (c) { return proeven[c.sleutel] && proeven[c.sleutel].id; });
+      var kost = j.kosten["elevenlabs/eleven-multilingual-v2"] || {};
+      k.appendChild(el("p", { tekst: "Alle stemmen lezen hetzelfde stuk voor: vier bladzijden uit het prentenboek van 29 november (middagdienst) en een zin met moeilijke namen. Luister op je telefoon, met en zonder oortjes, en kies de stem die je kinderen wilt laten horen. Niets wordt openbaar tot je kiest én een preek publiceert." }));
+      k.appendChild(el("p", { klas: "hint", tekst: "Kosten (ElevenLabs via Cloudflare, betaald uit het AI Gateway-tegoed): ±" + geld(kost.fragment) + " per luisterfragment, ±" + geld(kost.prentenboek) + " per prentenboek, ±" + geld(kost.maand) + " per maand bij elke week twee prentenboeken. Tegoed gebruikt deze maand: " + geld(j.tegoed.deze_maand) + " van " + geld(j.tegoed.maandbudget) + " (instelbaar bij Instellingen)." }));
+      k.appendChild(el("details", {}, [el("summary", { tekst: "Waar laad ik het tegoed?" }), el("ol", {}, [
+        el("li", { tekst: "Log in op dash.cloudflare.com (het account waar bijbelreis.nl op draait)." }),
+        el("li", { tekst: "Ga naar AI → AI Gateway. Rechtsboven staat de kaart ‘Credits Available’: klik op Manage." }),
+        el("li", { tekst: "Nog geen betaalkaart? Voeg bij Billing een creditcard of debitcard toe (geen prepaidkaart, PayPal of Apple Pay)." }),
+        el("li", { tekst: "Kies Top-up credits, vul 10 dollar in en bevestig. Cloudflare rekent 5% toeslag: je betaalt $10,50." }),
+        el("li", { tekst: "Laat ‘auto top-up’ uit. Kom terug en klik hieronder op ‘Maak de luisterfragmenten’." }),
+      ])]));
+      var maak = el("button", { type: "button", klas: "knop", tekst: werkt.length ? "Maak ontbrekende fragmenten" : "Maak de luisterfragmenten", onclick: function () {
+        maak.disabled = true; leeg(m);
+        var nodig = 5, klaar = werkt.length, rij = j.kandidaten.filter(function (c) { return !(proeven[c.sleutel] && proeven[c.sleutel].id); });
+        (function volgende() {
+          if (klaar >= nodig || !rij.length) { maak.disabled = false; return luisterstudioOpnieuw(); }
+          var c = rij.shift();
+          leeg(m); m.appendChild(melding("let", "Fragment maken: " + c.naam + "… (" + klaar + " van " + nodig + " klaar)"));
+          post("/stem/proef", { sleutel: c.sleutel }).then(function (r) { if (r.proef && r.proef.id) klaar++; volgende(); }, function (e) { maak.disabled = false; leeg(m); m.appendChild(melding("fout", e.message)); });
+        })();
+      } });
+      var apparaat = el("button", { type: "button", klas: "knop knop-zacht", tekst: "Ter vergelijking: stem van dit apparaat", onclick: function () {
+        if (GM.voorlees && GM.voorlees.lezer) { var l = GM.voorlees.lezer([j.fragment], { tempo: 0.88 }); if (l) l.start(); else alert("Dit apparaat heeft geen voorleesstem."); }
+      } });
+      k.appendChild(el("div", { klas: "acties" }, [maak, apparaat]));
+      k.appendChild(m);
+      k.appendChild(el("p", {}, ["Gekozen: ", el("strong", { tekst: gekozen ? gekozen.naam : "nog geen (de site gebruikt de stem van het apparaat)" })]));
+      var lijst = el("div", { klas: "stem-lijst" });
+      j.kandidaten.forEach(function (c) {
+        var pr = proeven[c.sleutel];
+        var kaart = el("article", { klas: "stem-kaart" + (gekozen && gekozen.sleutel === c.sleutel ? " gekozen" : "") }, [
+          el("h3", { tekst: c.naam + (gekozen && gekozen.sleutel === c.sleutel ? " ✓" : "") }),
+          el("p", { klas: "hint", tekst: c.omschrijving }),
+        ]);
+        if (pr && pr.id) {
+          kaart.appendChild(el("audio", { controls: true, preload: "none", src: PUB + "/media/" + pr.id, style: "width:100%" }));
+          kaart.appendChild(el("p", { klas: "hint", tekst: (pr.seconden ? pr.seconden + " seconden · " : "") + geld(pr.dollar) + (pr.herkend != null ? " · controle: " + Math.round(pr.herkend * 100) + "% van de woorden teruggehoord" : "") }));
+          if (pr.gemist && pr.gemist.length) kaart.appendChild(el("p", { klas: "hint", tekst: "Niet teruggehoord (luister of dit goed klinkt): " + pr.gemist.join(", ") }));
+          kaart.appendChild(el("div", { klas: "acties" }, [
+            el("button", { type: "button", klas: "knop knop-klein", tekst: gekozen && gekozen.sleutel === c.sleutel ? "Gekozen" : "Kies deze stem", disabled: !!(gekozen && gekozen.sleutel === c.sleutel), onclick: function () { post("/stem/kies", { sleutel: c.sleutel }).then(luisterstudioOpnieuw, function (e) { alert(e.message); }); } }),
+          ]));
+        } else if (pr && pr.fout) kaart.appendChild(melding("let", pr.fout));
+        else kaart.appendChild(el("p", { klas: "hint", tekst: "Nog geen fragment." }));
+        lijst.appendChild(kaart);
+      });
+      k.appendChild(lijst);
+      if (gekozen) k.appendChild(el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Geen stem: terug naar de stem van het apparaat", onclick: function () { post("/stem/kies", { sleutel: null }).then(luisterstudioOpnieuw); } }));
+      // Uitspraakwoordenboek
+      var ta = el("textarea", { rows: "6", placeholder: "Mattheüs = Matteüs\nJesaja = Jesaja" });
+      ta.value = (j.uitspraak || []).map(function (r) { return r.van + " = " + r.naar; }).join("\n");
+      var um = el("div");
+      main.appendChild(el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Uitspraak" }), el("p", { klas: "hint", tekst: "Klinkt een naam niet goed? Schrijf hem hier zoals hij moet klinken (één per regel: woord = uitspraak). Dit geldt alleen voor de stem, niet voor de tekst op de site. Bijbelverwijzingen (Mattheüs 11:3) en ‘HSV’ worden al vanzelf uitgesproken." }), veld("Uitspraakwoordenboek", ta),
+        el("button", { type: "button", klas: "knop knop-klein", tekst: "Opslaan", onclick: function () {
+          var regels = ta.value.split("\n").map(function (r) { var d = r.split("="); return { van: (d[0] || "").trim(), naar: d.slice(1).join("=").trim() }; }).filter(function (r) { return r.van && r.naar; });
+          leeg(um); post("/stem/uitspraak", { regels: regels }).then(function (r) { um.appendChild(melding("ok", r.uitspraak.length + " regels opgeslagen. Maak een fragment opnieuw om het te horen.")); }, function (e) { um.appendChild(melding("fout", e.message)); });
+        } }), um]));
+    }, function (e) { k.appendChild(melding("fout", e.message)); });
+  }
+  function luisterstudioOpnieuw() { leeg(main); luisterstudio(); }
+
   function logboek() {
     var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Logboek" })]);
     get("/logboek").then(function (j) { k.appendChild(el("table", { klas: "bh-tabel" }, [el("tbody", {}, j.logboek.map(function (r) { return el("tr", {}, [el("td", { tekst: tijd(r.tijd) }), el("td", { tekst: r.actie }), el("td", { tekst: r.detail })]); }))])); });

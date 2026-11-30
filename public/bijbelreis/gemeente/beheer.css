@@ -99,3 +99,18 @@ body.beheer { background: #f3f1ec; }
 .bh-deel audio { display: block; margin: 8px 0 12px; }
 .bh-deel .veld input { max-width: 9em; }
 .bh-deel .veld .knop { margin-top: 6px; }
+
+/* Automatisch verwerken: de stappen met hun voortgang. */
+.verwerk-stappen { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; gap: 6px; }
+.verwerk-stappen li { padding: 8px 12px; border-radius: 10px; background: #f6f4ee; color: var(--inkt-3); }
+.verwerk-stappen li.nu { background: var(--accent); color: #fff; font-weight: 600; }
+.verwerk-stappen li.klaar { color: var(--inkt); }
+#verwerking details { margin-top: 10px; }
+#verwerking details li { margin: 4px 0; }
+
+/* Luisterstudio: één kaart per stem. */
+.stem-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; }
+.stem-kaart { border: 1px solid var(--lijn); border-radius: 12px; padding: 14px; background: #fff; }
+.stem-kaart h3 { font-family: var(--sans); font-size: 1.05rem; margin: 0 0 4px; }
+.stem-kaart.gekozen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.stem-kaart audio { margin: 8px 0; }

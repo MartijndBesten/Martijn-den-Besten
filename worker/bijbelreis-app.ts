@@ -4,6 +4,7 @@ import { bijbelreisPagina, BIJBELREIS_TALEN, BIJBELREIS_GEMEENTEN } from "../sha
 import { meldBezoek, type BezoekEnv } from "./bezoek";
 import { meldAanvraag, type AanvraagEnv, type Diensten } from "./aanvraag";
 import { behandelGemeente, ruimGemeenteOp } from "./gemeente/api";
+import { verwerkWachtrij } from "./gemeente/verwerking";
 import { haalKerk, type GmEnv } from "./gemeente/basis";
 
 export type Bestanden = Record<string, [type: string, etag: string, base64: string]>;
@@ -272,9 +273,12 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
       if (/^\/bijbelreis-sw(-[a-z]{2})?\.js$/.test(path) && FILES[path]) return serve(request, path, path);
       return text(request, path, NIET_GEVONDEN, "text/html; charset=utf-8", 404);
     },
-    // Dagelijks opruimen van de gemeenteomgeving (verlopen inzendingen, sessies, tellers).
-    async scheduled(_event, env, ctx) {
-      ctx.waitUntil(ruimGemeenteOp(env ?? {}, Math.floor(Date.now() / 1000)));
+    // Cron: dagelijks opruimen van de gemeenteomgeving (verlopen inzendingen, sessies, tellers) en elke twee minuten de
+    // automatische preekverwerking een stuk verder brengen (worker/gemeente/verwerking.ts).
+    async scheduled(event, env, ctx) {
+      const nu = () => Math.floor(Date.now() / 1000);
+      if (event.cron === "23 2 * * *") ctx.waitUntil(ruimGemeenteOp(env ?? {}, nu()));
+      else ctx.waitUntil(verwerkWachtrij(env ?? {}, nu));
     },
   };
 }

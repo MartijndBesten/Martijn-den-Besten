@@ -3,7 +3,7 @@
 
 export type GmEnv = {
   GDB?: D1Database;
-  AI?: { run: (model: string, input: unknown) => Promise<unknown> };
+  AI?: { run: (model: string, input: unknown, options?: unknown) => Promise<unknown> };
   HASH_SECRET?: string;
 };
 
@@ -20,10 +20,22 @@ export type Instellingen = {
   prikbord_open: boolean; // false = het prikbord is (nog) niet openbaar; inzenden en modereren werken wel
   inzenden_open: boolean; // ouders kunnen inzenden (ook als het prikbord zelf nog dicht is)
   ai_kleurplaat: boolean; // kleurplaat laten tekenen door Workers AI (anders alleen de eigen tekenset)
-  ai_dagbudget: number; // maximaal geschatte neurons per UTC-dag voor deze kerk (gratis tegoed: 10.000 per account)
+  ai_dagbudget: number; // maximaal geschatte neurons per UTC-dag voor deze kerk (gratis 10.000 per account; daarboven $0,011 per 1.000)
   ai_kleurplaat_per_dag: number; // maximaal aantal nieuwe AI-kleurplaten per dag (alle bezoekers samen)
   bewaar_dagen: number; // goedgekeurde inzendingen blijven zo lang staan
   voorbeeld_hash?: string; // SHA-256 van de voorvertoningscode (lezen zonder beheerrechten); nooit openbaar
+  // Diensten die met tegoed van AI Gateway worden betaald (voorleesstem, eventueel een externe schrijver): hoogstens
+  // zoveel dollar per kalendermaand (alle onderdelen samen). Besluit Martijn 30-11-2026: starttegoed 10 dollar.
+  tegoed_maandbudget: number;
+  // De gekozen voorleesstem (beheer → Luisterstudio). Zonder keuze: de stem van het apparaat.
+  voorleesstem?: { sleutel: string; naam: string; voice_id: string; model: string } | null;
+  // Uitspraakwoordenboek voor de voorleesstem: woorden die anders moeten klinken (‘van’ → ‘naar’).
+  uitspraak?: { van: string; naar: string }[];
+  // Wie schrijft de uitwerking in de automatische verwerking: Workers AI (neurons, binnen het dagbudget) of Claude via
+  // AI Gateway (tegoed; alleen na akkoord van Martijn op de kosten).
+  schrijver?: "workers-ai" | "claude";
+  // Welk Workers AI-model de uitwerking schrijft (alleen modellen die in neurons rekenen; zie ai.ts → TEKSTMODELLEN).
+  schrijfmodel?: string;
 };
 
 export const STANDAARD: Instellingen = {
@@ -31,7 +43,8 @@ export const STANDAARD: Instellingen = {
   prikbord_open: false,
   inzenden_open: true,
   ai_kleurplaat: false,
-  ai_dagbudget: 8000,
+  ai_dagbudget: 15000,
+  tegoed_maandbudget: 3,
   ai_kleurplaat_per_dag: 25,
   bewaar_dagen: 365,
 };

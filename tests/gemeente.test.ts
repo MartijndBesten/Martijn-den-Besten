@@ -7,7 +7,7 @@ import { behandelGemeente } from "../worker/gemeente/api";
 import { maakSleutelHash } from "../worker/gemeente/basis";
 import { schoonJpeg, heeftMetadata, beeldMaat } from "../worker/gemeente/beeld";
 import { controleerVariant, heelBeeld, webpMaat } from "../worker/gemeente/platen";
-import { reserveer, boek, BudgetOp } from "../worker/gemeente/ai";
+import { reserveer, boek, BudgetOp, ACCOUNT_PLAFOND } from "../worker/gemeente/ai";
 import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing, zuiverTaal } from "../worker/gemeente/inhoud";
 import { OPDRACHT } from "../worker/gemeente/opdracht";
 
@@ -42,7 +42,7 @@ function jpegMetExif(): Uint8Array {
 const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
 
 beforeEach(async () => {
-  env = { GDB: createD1(["migrations-gemeente/0001_gemeente.sql"]) as unknown as D1Database, HASH_SECRET: "test" };
+  env = { GDB: createD1(["migrations-gemeente/0001_gemeente.sql", "migrations-gemeente/0002_verwerking.sql"]) as unknown as D1Database, HASH_SECRET: "test" };
   await env.GDB.prepare("UPDATE gm_kerk SET beheer_hash = ?1 WHERE slug = 'sionkerk'").bind(await maakSleutelHash(SLEUTEL)).run();
   cookie = "";
   nu = 1_796_000_000;
@@ -227,8 +227,10 @@ describe("gemeente: AI-dagbudget", () => {
     await reserveer(env.GDB, "sionkerk", 1000, 900, nu);
     await boek(env.GDB, "sionkerk", "generatie", "m", 900, true, "", nu);
     await expect(reserveer(env.GDB, "sionkerk", 1000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
-    await boek(env.GDB, "andere", "generatie", "m", 8000, true, "", nu);
-    await expect(reserveer(env.GDB, "derde", 9000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
+    // Accountplafond (besluit 30-11-2026: 16.000): alle kerken samen.
+    await boek(env.GDB, "andere", "generatie", "m", ACCOUNT_PLAFOND - 1000, true, "", nu);
+    await expect(reserveer(env.GDB, "derde", 15000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
+    expect(ACCOUNT_PLAFOND).toBe(16000);
   });
 
   it("kleurplaat met AI staat standaard uit", async () => {
