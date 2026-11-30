@@ -117,7 +117,7 @@ p { margin: 0 0 1em; }
 .held .ondertitel { font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); color: var(--hero-sub); max-width: 34ch; margin-bottom: 26px; }
 .held-beeld { position: relative; border-radius: 28px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.12); aspect-ratio: 4 / 3; }
 .held-beeld svg { display: block; width: 100%; height: 100%; }
-.held-kaarsen { position: absolute; left: 18px; bottom: 16px; background: rgba(16, 12, 30, 0.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 0.88rem; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); }
+.held-kaarsen { position: absolute; right: 14px; top: 14px; background: rgba(16, 12, 30, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 0.88rem; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); }
 .kaarsrij { display: flex; gap: 6px; align-items: flex-end; height: 34px; }
 .kaarsrij span { width: 8px; height: 22px; background: #efe6f5; border-radius: 2px; position: relative; }
 .kaarsrij span.aan::before { content: ""; position: absolute; left: 50%; top: -11px; width: 8px; height: 11px; transform: translateX(-50%); background: radial-gradient(circle at 50% 70%, #fff6d0 0 30%, #f0c058 31% 70%, transparent 71%); border-radius: 50% 50% 45% 45%; animation: vlam 2.4s ease-in-out infinite; }
@@ -429,6 +429,9 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 @media (max-width: 900px) {
   .held-binnen { grid-template-columns: 1fr; padding-top: 28px; padding-bottom: 36px; gap: 24px; }
   .held-beeld { aspect-ratio: 16 / 10; }
+  .held-kaarsen { right: 10px; top: 10px; padding: 7px 11px; gap: 8px; font-size: 0.78rem; border-radius: 12px; }
+  .held-kaarsen .kaarsrij { height: 26px; gap: 4px; }
+  .held-kaarsen .kaarsrij span { width: 6px; height: 16px; }
   .kp-opbouw { grid-template-columns: 1fr; }
   .wz-wrap { grid-template-columns: 1fr; }
 }
