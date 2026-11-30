@@ -11,7 +11,7 @@
 
   function vraag(methode, pad, body) {
     return fetch(API + pad, { method: methode, credentials: "same-origin", headers: Object.assign({ "X-Bijbelreis": "beheer" }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, melding: "Onverwacht antwoord (" + r.status + ")" }; }).then(function (j) { if (r.status === 401 && pad !== "/inloggen") { inloggen(); throw new Error("Log opnieuw in."); } if (!r.ok) throw Object.assign(new Error(j.melding || "Fout"), { data: j }); return j; }); });
+      .then(function (r) { return r.json().catch(function () { return { ok: false, melding: "Onverwacht antwoord (" + r.status + ")" }; }).then(function (j) { if (r.status === 401 && pad !== "/inloggen") { inloggen(); throw new Error("Log opnieuw in."); } if (!r.ok) throw Object.assign(new Error(j.melding || "Fout"), { data: j, status: r.status }); return j; }); });
   }
   var get = function (p) { return vraag("GET", p); }, post = function (p, b) { return vraag("POST", p, b || {}); }, put = function (p, b) { return vraag("PUT", p, b); };
   function leeg(e) { while (e.firstChild) e.removeChild(e.firstChild); }
@@ -435,45 +435,40 @@
     ]);
   }
 
-  // Audio → 16 kHz mono → stukken van 60 s WAV → Workers AI (whisper)
+  // Een opname uitschrijven: audio → 16 kHz mono → stukken van een minuut → Workers AI (whisper). Het omzetten, het
+  // lezen van een lange MP3 in delen, opnieuw proberen en hervatten staan in uitschrijven.js (GM.uitschrijven).
   function transcribeerBestand(file, ta, voortgang, m) {
     leeg(m);
-    var Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx || !window.OfflineAudioContext) { m.appendChild(melding("fout", "Deze browser kan geen audio omzetten. Gebruik Chrome, Edge of Safari op een computer.")); return; }
+    var taak = window.GM && GM.uitschrijven ? GM.uitschrijven(file, {
+      stuur: function (audio, seconden) { return post("/transcribeer", { audio: audio, seconden: seconden }).then(function (j) { return j.tekst; }); },
+      voortgang: function (s) {
+        voortgang.firstChild.style.width = Math.max(2, Math.round(s.deel * 100)) + "%";
+        leeg(m); m.appendChild(melding("let", "Uitschrijven: " + s.minuten + " minuut/minuten klaar" + (s.inDelen ? " (" + Math.round(s.deel * 100) + " % van het bestand gelezen)" : "") + ". Laat dit venster open."));
+      },
+    }) : null;
+    if (!taak || !taak.kan) { m.appendChild(melding("fout", "Deze browser kan geen audio omzetten. Gebruik Chrome, Edge of Safari op een computer.")); return; }
     voortgang.hidden = false; voortgang.firstChild.style.width = "2%";
     m.appendChild(melding("let", "Audio wordt voorbereid…"));
-    file.arrayBuffer().then(function (buf) { return new Ctx().decodeAudioData(buf); }).then(function (audio) {
-      var duur = audio.duration, sr = 16000, len = Math.ceil(duur * sr);
-      var off = new OfflineAudioContext(1, len, sr), bron = off.createBufferSource();
-      bron.buffer = audio; bron.connect(off.destination); bron.start();
-      return off.startRendering();
-    }).then(function (mono) {
-      var pcm = mono.getChannelData(0), sr = 16000, stuk = 60 * sr, n = Math.ceil(pcm.length / stuk), teksten = [], i = 0;
-      leeg(m); m.appendChild(melding("let", "Uitschrijven: " + n + " stuk(ken) van een minuut. Laat dit venster open."));
-      function volgende() {
-        if (i >= n) {
-          var tekst = teksten.join(" ").replace(/\s+/g, " ").trim();
-          ta.value = (ta.value ? ta.value + "\n\n" : "") + tekst;
-          leeg(m); m.appendChild(melding("ok", "Klaar: " + n + " minuut/minuten uitgeschreven. Controleer de tekst en klik op ‘Bron opslaan’."));
-          return;
-        }
-        var deel = pcm.subarray(i * stuk, Math.min(pcm.length, (i + 1) * stuk));
-        post("/transcribeer", { audio: wav(deel, sr), seconden: deel.length / sr }).then(function (j) {
-          teksten.push(j.tekst); i++; voortgang.firstChild.style.width = Math.round((i / n) * 100) + "%"; volgende();
-        }, function (e) { leeg(m); m.appendChild(melding("fout", "Gestopt bij minuut " + (i + 1) + ": " + e.message + (teksten.length ? " Wat al klaar was, staat in het tekstvak." : ""))); ta.value = (ta.value ? ta.value + "\n\n" : "") + teksten.join(" "); });
-      }
-      volgende();
-    }).catch(function (e) { leeg(m); m.appendChild(melding("fout", "Dit bestand kan niet worden gelezen (" + (e.message || e) + "). Probeer MP3, M4A of WAV.")); });
-  }
-  function wav(pcm, sr) {
-    var buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
-    function s(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
-    s(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); s(8, "WAVE"); s(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, pcm.length * 2, true);
-    for (var i = 0; i < pcm.length; i++) { var x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
-    var b = new Uint8Array(buf), str = "";
-    for (var j = 0; j < b.length; j += 0x8000) str += String.fromCharCode.apply(null, b.subarray(j, j + 0x8000));
-    return btoa(str);
+    var geplaatst = 0, eerste = true;
+    // Wat klaar is, gaat naar het tekstvak: bij een onderbreking is er niets kwijt. Na hervatten sluit de rest erop aan.
+    function plaats() {
+      var tekst = taak.teksten.slice(geplaatst).join(" ").replace(/\s+/g, " ").trim(); geplaatst = taak.teksten.length;
+      if (!tekst) return;
+      ta.value = (ta.value ? ta.value + (eerste ? "\n\n" : " ") : "") + tekst; eerste = false;
+    }
+    function ga() {
+      taak.ga().then(function () {
+        plaats(); voortgang.firstChild.style.width = "100%";
+        leeg(m); m.appendChild(melding("ok", "Klaar: " + taak.minuten + " minuut/minuten uitgeschreven. Controleer de tekst en klik op ‘Bron opslaan’."));
+      }, function (e) {
+        plaats(); leeg(m);
+        var gelezen = !taak.minuten && !/budget|inlog/i.test(e.message || "") && !e.status;
+        m.appendChild(melding("fout", gelezen ? "Dit bestand kan niet worden gelezen (" + (e.message || e) + "). Probeer MP3, M4A of WAV."
+          : "Gestopt bij minuut " + (taak.minuten + 1) + ": " + (e.message || e) + (taak.minuten ? " Wat al klaar was, staat in het tekstvak." : "")));
+        if (!gelezen) m.appendChild(el("p", {}, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Ga verder vanaf minuut " + (taak.minuten + 1), onclick: function () { leeg(m); m.appendChild(melding("let", "Verder met uitschrijven…")); ga(); } })]));
+      });
+    }
+    ga();
   }
 
   function generatieKaart(p) {
