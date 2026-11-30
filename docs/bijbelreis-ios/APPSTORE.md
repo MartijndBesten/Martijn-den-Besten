@@ -460,6 +460,13 @@ na openbaar zetten een extra beeld uit de simulator (workflow iOS-app) van de st
 
 ## 13. Publicatie via de API (29-11-2026, besluit Martijn: indienen en automatisch vrijgeven)
 
+**Live sinds 30-11-2026 22:28 UTC:** versie 1.0.0 (build 83) goedgekeurd en automatisch vrijgegeven. Verloop: ingediend
+29-11; WAITING_FOR_REVIEW (gecontroleerd 30-11 13:00, 16:05, 19:06 UTC); IN_REVIEW (22:03 UTC); READY_FOR_SALE
+(23:37 UTC). Openbaar gecontroleerd met de iTunes Search API (de statuscontrole doet dit nu zelf, kop ‘Openbaar in de
+App Store’): Nederland en België gevonden, ‘Bijbelreis’, 1.0.0, gratis, verkoper Martijn den Besten,
+https://apps.apple.com/nl/app/bijbelreis/id6835958573. De App Store-link op de website: commit 5d9c03c (patch
+`appstore-link.patch`). Versie 1.0.1: TestFlight-build gestart 30-11 23:40 UTC (run 46538685858).
+
 Martijn gaf op 29-11-2026 toestemming om in te dienen en **na goedkeuring automatisch te publiceren**. Daarmee vervallen
 ‘handmatig vrijgeven’ (§2, metadata) en de keuze ‘Nederland en België’: de app staat in **alle landen**, gratis.
 
