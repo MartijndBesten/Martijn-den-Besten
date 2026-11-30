@@ -94,3 +94,8 @@ body.beheer { background: #f3f1ec; }
 .controlepunt b { font-weight: 650; }
 #controle .acties select, #controle .acties input[type=text] { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--lijn-sterk, #bbb); padding: 0 10px; font: inherit; }
 #controle .acties input[type=text] { flex: 1 1 260px; }
+/* Het deel van een opname kiezen dat de preek is (begin en einde), vóór het uitschrijven. */
+.bh-deel { margin: 10px 0 14px; padding: 14px 16px; border: 1px solid var(--lijn); border-radius: 12px; background: var(--kaart, #fff); }
+.bh-deel audio { display: block; margin: 8px 0 12px; }
+.bh-deel .veld input { max-width: 9em; }
+.bh-deel .veld .knop { margin-top: 6px; }

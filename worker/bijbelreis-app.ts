@@ -192,6 +192,10 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
           if (!openbaar) h.set("X-Robots-Tag", "noindex, nofollow");
           // Het beheer mag de microfoon gebruiken (preek opnemen en uitschrijven); de rest van de site niet.
           if (isBeheer) h.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()");
+          // Het beheer speelt een gekozen opname af om het preekgedeelte aan te wijzen (een blob-adres van het eigen
+          // bestand); alleen daar mag dat.
+          const csp = isBeheer ? h.get("Content-Security-Policy") : null;
+          if (csp) h.set("Content-Security-Policy", csp.replace("media-src 'self'", "media-src 'self' blob:"));
           return new Response(r.body, { status: r.status, headers: h });
         }
       }

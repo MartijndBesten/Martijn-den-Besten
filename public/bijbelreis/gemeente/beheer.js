@@ -407,7 +407,46 @@
     var bestand = el("input", { type: "file", accept: "audio/*,video/mp4", id: "audioBestand" });
     var voortgang = el("div", { klas: "voortgang", hidden: true }, [el("i")]);
     var opnameKnop = el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "● Neem op met de microfoon" });
-    bestand.addEventListener("change", function () { if (bestand.files[0]) transcribeerBestand(bestand.files[0], ta, voortgang, m); });
+    // Een opname van de hele dienst: eerst kiezen welk deel de preek is (begin en einde), dan pas uitschrijven. Zo komen
+    // zang, afkondigingen en gebeden niet in de bron en blijft het dagbudget gespaard.
+    var deelVak = el("div");
+    function tijd(s) { s = Math.max(0, Math.round(s)); var u = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60; return (u ? u + ":" + (mi < 10 ? "0" : "") : "") + mi + ":" + (se < 10 ? "0" : "") + se; }
+    function seconden(v) { var d = String(v || "").trim().split(":").map(Number); if (!d.length || d.some(function (x) { return !(x >= 0); })) return NaN; return d.reduce(function (a, x) { return a * 60 + x; }, 0); }
+    function kiesDeel(file) {
+      leeg(deelVak); leeg(m); voortgang.hidden = true;
+      var url = URL.createObjectURL(file), speler = el("audio", { controls: true, preload: "metadata", src: url, style: "width:100%;max-width:560px" });
+      var van = el("input", { type: "text", inputmode: "numeric", placeholder: "0:00", size: 8 }), tot = el("input", { type: "text", inputmode: "numeric", placeholder: "einde", size: 8 });
+      var info = el("p", { klas: "hint", role: "status" });
+      var start = el("button", { type: "button", klas: "knop", tekst: "Schrijf dit deel uit" });
+      function keuze() { var d = speler.duration, a = seconden(van.value), b = seconden(tot.value); a = a >= 0 ? a : 0; b = b > 0 ? Math.min(b, d || b) : d; return { duur: d, van: a, tot: b, goed: d > 0 && b > a + 5 }; }
+      function werkBij() {
+        var k = keuze();
+        if (!(k.duur > 0)) { info.textContent = "De lengte van dit bestand is niet te lezen: het wordt in zijn geheel uitgeschreven."; start.disabled = false; return; }
+        var min = Math.ceil((k.tot - k.van) / 60), over = data.ai ? Math.max(0, data.ai.dagbudget - data.ai.vandaag) : null, nodig = Math.round(min * 47);
+        start.disabled = !k.goed;
+        info.textContent = !k.goed ? "Het einde moet na het begin liggen."
+          : "Gekozen: " + tijd(k.van) + " tot " + tijd(k.tot) + " (" + min + " minuten van de " + Math.ceil(k.duur / 60) + "). Uitschrijven kost ongeveer " + nodig + " neurons" + (over === null ? "." : "; vandaag is er nog " + over + " over." + (nodig > over ? " Dat is te weinig: kies een korter deel of ga morgen verder (wat klaar is, blijft bewaard zolang dit venster open is)." : ""))
+            + (min > 60 ? " Let op: dat is meer dan een uur. Een preek duurt meestal 30 tot 45 minuten." : "");
+      }
+      speler.addEventListener("loadedmetadata", werkBij); speler.addEventListener("error", werkBij);
+      van.addEventListener("input", werkBij); tot.addEventListener("input", werkBij);
+      start.addEventListener("click", function () {
+        var k = keuze(); try { speler.pause(); } catch (e) { /* speelde niet */ }
+        leeg(deelVak); URL.revokeObjectURL(url);
+        transcribeerBestand(file, ta, voortgang, m, k.duur > 0 ? { van: k.van, tot: k.tot, duur: k.duur } : null);
+      });
+      deelVak.appendChild(el("div", { klas: "bh-deel" }, [
+        el("p", {}, [el("b", { tekst: "Welk deel is de preek?" }), " Luister en zet het begin en het einde. Laat je de velden leeg, dan wordt de hele opname uitgeschreven."]),
+        speler,
+        el("div", { klas: "rij" }, [
+          el("div", { klas: "veld" }, [el("span", { klas: "lbl", tekst: "Begin van de preek" }), van, el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "De preek begint hier", onclick: function () { van.value = tijd(speler.currentTime); werkBij(); } })]),
+          el("div", { klas: "veld" }, [el("span", { klas: "lbl", tekst: "Einde van de preek" }), tot, el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "De preek eindigt hier", onclick: function () { tot.value = tijd(speler.currentTime); werkBij(); } })]),
+        ]),
+        info, el("div", { klas: "acties" }, [start]),
+      ]));
+      werkBij();
+    }
+    bestand.addEventListener("change", function () { if (bestand.files[0]) kiesDeel(bestand.files[0]); });
     var rec = null, stukken = [];
     opnameKnop.addEventListener("click", function () {
       if (rec) { rec.stop(); return; }
@@ -423,8 +462,8 @@
       el("h2", { tekst: "1. Bron van de preek" }),
       el("p", { klas: "hint", tekst: "De bron is nooit openbaar. Hij wordt alleen gebruikt om de uitwerking te maken en om te controleren wat de predikant echt heeft gezegd." }),
       el("div", { klas: "rij" }, [veld("Voorlopig thema", titelIn), veld("Schriftgedeelte", schrift), veld("Predikant", predikant), veld("Preekserie", serie)]),
-      el("div", { klas: "rij" }, [veld("Audiobestand uitschrijven", bestand, "MP3, M4A, WAV. Wordt in je browser in stukjes van een minuut omgezet en via Workers AI uitgeschreven (binnen het gratis dagbudget)."), el("div", { klas: "veld" }, [el("span", { klas: "lbl", tekst: "Of neem nu op" }), opnameKnop])]),
-      voortgang,
+      el("div", { klas: "rij" }, [veld("Audiobestand uitschrijven", bestand, "MP3, M4A, WAV, ook een opname van de hele dienst (bijvoorbeeld van kerkdienstgemist.nl): je kiest daarna welk deel de preek is. Wordt in je browser in stukjes van een minuut omgezet en via Workers AI uitgeschreven (binnen het gratis dagbudget)."), el("div", { klas: "veld" }, [el("span", { klas: "lbl", tekst: "Of neem nu op" }), opnameKnop])]),
+      deelVak, voortgang,
       veld("Soort bron", soort),
       veld("Transcriptie, preektekst of aantekeningen", ta, "Plak hier een bestaande transcriptie, of vul aan na het uitschrijven. Controleer vooral Bijbelnamen en verwijzingen."),
       veld("Link naar de preekopname (optioneel)", opname, "Alleen invullen als de kerk de opname openbaar deelt. Wordt dan bij Volwassenen getoond."),
@@ -437,9 +476,10 @@
 
   // Een opname uitschrijven: audio → 16 kHz mono → stukken van een minuut → Workers AI (whisper). Het omzetten, het
   // lezen van een lange MP3 in delen, opnieuw proberen en hervatten staan in uitschrijven.js (GM.uitschrijven).
-  function transcribeerBestand(file, ta, voortgang, m) {
+  function transcribeerBestand(file, ta, voortgang, m, deel) {
     leeg(m);
     var taak = window.GM && GM.uitschrijven ? GM.uitschrijven(file, {
+      van: deel ? deel.van : 0, tot: deel ? deel.tot : 0, duur: deel ? deel.duur : 0,
       stuur: function (audio, seconden) { return post("/transcribeer", { audio: audio, seconden: seconden }).then(function (j) { return j.tekst; }); },
       voortgang: function (s) {
         voortgang.firstChild.style.width = Math.max(2, Math.round(s.deel * 100)) + "%";
@@ -459,7 +499,7 @@
     function ga() {
       taak.ga().then(function () {
         plaats(); voortgang.firstChild.style.width = "100%";
-        leeg(m); m.appendChild(melding("ok", "Klaar: " + taak.minuten + " minuut/minuten uitgeschreven. Controleer de tekst en klik op ‘Bron opslaan’."));
+        leeg(m); m.appendChild(melding("ok", "Klaar: " + Math.max(1, Math.round(taak.seconden / 60)) + " minuut/minuten uitgeschreven. Controleer de tekst en klik op ‘Bron opslaan’."));
       }, function (e) {
         plaats(); leeg(m);
         var gelezen = !taak.minuten && !/budget|inlog/i.test(e.message || "") && !e.status;

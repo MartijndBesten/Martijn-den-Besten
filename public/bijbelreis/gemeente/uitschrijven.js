@@ -8,8 +8,12 @@
    - Een minuut die mislukt, wordt vanzelf nog twee keer geprobeerd. Lukt het dan nog niet (of is het dagbudget op), dan
      blijft alles wat klaar is bewaard en gaat `ga()` later verder waar het stopte: nooit opnieuw vanaf het begin.
 
+   - Alleen een deel uitschrijven (de preek uit een opname van de hele dienst): geef `van` en `tot` in seconden en
+     `duur` (de lengte van de hele opname). Bij een MP3 in delen wordt de plek in het bestand uit de tijd berekend
+     (een paar seconden marge; precies genoeg voor een begin en einde die met de hand zijn gekozen).
+
    Gebruik:  var taak = GM.uitschrijven(bestand, { stuur: function (wavBase64, seconden) { return belofteMetTekst; },
-                                                  voortgang: function (stand) { … } });
+                                                  voortgang: function (stand) { … }, van: 1260, tot: 3540, duur: 4980 });
              taak.ga().then(function (stand) { stand.teksten … }, function (fout) { taak.teksten … ; later: taak.ga() });
 */
 (function () {
@@ -36,12 +40,29 @@
     var isMp3 = /\.mp3$/i.test(file.name || "") || /audio\/(mpeg|mp3)/i.test(file.type || "");
     var deelGrootte = opt.deel || DEEL;
     var taak = {
-      kan: kan, teksten: [], minuten: 0, inDelen: isMp3 && file.size > deelGrootte * 1.5 && typeof file.slice === "function", bezig: false, klaar: false,
+      kan: kan, teksten: [], minuten: 0, seconden: 0, inDelen: isMp3 && file.size > deelGrootte * 1.5 && typeof file.slice === "function", bezig: false, klaar: false,
       gelezen: 0, // bytes van het bestand die al zijn omgezet (alleen bij lezen in delen)
     };
     var ctx = null, rij = new Float32Array(0), pos = 0, einde = false, heel = false;
+    // Een deel van de opname: van/tot in seconden. byteVan/byteTot: de plek in het bestand bij lezen in delen.
+    var van = opt.van > 0 ? +opt.van : 0, tot = opt.tot > 0 && (!opt.duur || opt.tot < opt.duur - 0.5) ? +opt.tot : 0;
+    var byteVan = 0, byteTot = file.size, plekBekend = !(van || tot);
 
-    function meld() { if (opt.voortgang) opt.voortgang({ minuten: taak.minuten, deel: taak.inDelen && !heel ? taak.gelezen / file.size : einde ? (rij.length ? pos / rij.length : 1) : 0, wachtend: Math.max(0, rij.length - pos) / SR, inDelen: taak.inDelen && !heel }); }
+    function meld() { if (opt.voortgang) opt.voortgang({ minuten: taak.minuten, deel: taak.inDelen && !heel ? Math.max(0, Math.min(1, (taak.gelezen - byteVan) / Math.max(1, byteTot - byteVan))) : einde ? (rij.length ? pos / rij.length : 1) : 0, wachtend: Math.max(0, rij.length - pos) / SR, inDelen: taak.inDelen && !heel }); }
+    // Waar in het bestand begint en eindigt het gekozen deel? Een MP3 heeft een vaste hoeveelheid bytes per seconde
+    // (na een eventuele ID3-kop met titel en hoesje); drie seconden marge aan beide kanten.
+    function zoekPlek() {
+      if (plekBekend) return Promise.resolve();
+      plekBekend = true;
+      if (!(opt.duur > 0)) { heel = true; return Promise.resolve(); } // zonder lengte geen plek: het hele bestand, daarna knippen
+      return lees(file.slice(0, 10)).then(function (buf) {
+        var b = new Uint8Array(buf), kop = b.length === 10 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33 ? 10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | (b[9] & 127)) : 0;
+        var perSec = (file.size - kop) / opt.duur;
+        byteVan = van ? Math.max(0, Math.floor(kop + (van - 3) * perSec)) : 0;
+        byteTot = tot ? Math.min(file.size, Math.ceil(kop + (tot + 3) * perSec)) : file.size;
+        taak.gelezen = byteVan;
+      });
+    }
     function lees(blob) {
       if (blob.arrayBuffer) return blob.arrayBuffer();
       return new Promise(function (ok, mis) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { mis(r.error); }; r.readAsArrayBuffer(blob); });
@@ -70,20 +91,23 @@
       var over = rij.length - pos;
       if (over >= STUK || (einde && over > SR / 2)) {
         var deel = rij.subarray(pos, pos + Math.min(STUK, over));
-        return stuurMinuut(deel, 1).then(function (t) { taak.teksten.push(String(t == null ? "" : t)); taak.minuten++; pos += deel.length; meld(); return verwerk(); });
+        return stuurMinuut(deel, 1).then(function (t) { taak.teksten.push(String(t == null ? "" : t)); taak.minuten++; taak.seconden += deel.length / SR; pos += deel.length; meld(); return verwerk(); });
       }
       return Promise.resolve();
     }
     function heleBestand() {
       // Het hele bestand in één keer. Wat al verstuurd is (bij terugval vanuit lezen in delen), wordt overgeslagen.
       heel = true;
-      return lees(file).then(naarMono).then(function (pcm) { rij = pcm; pos = Math.min(pcm.length, taak.minuten * STUK); einde = true; meld(); return verwerk(); });
+      return lees(file).then(naarMono).then(function (pcm) {
+        var a = Math.min(pcm.length, Math.floor(van * SR)), b = tot ? Math.min(pcm.length, Math.ceil(tot * SR)) : pcm.length;
+        rij = pcm.subarray(a, Math.max(a, b)); pos = Math.min(rij.length, taak.minuten * STUK); einde = true; meld(); return verwerk();
+      });
     }
     function volgendDeel() {
-      if (taak.gelezen >= file.size) { einde = true; return verwerk(); }
-      var tot = Math.min(file.size, taak.gelezen + deelGrootte);
-      return lees(file.slice(taak.gelezen, tot)).then(naarMono).then(
-        function (pcm) { rij = plak(rij.subarray(pos), pcm); pos = 0; taak.gelezen = tot; meld(); return verwerk().then(volgendDeel); },
+      if (taak.gelezen >= byteTot) { einde = true; return verwerk(); }
+      var totByte = Math.min(byteTot, taak.gelezen + deelGrootte);
+      return lees(file.slice(taak.gelezen, totByte)).then(naarMono).then(
+        function (pcm) { rij = plak(rij.subarray(pos), pcm); pos = 0; taak.gelezen = totByte; meld(); return verwerk().then(volgendDeel); },
         function () { return heleBestand(); }, // deze browser kan een los deel niet lezen
       );
     }
@@ -93,7 +117,7 @@
       if (taak.klaar) return Promise.resolve(taak);
       taak.bezig = true;
       // Hervatten: eerst wat nog klaarstaat, daarna verder lezen.
-      var stap = einde ? verwerk() : taak.inDelen && !heel ? verwerk().then(volgendDeel) : heleBestand();
+      var stap = einde ? verwerk() : zoekPlek().then(function () { return taak.inDelen && !heel ? verwerk().then(volgendDeel) : heleBestand(); });
       return stap.then(
         function () { taak.bezig = false; taak.klaar = true; meld(); if (ctx && ctx.close) { try { ctx.close(); } catch (e) { /* al dicht */ } } return taak; },
         function (e) { taak.bezig = false; throw e; },

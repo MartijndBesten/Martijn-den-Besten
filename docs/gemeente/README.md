@@ -44,8 +44,14 @@ af met een verantwoording (en, als het zo is, dat AI is gebruikt).
 ## Beheer: een preek toevoegen
 
 1. `bijbelreis.nl/sionkerk/beheer` → inloggen met de beheersleutel → **Nieuwe preek** (datum, dienst, Schriftgedeelte).
-2. **Bron**: plak een transcriptie of aantekeningen, of kies een audiobestand / neem op. Audio wordt in de browser naar
-   16 kHz mono omgezet, in stukken van 60 s via Workers AI uitgeschreven en in het tekstvak gezet. **Bron opslaan.**
+2. **Bron**: plak een transcriptie of aantekeningen, of kies een audiobestand / neem op. Een audiobestand mag de
+   opname van de hele dienst zijn (bijvoorbeeld de MP3 van kerkdienstgemist.nl): het beheer toont een speler en vraagt
+   **welk deel de preek is** (begin en einde, met de knoppen ‘De preek begint hier’ / ‘eindigt hier’ of als tijd), met
+   wat dat van het dagbudget kost. Alleen dat deel wordt naar 16 kHz mono omgezet en in stukken van 60 s via Workers AI
+   uitgeschreven. Een lange MP3 wordt in delen gelezen (geen vol geheugen); een minuut die mislukt, wordt vanzelf
+   opnieuw geprobeerd; is het dagbudget op, dan blijft wat klaar is in het tekstvak staan en gaat ‘Ga verder vanaf
+   minuut N’ verder waar het stopte (zolang het venster open is). Code: `public/bijbelreis/gemeente/uitschrijven.js`,
+   tests: `e2e/bijbelreis-uitschrijven.spec.ts`, `tests/gemeente-uitschrijven.test.ts`. **Bron opslaan.**
 3. **Uitwerking**: A. *Genereer met Workers AI*, of B. *Kopieer de opdracht* → plak in Claude/ChatGPT → plak het antwoord
    terug → *Antwoord inlezen*. Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
 4. **Controleren**: alle velden staan als formulier (of als JSON). Bekijk per groep met de knoppen *Bekijk: …* (je ziet als

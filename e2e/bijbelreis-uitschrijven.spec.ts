@@ -69,3 +69,20 @@ test("kan de browser een los deel niet lezen, dan valt hij terug op het hele bes
   expect(r.minuten).toBe(5);
   expect(Math.abs(r.totaal - 300)).toBeLessThan(2);
 });
+
+test("alleen het gekozen deel van de opname wordt uitgeschreven (de preek uit een hele dienst)", async ({ page }) => {
+  await page.setInputFiles("#f", { name: "dienst.mp3", mimeType: "", buffer: MP3 });
+  const r = await page.evaluate(async () => {
+    const GM = (window as unknown as { GM: { uitschrijven: (f: File, o: object) => { ga: () => Promise<unknown>; minuten: number; seconden: number; inDelen: boolean } } }).GM;
+    const file = (document.getElementById("f") as HTMLInputElement).files![0];
+    let totaal = 0;
+    const taak = GM.uitschrijven(file, { deel: 64 * 1024, van: 60, tot: 180, duur: 300, stuur: (_w: string, s: number) => { totaal += s; return Promise.resolve("x"); } });
+    await taak.ga();
+    return { inDelen: taak.inDelen, totaal, seconden: taak.seconden };
+  });
+  expect(r.inDelen).toBe(true);
+  // Twee minuten, met aan beide kanten een paar seconden marge (de plek in het bestand volgt uit de tijd).
+  expect(r.totaal).toBeGreaterThan(118);
+  expect(r.totaal).toBeLessThan(135);
+  expect(Math.abs(r.seconden - r.totaal)).toBeLessThan(0.01);
+});
