@@ -98,6 +98,25 @@ en een test die de hele voorkant (`public/bijbelreis`) op het woord controleert 
 - Misbruik: begrenzing per bezoeker met een HMAC van IP + dag (het IP-adres zelf wordt niet bewaard).
 - Het prikbord zelf staat **uit** tot de beheerder het opent (`prikbord_open`).
 
+## Startpagina: beweegt mee met de week (besluit Martijn, 30-11-2026)
+
+Geen ‘Begin bij deze zondag’ meer (op maandag onduidelijk). `public/bijbelreis/gemeente/weekbeeld.js` rekent uit de
+gepubliceerde preken, de datum (Europe/Amsterdam) en het kerkelijk jaar het beeld van de week uit; `home()` toont alleen
+wat er is. Geldt het hele kerkelijk jaar, op de website en in de app (zelfde code).
+
+- **Kerkelijke week**: zondag t/m zaterdag, genoemd naar die zondag, met datumbereik (‘Week van de eerste adventszondag’,
+  ‘29 november – 5 december’).
+- **Deze week**: gepubliceerde preken van die zondag t/m vandaag (ook een doordeweekse dienst: Kerst, Biddag,
+  Hemelvaartsdag); thema en Bijbelgedeelte staan direct in de kop. Standaardknop: **Ontdek de preek van deze week**.
+- **Zondag** (of een dag met een dienst): ‘Vandaag in de kerk’, de dienst(en) van vandaag voorop (ochtend, middag, avond).
+- **Woensdag**: zodra het woensdagmoment zichtbaar is (standaard 07:00) krijgt **Even stilstaan** de hoofdknop en staat
+  het direct onder de kop. Daarvoor en op zondag–dinsdag niet zichtbaar (niet gepubliceerd = niet tonen).
+- **Zaterdag**: ‘Morgen: …’ met **Bereid je voor op zondag**, alleen als er voor morgen al een gepubliceerde preek is.
+- **Nog niets gepubliceerd deze week** (zondagochtend, maandag): ‘De laatste preek’ blijft bereikbaar met **Lees de
+  laatste preek**; er verschijnt geen lege of aangekondigde sectie.
+- Tests: `tests/gemeente-voorkant.test.ts` (alle weekdagen, nieuwe zondag zonder publicatie, woensdag vóór/na 07:00,
+  zaterdag met/zonder preek voor morgen, Kerst op vrijdag, middernacht en zomertijd, weeknamen door het jaar).
+
 ## Kleurplaten bij de preek (kwaliteitsronde 29-11-2026)
 
 Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, mooi getekend. Daarom:

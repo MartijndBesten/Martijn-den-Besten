@@ -78,3 +78,92 @@ describe("voorlezen: uitspraak en alleen aangeleverde tekst", () => {
     expect(p.verborgen).toBe(true);
   });
 });
+
+describe("startpagina: het beeld van de week (Europe/Amsterdam)", () => {
+  const { GM } = laad("kerkjaar.js", "weekbeeld.js");
+  const wb = GM.weekbeeld;
+  // Fictieve gepubliceerde preken: zondag 29-11 ochtend en middag; het woensdagmoment hoort bij de ochtend.
+  const ochtend = { slug: "2026-11-29-ochtend", datum: "2026-11-29", dienst: "ochtend", titel: "Ochtendthema", schrift: "2 Petrus 3:3-13", woensdag_vanaf: "2026-12-02T07:00:00+01:00" };
+  const middag = { slug: "2026-11-29-middag", datum: "2026-11-29", dienst: "middag", titel: "Middagthema", schrift: "Mattheüs 11:2-6", woensdag_vanaf: null };
+  const preken = [middag, ochtend];
+  const op = (iso: string, lijst = preken) => wb(lijst, { nu: Date.parse(iso) });
+
+  it("zondag: de diensten van vandaag staan voorop, ochtend vóór middag", () => {
+    const b = op("2026-11-29T15:00:00+01:00");
+    expect(b.modus).toBe("vandaag");
+    expect(b.hoofd.map((p: any) => p.dienst)).toEqual(["ochtend", "middag"]);
+    expect(b.knop.tekst).toBe("Ontdek de preek van vandaag");
+    expect(b.weekNaam).toBe("Week van de eerste adventszondag");
+    expect(b.bereik).toBe("29 november – 5 december");
+  });
+  it("maandag, dinsdag, donderdag, vrijdag: de preek van deze week", () => {
+    for (const d of ["2026-11-30", "2026-12-01", "2026-12-03", "2026-12-04"]) {
+      const b = op(`${d}T10:00:00+01:00`);
+      expect(b.modus).toBe("week");
+      expect(b.knop.tekst).toBe("Ontdek de preek van deze week");
+      expect(b.knop.slug).toBe("2026-11-29-ochtend");
+      expect(b.zondag).toBe("2026-11-29");
+    }
+  });
+  it("woensdag: Even stilstaan zodra het zichtbaar is (07:00), daarvoor gewoon de week", () => {
+    expect(op("2026-12-02T06:30:00+01:00").modus).toBe("week");
+    const b = op("2026-12-02T07:30:00+01:00");
+    expect(b.modus).toBe("woensdag");
+    expect(b.woensdag.slug).toBe("2026-11-29-ochtend");
+    expect(b.woensdagZichtbaar).toBe(true);
+  });
+  it("zaterdag: voorbereiding alleen als er voor morgen al een gepubliceerde preek is", () => {
+    const zonder = op("2026-12-05T10:00:00+01:00");
+    expect(zonder.modus).toBe("week");
+    expect(zonder.morgen).toEqual([]);
+    const morgen = { slug: "2026-12-06-ochtend", datum: "2026-12-06", dienst: "ochtend", titel: "Tweede advent", schrift: "Jesaja 40:1-11" };
+    const met = op("2026-12-05T10:00:00+01:00", [morgen, ...preken]);
+    expect(met.modus).toBe("zaterdag");
+    expect(met.morgenTitel).toBe("Tweede adventszondag");
+    expect(met.knop.slug).toBe("2026-11-29-ochtend"); // de preek van deze week blijft de hoofdknop
+  });
+  it("nieuwe zondag, nieuwe preek nog niet gepubliceerd: de laatste preek blijft bereikbaar", () => {
+    const b = op("2026-12-06T10:00:00+01:00");
+    expect(b.zondag).toBe("2026-12-06");
+    expect(b.weekNaam).toBe("Week van de tweede adventszondag");
+    expect(b.hoofd).toEqual([]);
+    expect(b.modus).toBe("laatste");
+    expect(b.vorige.map((p: any) => p.slug)).toEqual(["2026-11-29-ochtend", "2026-11-29-middag"]);
+    expect(b.knop.tekst).toBe("Lees de laatste preek");
+    expect(b.woensdagZichtbaar).toBe(false); // geen woensdagmoment van vorige week op de voorgrond
+    // maandag erna nog steeds niets nieuws
+    expect(op("2026-12-07T09:00:00+01:00").modus).toBe("laatste");
+  });
+  it("Amsterdamse tijd: 23:30 UTC op zondag is al maandag", () => {
+    const b = op("2026-11-29T23:30:00Z");
+    expect(b.vandaag).toBe("2026-11-30");
+    expect(b.weekdag).toBe(1);
+    // zomertijd: 22:30 UTC op zondag 27 juni 2027 is maandag 00:30
+    expect(wb([], { nu: Date.parse("2027-06-27T22:30:00Z") }).weekdag).toBe(1);
+  });
+  it("een dienst op een doordeweekse dag (Kerst) wordt de preek van vandaag", () => {
+    const kerst = { slug: "2026-12-25-ochtend", datum: "2026-12-25", dienst: "ochtend", titel: "Kerst", schrift: "Lukas 2:1-20" };
+    const zondag = { slug: "2026-12-20-ochtend", datum: "2026-12-20", dienst: "ochtend", titel: "Vierde advent", schrift: "Lukas 1" };
+    const b = op("2026-12-25T12:00:00+01:00", [kerst, zondag]);
+    expect(b.modus).toBe("vandaag");
+    expect(b.hoofd[0].slug).toBe("2026-12-25-ochtend");
+    expect(b.deze.map((p: any) => p.slug)).toEqual(["2026-12-25-ochtend", "2026-12-20-ochtend"]);
+    expect(op("2026-12-26T12:00:00+01:00", [kerst, zondag]).knop.tekst).toBe("Ontdek de preek van deze week");
+  });
+  it("weeknamen door het hele kerkelijk jaar", () => {
+    const naam = (iso: string) => wb([], { nu: Date.parse(iso + "T12:00:00+02:00") }).weekNaam;
+    expect(naam("2027-03-28")).toBe("Week van Pasen");
+    expect(naam("2027-05-23")).toBe("Week van Trinitatis");
+    expect(naam("2027-05-30")).toBe("Week van de 1e zondag na Trinitatis");
+    expect(naam("2027-05-09")).toBe("Week van de zondag na Hemelvaart");
+    expect(naam("2026-12-27")).toBe("Week van de zondag na Kerst");
+    expect(naam("2027-11-21")).toBe("Week van de laatste zondag van het kerkelijk jaar");
+    expect(wb.bereik("2026-12-27", "2027-01-02")).toBe("27 december 2026 – 2 januari 2027");
+    expect(wb.bereik("2026-12-06", "2026-12-12")).toBe("6 – 12 december");
+  });
+  it("zonder preken: geen knop en geen lege onderdelen", () => {
+    const b = op("2026-11-30T10:00:00+01:00", []);
+    expect(b.modus).toBe("leeg");
+    expect(b.knop).toBe(null);
+  });
+});

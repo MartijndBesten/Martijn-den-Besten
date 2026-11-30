@@ -103,6 +103,17 @@ p { margin: 0 0 1em; }
 .periode-chip b { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--goud); box-shadow: 0 0 0 4px rgba(212, 169, 75, 0.25); }
 .held h1 { font-family: var(--schrift); font-weight: 400; font-size: clamp(2.8rem, 1.8rem + 4.5vw, 5rem); line-height: 0.98; letter-spacing: -0.02em; margin: 0 0 18px; }
 .held h1 em { color: var(--goud); }
+.held-week { margin: -8px 0 16px; font-size: 0.92rem; color: var(--hero-sub); letter-spacing: 0.01em; }
+.held-nu { margin: 0 0 24px; max-width: 40ch; }
+.held-nu-label { display: block; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.75rem; font-weight: 650; color: var(--goud); margin-bottom: 8px; }
+.held-nu-tekst { color: var(--hero-sub); margin: 0 0 10px; }
+.held-nu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.held-nu a { display: block; color: inherit; text-decoration: none; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); }
+.held-nu a:hover, .held-nu a:focus-visible { background: rgba(255, 255, 255, 0.13); }
+.held-nu b { display: block; font-family: var(--schrift); font-weight: 400; font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.5rem); line-height: 1.2; }
+.held-nu .nu-schrift { display: block; color: var(--hero-sub); font-size: 0.95rem; margin-top: 2px; }
+.held-nu .nu-dienst { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--goud); margin-bottom: 2px; }
+.woensdag-vandaag .woensdag-band { border: 2px solid var(--goud); }
 .held .ondertitel { font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); color: var(--hero-sub); max-width: 34ch; margin-bottom: 26px; }
 .held-beeld { position: relative; border-radius: 28px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.12); aspect-ratio: 4 / 3; }
 .held-beeld svg { display: block; width: 100%; height: 100%; }

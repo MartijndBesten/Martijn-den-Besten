@@ -150,13 +150,11 @@
 
   /** De preken van ‘deze week’: de laatste zondag tot en met vandaag met zichtbare preken (anders de nieuwste). */
   function dezeWeek() {
-    var p = (staat.start && staat.start.preken) || [];
-    if (!p.length) return [];
-    var vandaag = K.vandaag();
-    var verleden = p.filter(function (x) { return x.datum <= vandaag; });
-    var datum = (verleden[0] || p[p.length - 1]).datum;
-    return p.filter(function (x) { return x.datum === datum; }).sort(opDienst);
+    var wb = weekNu();
+    return wb.hoofd.length ? wb.hoofd : wb.vorige;
   }
+  /** Het beeld van de week (weekbeeld.js): kerkelijke week, preek van deze week, modus van vandaag. */
+  function weekNu() { return GM.weekbeeld((staat.start && staat.start.preken) || [], { eigen: (staat.start && staat.start.periodes) || [] }); }
   function periodeNu(datum) { return K.periodeOp(datum || K.vandaag(), (staat.start && staat.start.periodes) || []) || { sleutel: "trinitatis", naam: "", thema: "groen", uitleg: "" }; }
   function adventWeek(datum) {
     var y = K.jaarVan(datum), a1 = K.advent1(y);
@@ -198,7 +196,7 @@
     leeg(menuPaneel); sluitMenu(false); menuKnop.hidden = false;
     var slug = (huidig.split("/")[1]) || "";
     var binnen = el("div", { klas: "wrap" });
-    binnen.appendChild(el("p", { klas: "menu-kop", tekst: "Deze zondag" }));
+    binnen.appendChild(el("p", { klas: "menu-kop", tekst: "De preek van deze week" }));
     var tegels = el("div", { klas: "menu-groepen" });
     Object.keys(GROEPEN).forEach(function (g) {
       var doel = g + (slug && /^(kinderen|tieners|volwassenen|verdieping|preek)\//.test(huidig) ? "/" + slug : "");
@@ -253,6 +251,17 @@
     return per;
   }
 
+  function woensdagBand(p, vandaag) {
+    var wsDatum = K.plus(p.datum, 3), dag = new Date(Date.parse(wsDatum));
+    var s = el("section", { klas: "sectie" + (vandaag ? " woensdag-vandaag" : ""), style: vandaag ? "" : "padding-top:0" }, [el("div", { klas: "wrap" })]);
+    s.firstChild.appendChild(el("div", { klas: "woensdag-band" }, [
+      el("div", { klas: "wb-dag", "aria-hidden": "true" }, [el("span", {}, [el("small", { tekst: "woensdag" }), el("b", { tekst: String(dag.getUTCDate()) })])]),
+      el("div", {}, [el("span", { klas: "boventitel", tekst: vandaag ? "Vandaag" : "Midden in de week" }), el("h3", { tekst: "Even stilstaan" }), el("p", { tekst: "Een korte terugblik op de preek van zondag: één tekst, één vraag, één stap. Voor jezelf of samen aan tafel." })]),
+      el("div", { klas: "held-knoppen" }, [el("a", { klas: "knop", href: link("woensdag"), "data-nav": "woensdag", tekst: "Even stilstaan" }), el("a", { klas: "knop knop-zacht", href: API + "/even-stilstaan.ics", download: "even-stilstaan.ics", tekst: "Elke week een herinnering" })]),
+    ]));
+    return s;
+  }
+
   function heldBeeld(per, week) {
     var woorden = per.sleutel === "advent" ? ["weg", "stad", "sterren", "maan"] : per.sleutel === "kerst" ? ["kribbe", "ster", "sterren"] : per.sleutel === "pasen" || per.sleutel === "hemelvaart" ? ["zon", "weg", "bloemen", "vogels"] : per.sleutel === "pinksteren" ? ["duif", "kerk", "zon"] : per.sleutel === "lijdenstijd" || per.sleutel === "goede-vrijdag" ? ["weg", "stad", "maan"] : ["boom", "weg", "zon", "vogels"];
     var d = el("div", { klas: "held-beeld", "aria-hidden": "true" });
@@ -269,22 +278,46 @@
 
   function home() {
     titel("");
-    var week = dezeWeek();
-    var datum = week[0] ? week[0].datum : K.vandaag();
-    var per = thema(K.vandaag() >= datum ? K.vandaag() : datum);
-    var aw = per.sleutel === "advent" ? adventWeek(K.vandaag() < datum ? datum : K.vandaag()) : 0;
+    // De startpagina beweegt mee met de week (weekbeeld.js): kerkelijke week, preek van deze week en de dag van vandaag.
+    var wb = weekNu();
+    var week = wb.hoofd.length ? wb.hoofd : wb.vorige;
+    var per = thema(wb.vandaag);
+    var aw = per.sleutel === "advent" ? adventWeek(wb.vandaag) : 0;
     var f = document.createDocumentFragment();
+    var wsPreek = wb.woensdagZichtbaar ? wb.woensdag : null;
+    var preekLink = function (p, tekst, klas) { return el("a", { klas: klas, href: link("preek/" + p.slug), "data-nav": "preek/" + p.slug, tekst: tekst }); };
 
     var held = el("section", { klas: "held" }, [sterrenVeld()]);
     var binnen = el("div", { klas: "wrap held-binnen" });
+    var chip = wb.weekNaam + (per.naam && wb.weekNaam.toLowerCase().indexOf(per.naam.toLowerCase().replace(/^na /, "")) < 0 ? " · " + per.naam : "");
+    // ‘Nu’: wat er deze week (of vandaag, of morgen) te ontdekken is. Alleen gepubliceerde preken.
+    var nu = null;
+    var regel = function (p, metDienst) { return el("li", {}, [el("a", { href: link("preek/" + p.slug), "data-nav": "preek/" + p.slug }, [metDienst ? el("span", { klas: "nu-dienst", tekst: DIENST[p.dienst] || "Dienst" }) : null, el("b", { tekst: p.titel }), el("span", { klas: "nu-schrift", tekst: p.schrift })])]); };
+    var nuBlok = function (label, lijst) { var meer = lijst.length > 1 || (lijst[0] && lijst[0].dienst !== "ochtend"); return el("div", { klas: "held-nu" }, [el("span", { klas: "held-nu-label", tekst: label }), el("ul", {}, lijst.map(function (p) { return regel(p, meer); }))]); };
+    var knoppen = [];
+    if (wb.modus === "zaterdag") {
+      nu = nuBlok("Morgen: " + wb.morgenTitel, wb.morgen);
+      knoppen.push(preekLink(wb.morgen[0], "Bereid je voor op zondag", "knop knop-licht"));
+      if (wb.knop) knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-rand"));
+    } else if (wb.modus === "woensdag") {
+      nu = el("div", { klas: "held-nu" }, [el("span", { klas: "held-nu-label", tekst: "Vandaag: Even stilstaan" }), el("p", { klas: "held-nu-tekst", tekst: "Midden in de week terug naar de preek van zondag: één tekst, één vraag, één stap." }), el("ul", {}, [regel(wsPreek, wb.hoofd.length > 1)])]);
+      knoppen.push(el("a", { klas: "knop knop-licht", href: link("woensdag"), "data-nav": "woensdag", tekst: "Even stilstaan" }));
+      if (wb.knop) knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-rand"));
+    } else if (week.length) {
+      var bijzonder = K.dagen(K.jaarVan(wb.vandaag)).filter(function (d) { return d.datum === wb.vandaag; })[0];
+      var label = wb.modus === "vandaag" ? (wb.weekdag !== 0 && bijzonder ? "Vandaag: " + bijzonder.naam : "Vandaag in de kerk") : wb.modus === "week" ? (week.length > 1 ? "De preken van deze week" : "De preek van deze week") : "De laatste preek · " + K.lang(week[0].datum, true);
+      nu = nuBlok(label, week);
+      knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-licht"));
+      knoppen.push(el("a", { klas: "knop knop-rand", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }));
+    } else {
+      knoppen.push(el("a", { klas: "knop knop-licht", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }));
+    }
     var links = el("div", {}, [
-      el("span", { klas: "periode-chip" }, [el("b"), per.naam + (week[0] ? " · " + K.zondagNaam(week[0].datum).replace(/^(Eerste|Tweede|Derde|Vierde) advent$/, "$1 adventszondag") : "")]),
+      el("span", { klas: "periode-chip" }, [el("b"), chip]),
+      el("p", { klas: "held-week", tekst: wb.bereik }),
       el("h1", {}, ["Reis met ", el("em", { tekst: "ons" }), " mee"]),
-      el("p", { klas: "ondertitel", tekst: "Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg." }),
-      el("div", { klas: "held-knoppen" }, [
-        week[0] ? el("a", { klas: "knop knop-licht", href: link("preek/" + week[0].slug), "data-nav": "preek/" + week[0].slug, tekst: "Begin bij deze zondag" }) : null,
-        el("a", { klas: "knop knop-rand", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }),
-      ]),
+      nu || el("p", { klas: "ondertitel", tekst: "Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg." }),
+      el("div", { klas: "held-knoppen" }, knoppen),
     ]);
     var beeld = heldBeeld(per, aw || 1);
     if (aw) {
@@ -296,13 +329,17 @@
     }
     binnen.appendChild(links); binnen.appendChild(beeld); held.appendChild(binnen); f.appendChild(held);
 
-    // Deze zondag
+    // Woensdag: ‘Even stilstaan’ direct onder de held (alleen als het woensdagmoment er al staat).
+    if (wsPreek && wb.modus === "woensdag") f.appendChild(woensdagBand(wsPreek, true));
+
+    // De preek(en) van deze week, of de laatste preek als er deze week nog niets is. Geen lege sectie.
+    var lijstPreken = wb.deze.length ? wb.deze : wb.vorige;
     var zondag = el("section", { klas: "sectie", "aria-labelledby": "kopZondag" }, [el("div", { klas: "wrap" })]);
     var zw = zondag.firstChild;
-    zw.appendChild(el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: week[0] ? K.lang(week[0].datum, true) : "Deze week" }), el("h2", { id: "kopZondag", tekst: week.length > 1 ? "De preken van deze zondag" : "De preek van deze zondag" })]), el("p", { tekst: per.uitleg || "" })]));
+    var kopTekst = !wb.deze.length ? (lijstPreken.length > 1 ? "De laatste preken" : "De laatste preek") : wb.vandaagDienst && wb.deze.length === wb.hoofd.length ? (lijstPreken.length > 1 ? "De preken van vandaag" : "De preek van vandaag") : lijstPreken.length > 1 ? "De preken van deze week" : "De preek van deze week";
+    zw.appendChild(el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: lijstPreken[0] ? K.lang(lijstPreken[0].datum, true) : "" }), el("h2", { id: "kopZondag", tekst: kopTekst })]), el("p", { tekst: per.uitleg || "" })]));
     var pk = el("div", { klas: "preken" });
-    if (!week.length) pk.appendChild(el("p", { tekst: "De eerste preek verschijnt hier binnenkort." }));
-    week.forEach(function (p) {
+    lijstPreken.forEach(function (p) {
       var kaart = el("article", { klas: "preekkaart" }, [
         el("div", { klas: "preek-meta" }, [el("span", { tekst: DIENST[p.dienst] || "Dienst" }), el("span", { tekst: K.zondagNaam(p.datum) }), p.status ? el("span", { tekst: "Status: " + p.status + (p.openbaar ? "" : " (niet openbaar)") }) : null]),
         el("h3", {}, [el("a", { href: link("preek/" + p.slug), "data-nav": "preek/" + p.slug, style: "color:inherit;text-decoration:none", tekst: p.titel })]),
@@ -317,7 +354,7 @@
       preek(p.slug).then(function (v) { var b = bijbeltekst(v.inhoud.kerntekst); if (b) kaart.insertBefore(b, knoppen); }).catch(function () {});
     });
     zw.appendChild(pk);
-    f.appendChild(zondag);
+    if (lijstPreken.length) f.appendChild(zondag);
 
     // Vier ingangen als reisroute: vier haltes langs één weg, in de sfeer van het hoofdbeeld.
     var ing = el("section", { klas: "route", "aria-labelledby": "kopIngang" });
@@ -341,21 +378,8 @@
     ing.appendChild(rw);
     f.appendChild(ing);
 
-    // Woensdag
-    var ws = el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" })]);
-    var p0 = week[0];
-    if (p0) {
-      var wsDatum = K.plus(p0.datum, 3);
-      var zichtbaar = p0.woensdag_vanaf && Date.parse(p0.woensdag_vanaf) <= Date.now();
-      var wbTekst = el("div", {}, [el("span", { klas: "boventitel", tekst: "Midden in de week" }), el("h3", { tekst: "Even stilstaan" }), el("p", { tekst: zichtbaar ? "Een korte terugblik op de preek van zondag: één tekst, één vraag, één stap. Voor jezelf of samen aan tafel." : "Woensdag " + K.lang(wsDatum).replace(/ \d{4}$/, "") + " verschijnt hier een korte terugblik op de preek. Voor jezelf of samen aan tafel." })]);
-      var dag = new Date(Date.parse(wsDatum));
-      ws.firstChild.appendChild(el("div", { klas: "woensdag-band" }, [
-        el("div", { klas: "wb-dag", "aria-hidden": "true" }, [el("span", {}, [el("small", { tekst: "woensdag" }), el("b", { tekst: String(dag.getUTCDate()) })])]),
-        wbTekst,
-        el("div", { klas: "held-knoppen" }, [zichtbaar ? el("a", { klas: "knop", href: link("woensdag"), "data-nav": "woensdag", tekst: "Even stilstaan" }) : el("a", { klas: "knop knop-zacht", href: API + "/even-stilstaan.ics", download: "even-stilstaan.ics", tekst: "Herinnering in mijn agenda" })]),
-      ]));
-      f.appendChild(ws);
-    }
+    // Woensdag (na woensdag nog de rest van de week; alleen als het woensdagmoment gepubliceerd en zichtbaar is)
+    if (wsPreek && wb.modus !== "woensdag") f.appendChild(woensdagBand(wsPreek, false));
 
     // Reis-voorproef
     var rs = el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" }, [el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: "Door het kerkelijk jaar" }), el("h2", { tekst: "Onze reis" })]), el("a", { href: link("reis"), "data-nav": "reis", tekst: "Bekijk de hele reis →" })])])]);
