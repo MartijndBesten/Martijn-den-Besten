@@ -155,6 +155,9 @@ van maximale kwaliteit uit het beeldmodel (± 600 kB, uit D1 in ± 1 s). De eers
   tekening maakt de beheerpagina van platen boven 320 kB een kleinere JPEG (platen kwaliteit 0,86, kleurplaten 0,92 voor
   het afdrukken; ± 150–250 kB). De server accepteert alleen een geldige JPEG met dezelfde afmetingen die minstens 10 %
   kleiner is. Geen nieuwe inhoudsversie en geen nieuwe goedkeuring; het logboek noemt ‘plaat verkleind’.
+- Gevolg van de cache: een plaat die uit de inhoud wordt gehaald, blijft via zijn directe adres tot 24 uur bereikbaar
+  (dat gold al via de browsercache). De pagina's verwijzen er dan niet meer naar.
+- Uitgevoerd op 30-11-2026: 70 platen van de preken van 29-11 verkleind (40,7 MB → 14,4 MB).
 
 ## Kosten
 
