@@ -1,0 +1,305 @@
+{
+  "stappen" : [
+    {
+      "ok" : true,
+      "ms" : 14854,
+      "naam" : "start: atlas, app-laag en Capacitor geladen, kaart getekend (eerste start)"
+    },
+    {
+      "ok" : true,
+      "waarde" : "merk op 60 px, balk 1297–1376 van 1376",
+      "ms" : 14,
+      "naam" : "start van de app: ‘Wat lees je vandaag?’ en de vier hoofdonderdelen"
+    },
+    {
+      "waarde" : "Mozilla\/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit\/605.1.15 (KHTML, like Gecko)",
+      "naam" : "geen service worker, geen manifest, geen bezoekmeting",
+      "ok" : true,
+      "ms" : 1
+    },
+    {
+      "ms" : 669,
+      "ok" : true,
+      "naam" : "reisniveau ‘Zelf lezen’ en welkom gezien, opnieuw laden",
+      "waarde" : "ok"
+    },
+    {
+      "ok" : true,
+      "waarde" : {
+        "H" : 1376,
+        "pagina" : "\/",
+        "inz" : {
+          "links" : 0,
+          "onder" : 20,
+          "boven" : 32,
+          "rechts" : 0
+        },
+        "B" : 1032
+      },
+      "ms" : 426,
+      "naam" : "veilige zones: atlas"
+    },
+    {
+      "ok" : true,
+      "ms" : 9571,
+      "naam" : "verhaal openen uit de lijst (#v1)",
+      "waarde" : "#v1"
+    },
+    {
+      "naam" : "veilige zones: verhaal",
+      "waarde" : {
+        "H" : 1376,
+        "inz" : {
+          "onder" : 20,
+          "links" : 0,
+          "boven" : 32,
+          "rechts" : 0
+        },
+        "pagina" : "\/#v1",
+        "B" : 1032
+      },
+      "ok" : true,
+      "ms" : 325
+    },
+    {
+      "ms" : 8464,
+      "ok" : true,
+      "naam" : "statusbalk: vaste band, ook na wegschuiven (verhaal)",
+      "waarde" : "band 32px, pagina 0 px weggeschoven"
+    },
+    {
+      "ms" : 4303,
+      "waarde" : "ok",
+      "naam" : "een reis op de kaart (#abraham\/4)",
+      "ok" : true
+    },
+    {
+      "ms" : 905,
+      "naam" : "kaart vult haar vak (staand, reis)",
+      "ok" : true,
+      "waarde" : "{\"vak\":[612,1202],\"kaart\":[612,1202]}"
+    },
+    {
+      "ms" : 63,
+      "ok" : true,
+      "naam" : "een venster openen (kies een reis)",
+      "waarde" : "ok"
+    },
+    {
+      "ms" : 67,
+      "ok" : true,
+      "naam" : "terug (veeg): sluit eerst het venster, de reis blijft"
+    },
+    {
+      "naam" : "terug (veeg): naar de vorige plek, het verhaal",
+      "ok" : true,
+      "ms" : 129
+    },
+    {
+      "naam" : "tijdlijn",
+      "ms" : 6357,
+      "ok" : true,
+      "waarde" : "ok"
+    },
+    {
+      "ok" : true,
+      "ms" : 319,
+      "naam" : "veilige zones: tijdlijn",
+      "waarde" : {
+        "H" : 1376,
+        "pagina" : "\/#v1",
+        "inz" : {
+          "links" : 0,
+          "onder" : 20,
+          "boven" : 32,
+          "rechts" : 0
+        },
+        "B" : 1032
+      }
+    },
+    {
+      "naam" : "De wereld in die tijd: de uitnodiging in een verhaal (#v5)",
+      "ok" : true,
+      "ms" : 188,
+      "waarde" : "ok"
+    },
+    {
+      "naam" : "De wereld in die tijd: de laag opent (periodebestand uit de app)",
+      "ms" : 2662,
+      "ok" : true,
+      "waarde" : "ok"
+    },
+    {
+      "ok" : true,
+      "ms" : 331,
+      "naam" : "veilige zones: De wereld in die tijd",
+      "waarde" : {
+        "H" : 1376,
+        "inz" : {
+          "onder" : 20,
+          "links" : 0,
+          "boven" : 32,
+          "rechts" : 0
+        },
+        "pagina" : "\/#wereld\/adam-noach\/1656",
+        "B" : 1032
+      }
+    },
+    {
+      "ms" : 56,
+      "ok" : true,
+      "naam" : "terug (veeg): uit De wereld in die tijd terug in het verhaal"
+    },
+    {
+      "ms" : 13657,
+      "waarde" : "ok",
+      "naam" : "ouderpoort: een link naar buiten (Denckh) vraagt eerst een som",
+      "ok" : true
+    },
+    {
+      "naam" : "ouderpoort: fout antwoord geeft een nieuwe som",
+      "waarde" : "hoeveel is veertien keer drie?",
+      "ok" : true,
+      "ms" : 104
+    },
+    {
+      "naam" : "ouderpoort: Sluiten doet niets, de app blijft staan",
+      "ok" : true,
+      "ms" : 286,
+      "waarde" : "ok"
+    },
+    {
+      "ok" : true,
+      "ms" : 1511,
+      "naam" : "voortgang: reservekopie in Capacitor Preferences (UserDefaults)",
+      "waarde" : "6 sleutels bewaard"
+    },
+    {
+      "waarde" : "ok",
+      "ms" : 6102,
+      "ok" : true,
+      "naam" : "lesroutes: vanuit ‘Voor ouders en leiders’ naar de lesroutes in de app"
+    },
+    {
+      "ms" : 319,
+      "waarde" : {
+        "H" : 1376,
+        "inz" : {
+          "links" : 0,
+          "onder" : 20,
+          "boven" : 32,
+          "rechts" : 0
+        },
+        "pagina" : "\/bijbelreis\/lessen.html",
+        "B" : 1032
+      },
+      "ok" : true,
+      "naam" : "veilige zones: lesroutes"
+    },
+    {
+      "ms" : 26825,
+      "waarde" : "band 32px, pagina 0 px weggeschoven",
+      "ok" : true,
+      "naam" : "statusbalk: vaste band, ook na wegschuiven (lesroutes)"
+    },
+    {
+      "ms" : 150,
+      "naam" : "lesroutes: een route openen",
+      "waarde" : "ok",
+      "ok" : true
+    },
+    {
+      "waarde" : "ok",
+      "naam" : "lesroutes: Vragen op het digibord (in de app, geen ouderpoort)",
+      "ms" : 3576,
+      "ok" : true
+    },
+    {
+      "waarde" : {
+        "H" : 1376,
+        "inz" : {
+          "links" : 0,
+          "onder" : 20,
+          "boven" : 32,
+          "rechts" : 0
+        },
+        "pagina" : "\/bijbelreis\/lessen.html#aartsvaders\/1\/bord",
+        "B" : 1032
+      },
+      "ms" : 334,
+      "ok" : true,
+      "naam" : "veilige zones: digibordstand"
+    },
+    {
+      "ok" : true,
+      "ms" : 2575,
+      "naam" : "digibord: ‘Volledig scherm’ (alleen als WebKit het aanbiedt; ter informatie)",
+      "waarde" : {
+        "volGelukt" : true,
+        "fullscreenEnabled" : true,
+        "knop" : true
+      }
+    },
+    {
+      "ok" : true,
+      "ms" : 295,
+      "naam" : "terug (veeg): van het digibord naar de les"
+    },
+    {
+      "naam" : "lesroutes: Presentatie gaat via de ouderpoort (staat niet in de app)",
+      "ms" : 691,
+      "ok" : true,
+      "waarde" : "ok"
+    },
+    {
+      "waarde" : "ok",
+      "naam" : "lesroutes: poort sluiten",
+      "ms" : 179,
+      "ok" : true
+    },
+    {
+      "ok" : true,
+      "waarde" : "v8",
+      "naam" : "lesroutes: ‘In de atlas’ opent de geschiedenis in de atlas",
+      "ms" : 1038
+    },
+    {
+      "ms" : 370,
+      "naam" : "terug (veeg): van de atlas terug bij de lesroute",
+      "ok" : true
+    },
+    {
+      "ok" : true,
+      "naam" : "privacy in de app",
+      "ms" : 3149,
+      "waarde" : "ok"
+    },
+    {
+      "ms" : 333,
+      "waarde" : {
+        "H" : 1376,
+        "inz" : {
+          "links" : 0,
+          "onder" : 0,
+          "boven" : 0,
+          "rechts" : 0
+        },
+        "pagina" : "\/bijbelreis\/privacy.html",
+        "B" : 1032
+      },
+      "naam" : "veilige zones: privacy",
+      "ok" : true
+    },
+    {
+      "ms" : 44,
+      "fout" : "FOUT geen veilige rand bovenaan gemeten (0)",
+      "ok" : false,
+      "naam" : "statusbalk: vaste band, ook na wegschuiven (privacy)"
+    }
+  ],
+  "paginaFouten" : [
+
+  ],
+  "scenario" : "test",
+  "klaar" : true
+}

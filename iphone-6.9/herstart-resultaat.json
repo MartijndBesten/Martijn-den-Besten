@@ -1,0 +1,20 @@
+{
+  "scenario" : "herstart",
+  "paginaFouten" : [
+
+  ],
+  "stappen" : [
+    {
+      "naam" : "herstart: atlas geladen",
+      "ok" : true,
+      "ms" : 6226
+    },
+    {
+      "ms" : 50,
+      "waarde" : "6 sleutels",
+      "ok" : true,
+      "naam" : "herstart: voortgang (localStorage) en reservekopie zijn er nog"
+    }
+  ],
+  "klaar" : true
+}

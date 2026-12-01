@@ -1,0 +1,103 @@
+{
+  "stappen" : [
+    {
+      "naam" : "liggend: atlas geladen",
+      "ms" : 2,
+      "ok" : true
+    },
+    {
+      "waarde" : "liggend",
+      "naam" : "liggend: draaien",
+      "ms" : 2126,
+      "ok" : true
+    },
+    {
+      "naam" : "liggend: een reis (#abraham\/4)",
+      "ms" : 4539,
+      "waarde" : "ok",
+      "ok" : true
+    },
+    {
+      "naam" : "veilige zones: liggend, reis",
+      "waarde" : {
+        "H" : 440,
+        "pagina" : "\/#abraham\/4",
+        "inz" : {
+          "onder" : 20,
+          "links" : 62,
+          "boven" : 0,
+          "rechts" : 62
+        },
+        "B" : 956
+      },
+      "ms" : 442,
+      "ok" : true
+    },
+    {
+      "naam" : "kaart vult haar vak (liggend, reis)",
+      "ms" : 914,
+      "ok" : true,
+      "waarde" : "{\"vak\":[536,298],\"kaart\":[536,298]}"
+    },
+    {
+      "ms" : 4649,
+      "waarde" : "ok",
+      "ok" : true,
+      "naam" : "liggend: een verhaal (#v26)"
+    },
+    {
+      "ms" : 318,
+      "naam" : "veilige zones: liggend, verhaal",
+      "ok" : true,
+      "waarde" : {
+        "H" : 440,
+        "inz" : {
+          "links" : 62,
+          "onder" : 20,
+          "boven" : 0,
+          "rechts" : 62
+        },
+        "pagina" : "\/#v26",
+        "B" : 956
+      }
+    },
+    {
+      "waarde" : "ok",
+      "ok" : true,
+      "naam" : "liggend: De wereld in die tijd (Daniël en Babylon)",
+      "ms" : 3239
+    },
+    {
+      "ok" : true,
+      "ms" : 319,
+      "naam" : "veilige zones: liggend, De wereld in die tijd",
+      "waarde" : {
+        "H" : 440,
+        "pagina" : "\/#wereld\/daniel-babylon\/539",
+        "inz" : {
+          "onder" : 20,
+          "links" : 62,
+          "boven" : 0,
+          "rechts" : 62
+        },
+        "B" : 956
+      }
+    },
+    {
+      "ok" : true,
+      "naam" : "liggend: terug (veeg) uit De wereld in die tijd",
+      "ms" : 54
+    },
+    {
+      "ms" : 2101,
+      "naam" : "weer staand",
+      "waarde" : "staand",
+      "ok" : true
+    }
+  ],
+  "paginaFouten" : [
+
+  ],
+  "klaar" : true,
+  "scenario" : "liggend"
+}

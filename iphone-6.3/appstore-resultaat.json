@@ -1,0 +1,62 @@
+{
+  "paginaFouten" : [
+
+  ],
+  "klaar" : true,
+  "scenario" : "appstore",
+  "stappen" : [
+    {
+      "naam" : "appstore: atlas geladen",
+      "ok" : true,
+      "ms" : 8632
+    },
+    {
+      "waarde" : "ok",
+      "ok" : true,
+      "naam" : "appstore: voortgang van een lezer op ‘Zelf lezen’",
+      "ms" : 885
+    },
+    {
+      "ms" : 11468,
+      "naam" : "appstore: een paar geschiedenissen en reizen doorlopen",
+      "ok" : true,
+      "waarde" : "ok"
+    },
+    {
+      "naam" : "appstore: 1 een geschiedenis",
+      "ok" : true,
+      "waarde" : "ok",
+      "ms" : 48342
+    },
+    {
+      "waarde" : "ok",
+      "ms" : 54019,
+      "naam" : "appstore: 2 een reis met tekening",
+      "ok" : true
+    },
+    {
+      "ok" : true,
+      "ms" : 32327,
+      "waarde" : "ok",
+      "naam" : "appstore: 3 Wie is wie"
+    },
+    {
+      "ok" : true,
+      "naam" : "appstore: 4 Speurtocht met een goed antwoord",
+      "ms" : 7357,
+      "waarde" : "poging 1"
+    },
+    {
+      "ok" : true,
+      "ms" : 3825,
+      "naam" : "appstore: 5 Paspoort",
+      "waarde" : "ok"
+    },
+    {
+      "naam" : "appstore: 0 Wat lees je vandaag?",
+      "ms" : 2422,
+      "waarde" : "ok",
+      "ok" : true
+    }
+  ]
+}
