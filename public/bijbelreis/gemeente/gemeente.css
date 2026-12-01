@@ -120,6 +120,8 @@ p { margin: 0 0 1em; }
 .held-nu a:hover, .held-nu a:focus-visible { background: rgba(255, 255, 255, 0.13); }
 .held-nu b { display: block; font-family: var(--schrift); font-weight: 400; font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.5rem); line-height: 1.2; }
 .held-nu .nu-schrift { display: block; color: var(--hero-sub); font-size: 0.95rem; margin-top: 2px; }
+.held-nu-ook { margin: 10px 0 0; color: var(--hero-sub); font-size: 0.95rem; }
+.held-nu .held-nu-ook a { display: inline; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .held-nu .nu-dienst { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--goud); margin-bottom: 2px; }
 .woensdag-vandaag .woensdag-band { border: 2px solid var(--goud); }
 .held .ondertitel { font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); color: var(--hero-sub); max-width: 34ch; margin-bottom: 26px; }

@@ -5,6 +5,7 @@ import { meldBezoek, type BezoekEnv } from "./bezoek";
 import { meldAanvraag, type AanvraagEnv, type Diensten } from "./aanvraag";
 import { behandelGemeente, ruimGemeenteOp } from "./gemeente/api";
 import { verwerkWachtrij } from "./gemeente/verwerking";
+import { zoekAlleOpnamen } from "./gemeente/opnamen";
 import { haalKerk, type GmEnv } from "./gemeente/basis";
 
 export type Bestanden = Record<string, [type: string, etag: string, base64: string]>;
@@ -278,7 +279,11 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
     async scheduled(event, env, ctx) {
       const nu = () => Math.floor(Date.now() / 1000);
       if (event.cron === "23 2 * * *") ctx.waitUntil(ruimGemeenteOp(env ?? {}, nu()));
-      else ctx.waitUntil(verwerkWachtrij(env ?? {}, nu));
+      else {
+        ctx.waitUntil(verwerkWachtrij(env ?? {}, nu));
+        // Nieuwe kerkdienstopnamen herkennen: alleen als de redactie een bron heeft aangezet, hoogstens eens per zes uur.
+        if (env?.GDB) ctx.waitUntil(zoekAlleOpnamen(env.GDB, nu()).catch(() => undefined));
+      }
     },
   };
 }

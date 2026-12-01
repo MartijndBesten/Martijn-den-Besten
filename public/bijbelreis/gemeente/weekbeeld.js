@@ -12,6 +12,8 @@
    - Zondag (of een andere dag met een dienst): de dienst(en) van vandaag staan voorop.
    - Woensdag: ‘Even stilstaan’ krijgt de hoofdplek, zodra het woensdagmoment zichtbaar is.
    - Zaterdag: voorbereiding op morgen, alleen als er voor morgen al een gepubliceerde preek is.
+   - Eén preek per zondag is de voorkeur (besluit Martijn 01-12-2026). Zijn er meer, dan staat de centrale preek (in het
+     beheer aangewezen, anders de eerste dienst) voorop: die bepaalt het weekthema en het woensdagmoment.
 */
 (function () {
   "use strict";
@@ -19,7 +21,9 @@
   var MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
   var ORDE = { ochtend: 0, middag: 1, avond: 2 };
   function opDienst(a, b) { return (ORDE[a.dienst] != null ? ORDE[a.dienst] : 9) - (ORDE[b.dienst] != null ? ORDE[b.dienst] : 9); }
-  function nieuwsteEerst(a, b) { return a.datum === b.datum ? opDienst(a, b) : a.datum < b.datum ? 1 : -1; }
+  /** De centrale preek van een dag voorop, daarna de volgorde van de diensten. */
+  function opCentraal(a, b) { return (b.centraal ? 1 : 0) - (a.centraal ? 1 : 0) || opDienst(a, b); }
+  function nieuwsteEerst(a, b) { return a.datum === b.datum ? opCentraal(a, b) : a.datum < b.datum ? 1 : -1; }
   function dt(datum) { return new Date(datum + "T12:00:00Z"); }
   function weekdag(datum) { return dt(datum).getUTCDay(); }
 
@@ -61,17 +65,17 @@
 
     var deze = lijst.filter(function (p) { return p.datum >= zondag && p.datum <= vandaag; }).sort(nieuwsteEerst);
     var hoofdDatum = deze.length ? deze[0].datum : null;
-    var hoofd = deze.filter(function (p) { return p.datum === hoofdDatum; }).sort(opDienst);
+    var hoofd = deze.filter(function (p) { return p.datum === hoofdDatum; }).sort(opCentraal);
     var vorige = [];
     if (!hoofd.length) {
       var eerder = lijst.filter(function (p) { return p.datum < zondag; }).sort(nieuwsteEerst);
-      if (eerder.length) vorige = eerder.filter(function (p) { return p.datum === eerder[0].datum; }).sort(opDienst);
+      if (eerder.length) vorige = eerder.filter(function (p) { return p.datum === eerder[0].datum; }).sort(opCentraal);
     }
-    // Het woensdagmoment van deze week (één per week; meestal bij de ochtenddienst van zondag).
-    var ws = deze.filter(function (p) { return p.woensdag_vanaf; }).sort(function (a, b) { return a.datum === b.datum ? opDienst(a, b) : a.datum < b.datum ? -1 : 1; })[0] || null;
+    // Het woensdagmoment van deze week: één per week, bij de centrale preek van zondag (anders de eerste dienst die er een heeft).
+    var ws = deze.filter(function (p) { return p.woensdag_vanaf; }).sort(function (a, b) { return a.datum === b.datum ? opCentraal(a, b) : a.datum < b.datum ? -1 : 1; })[0] || null;
     var wsZichtbaar = !!(ws && Date.parse(ws.woensdag_vanaf) <= nu);
     var morgenDatum = K.plus(vandaag, 1);
-    var morgen = wd === 6 ? lijst.filter(function (p) { return p.datum === morgenDatum; }).sort(opDienst) : [];
+    var morgen = wd === 6 ? lijst.filter(function (p) { return p.datum === morgenDatum; }).sort(opCentraal) : [];
 
     var vandaagDienst = hoofdDatum === vandaag;
     var modus = vandaagDienst ? "vandaag" : wd === 3 && wsZichtbaar ? "woensdag" : morgen.length ? "zaterdag" : hoofd.length ? "week" : vorige.length ? "laatste" : "leeg";
@@ -96,4 +100,5 @@
   GM.weekbeeld.zondagTitel = zondagTitel;
   GM.weekbeeld.weekNaam = weekNaam;
   GM.weekbeeld.opDienst = opDienst;
+  GM.weekbeeld.opCentraal = opCentraal;
 })();

@@ -12,6 +12,7 @@
 import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, haalJson, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
 import { InvoerFout, type Tekenwerk, tekenVoorPreek } from "./teken";
 import { personages } from "./prent";
+import { type Opname, type OpnameBron, ZOEK_INTERVAL, opnameBron, recenteOpnamen, zoekOpnamen } from "./opnamen";
 import { hervatNaInvoer, startVerwerking, stopVerwerking, verwerkingVan, werkAf } from "./verwerking";
 import { FRAGMENT, KANDIDATEN, OMVANG, kostenVan, luisterTerug, spreek, stemFout } from "./stem";
 import { tegoedDezeMaand, TEKSTMODELLEN } from "./ai";
@@ -42,6 +43,13 @@ const parse = (t: string | null | undefined): Record<string, unknown> => {
     return {};
   }
 };
+/** Per zondag (datum) de centrale preek, als de redactie er een heeft aangewezen (gm_waarde ‘centraal:JJJJ-MM-DD’).
+ *  Voorkeurswerkwijze (besluit Martijn 01-12-2026): één preek per zondag; zijn er meer, dan bepaalt de centrale preek
+ *  het weekthema op de startpagina en het woensdagmoment. Zonder aanwijzing: de eerste dienst van die dag. */
+async function centralePreken(db: D1Database, kerk: string): Promise<Map<string, number>> {
+  const { results } = await db.prepare("SELECT sleutel, waarde FROM gm_waarde WHERE kerk = ?1 AND sleutel LIKE 'centraal:%'").bind(kerk).all<{ sleutel: string; waarde: string }>();
+  return new Map(results.map((r) => [r.sleutel.slice(9), Number(r.waarde)]));
+}
 const zichtbaar = (p: PreekRij, nu: number) => p.status !== "ingetrokken" && !!p.gepubliceerd_inhoud && (!p.publiceer_op || p.publiceer_op <= nu);
 
 /** Het woensdagmoment weglaten tot het verschijnt (anders kan iemand het vooraf in de API lezen). */
@@ -122,9 +130,10 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     const basisKerk = { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats, prikbord_open: inst.prikbord_open || lezer, inzenden_open: inst.inzenden_open, ai_kleurplaat: inst.ai_kleurplaat };
     if (!open) return json({ ok: true, binnenkort: true, kerk: basisKerk });
     const { results } = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst ASC LIMIT 200").bind(kerk.slug).all<PreekRij>();
+    const centraal = await centralePreken(db, kerk.slug);
     const preken = results
       .filter((p) => (voorbeeld ? p.status !== "ingetrokken" : zichtbaar(p, nu)))
-      .map((p) => ({ ...kaart(p, parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud)), ...(voorbeeld ? { status: p.status, openbaar: zichtbaar(p, nu) } : {}) }));
+      .map((p) => ({ ...kaart(p, parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud)), ...(centraal.get(p.datum) === p.id ? { centraal: true } : {}), ...(voorbeeld ? { status: p.status, openbaar: zichtbaar(p, nu) } : {}) }));
     const series = (await db.prepare("SELECT id, naam, omschrijving, kleur FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
     const periodes = (await db.prepare("SELECT sleutel, naam, van, tot, kleur, omschrijving FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
     return json({ ok: true, voorbeeld, beheerder, openbaar: inst.openbaar, kerk: basisKerk, preken, series, periodes, nu });
@@ -313,6 +322,8 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
 
   if (rest === "overzicht" && methode === "GET") {
     const preken = (await db.prepare("SELECT id, slug, datum, dienst, titel, schrift, status, publiceer_op, gepubliceerd_op, versie, gewijzigd, serie_id, (gepubliceerd_inhoud IS NOT NULL) AS heeft_publicatie FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst").bind(kerk.slug).all<PreekRij & { heeft_publicatie: number }>()).results.map((p) => ({ ...p, zichtbaar: !!p.heeft_publicatie && p.status !== "ingetrokken" && (!p.publiceer_op || p.publiceer_op <= nu) }));
+    const centraal = await centralePreken(db, kerk.slug);
+    for (const p of preken as (typeof preken[number] & { centraal?: boolean })[]) if (centraal.get(p.datum) === p.id) p.centraal = true;
     const wachtrij = await db.prepare("SELECT COUNT(*) AS n FROM gm_inzending WHERE kerk = ?1 AND status = 'wacht'").bind(kerk.slug).first<{ n: number }>();
     const series = (await db.prepare("SELECT * FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
     const periodes = (await db.prepare("SELECT * FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
@@ -336,6 +347,36 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     await db.prepare("UPDATE gm_kerk SET instellingen = ?1 WHERE slug = ?2").bind(JSON.stringify(nieuw), kerk.slug).run();
     await log(db, kerk.slug, "instellingen gewijzigd", JSON.stringify(nieuw));
     return json({ ok: true, instellingen: { ...nieuw, voorbeeld_hash: undefined, voorbeeldcode_actief: !!nieuw.voorbeeld_hash } });
+  }
+
+  // ---- nieuwe kerkdienstopnamen (voorbereiding automatische verwerking; standaard uit, zie opnamen.ts) ----
+  if (rest === "opnamen" && methode === "GET") {
+    const bron = await opnameBron(db, kerk.slug);
+    const w = await db.prepare("SELECT waarde, tijd FROM gm_waarde WHERE kerk = ?1 AND sleutel = 'opnamen'").bind(kerk.slug).first<{ waarde: string; tijd: number }>();
+    const opgeslagen = (() => { try { return JSON.parse(w?.waarde ?? "{}") as { lijst?: Opname[]; fout?: string }; } catch { return {}; } })();
+    const vandaag = new Date(nu * 1000).toISOString().slice(0, 10);
+    // Welke opname al een preek heeft (zelfde datum en dienst).
+    const preken = (await db.prepare("SELECT id, slug FROM gm_preek WHERE kerk = ?1 AND datum >= ?2").bind(kerk.slug, new Date((nu - 30 * 86400) * 1000).toISOString().slice(0, 10)).all<{ id: number; slug: string }>()).results;
+    const opnamen = recenteOpnamen(opgeslagen.lijst ?? [], vandaag, bron.eigen_predikant).map((o) => ({ ...o, preek_id: preken.find((x) => x.slug === `${o.datum}-${o.dienst}`)?.id ?? 0 }));
+    return json({ ok: true, bron, laatst: w?.tijd ?? 0, fout: opgeslagen.fout ?? "", opnamen, interval: ZOEK_INTERVAL });
+  }
+  if (rest === "opnamebron" && methode === "PUT") {
+    const body = await leesJson(request, 2000);
+    if (body instanceof Response) return body;
+    const soort = body.soort === "kerkwebsite" || body.soort === "rss" ? body.soort : "uit";
+    const adres = typeof body.adres === "string" ? body.adres.trim().slice(0, 500) : "";
+    if (soort !== "uit" && !/^https:\/\/[^\s]+$/.test(adres)) return fout("Geef het volledige https-adres van de bron.", 422);
+    const bron: OpnameBron = { soort, adres: soort === "uit" ? "" : adres, actief: soort !== "uit" && body.actief === true, eigen_predikant: typeof body.eigen_predikant === "string" ? body.eigen_predikant.trim().slice(0, 80) : "" };
+    await db.prepare("INSERT INTO gm_waarde (kerk, sleutel, waarde, tijd) VALUES (?1, 'opnamebron', ?2, ?3) ON CONFLICT (kerk, sleutel) DO UPDATE SET waarde = excluded.waarde, tijd = excluded.tijd").bind(kerk.slug, JSON.stringify(bron), nu).run();
+    await log(db, kerk.slug, "opnamebron gewijzigd", `${bron.soort}${bron.actief ? " (aan)" : " (uit)"}`);
+    return json({ ok: true, bron });
+  }
+  if (rest === "opnamen/zoek" && methode === "POST") {
+    const bron = await opnameBron(db, kerk.slug);
+    if (!bron.actief) return fout("Zet de bron eerst aan (alleen na toestemming van de kerk).", 409);
+    const r = await zoekOpnamen(db, kerk.slug, bron, nu, { forceer: true });
+    await log(db, kerk.slug, "opnamen gezocht", r.fout ?? `${r.aantal ?? 0} gevonden`);
+    return json({ ok: true, ...r });
   }
 
   if (rest === "sleutel" && methode === "POST") {
@@ -403,7 +444,10 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     if (!actie && methode === "GET") {
       const versies = (await db.prepare("SELECT versie, status, notitie, tijd FROM gm_preek_versie WHERE preek_id = ?1 ORDER BY versie DESC LIMIT 50").bind(id).all()).results;
       const inhoud = parse(p.inhoud);
-      return json({ ok: true, preek: { ...p, inhoud, bron, gepubliceerd_inhoud: undefined, heeft_publicatie: !!p.gepubliceerd_inhoud, zichtbaar: zichtbaar(p, nu) }, versies, waarschuwingen: controleerInhoud(inhoud, bron.tekst ?? "") });
+      // Andere preken op dezelfde dag en welke de centrale is (voorkeur: één preek per zondag).
+      const zelfde = (await db.prepare("SELECT id, dienst, titel, status FROM gm_preek WHERE kerk = ?1 AND datum = ?2 AND id != ?3 AND status != 'ingetrokken' ORDER BY dienst").bind(kerk.slug, p.datum, id).all<{ id: number; dienst: string; titel: string; status: string }>()).results;
+      const c = (await centralePreken(db, kerk.slug)).get(p.datum) ?? 0;
+      return json({ ok: true, preek: { ...p, inhoud, bron, gepubliceerd_inhoud: undefined, heeft_publicatie: !!p.gepubliceerd_inhoud, zichtbaar: zichtbaar(p, nu), centraal: c === id }, zelfde_dag: zelfde.map((x) => ({ ...x, centraal: c === x.id })), versies, waarschuwingen: controleerInhoud(inhoud, bron.tekst ?? "") });
     }
 
     if (!actie && methode === "PUT") {
@@ -544,6 +588,17 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       // Wachtte een automatische verwerking op deze uitwerking? Dan gaat die nu verder met platen en voorlezen.
       if (await hervatNaInvoer(db, p.id, nu)) await log(db, kerk.slug, "automatische verwerking hervat na inlezen", p.slug);
       return json({ ok: true, fouten: n.fouten, waarschuwingen: ["Gemaakt door een taalmodel: controleer de theologische lijn tegen de preek en de Schrift, alle verwijzingen en elke toeschrijving aan de predikant.", ...zuivering, ...controleerInhoud(inhoud, bron.tekst ?? "")] });
+    }
+
+    // ---- centrale preek van deze zondag aanwijzen (geen nieuwe versie; geldt direct op de startpagina) ----
+    if (actie === "centraal" && methode === "POST") {
+      const body = await leesJson(request, 500);
+      if (body instanceof Response) return body;
+      const sleutel = `centraal:${p.datum}`;
+      if (body.aan === false) await db.prepare("DELETE FROM gm_waarde WHERE kerk = ?1 AND sleutel = ?2 AND waarde = ?3").bind(kerk.slug, sleutel, String(id)).run();
+      else await db.prepare("INSERT INTO gm_waarde (kerk, sleutel, waarde, tijd) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (kerk, sleutel) DO UPDATE SET waarde = excluded.waarde, tijd = excluded.tijd").bind(kerk.slug, sleutel, String(id), nu).run();
+      await log(db, kerk.slug, body.aan === false ? "centrale preek losgelaten" : "centrale preek gekozen", `${p.slug}`);
+      return json({ ok: true, centraal: body.aan !== false });
     }
 
     // ---- controlelijst: een punt afvinken (geen nieuwe versie, status blijft) ----

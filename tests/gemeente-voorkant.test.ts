@@ -112,6 +112,21 @@ describe("startpagina: het beeld van de week (Europe/Amsterdam)", () => {
     expect(b.woensdag.slug).toBe("2026-11-29-ochtend");
     expect(b.woensdagZichtbaar).toBe(true);
   });
+  it("één centrale preek per zondag: voorop op de startpagina, en het woensdagmoment hoort erbij (besluit 01-12-2026)", () => {
+    // Zonder aanwijzing: de eerste dienst. Met de middag als centrale preek (en een eigen woensdagmoment): de middag.
+    const mWs = { ...middag, centraal: true, woensdag_vanaf: "2026-12-02T07:00:00+01:00" };
+    const b = op("2026-12-01T10:00:00+01:00", [mWs, ochtend]);
+    expect(b.hoofd.map((p: any) => p.dienst)).toEqual(["middag", "ochtend"]);
+    expect(b.knop.slug).toBe("2026-11-29-middag");
+    expect(b.woensdag.slug).toBe("2026-11-29-middag");
+    // Centrale preek zonder woensdagmoment: het woensdagmoment van de andere dienst blijft zichtbaar.
+    const c = op("2026-12-02T07:30:00+01:00", [{ ...middag, centraal: true }, ochtend]);
+    expect(c.woensdag.slug).toBe("2026-11-29-ochtend");
+    // Eén preek: gewoon die preek.
+    const een = op("2026-12-01T10:00:00+01:00", [ochtend]);
+    expect(een.hoofd.length).toBe(1);
+    expect(een.woensdag.slug).toBe("2026-11-29-ochtend");
+  });
   it("zaterdag: voorbereiding alleen als er voor morgen al een gepubliceerde preek is", () => {
     const zonder = op("2026-12-05T10:00:00+01:00");
     expect(zonder.modus).toBe("week");

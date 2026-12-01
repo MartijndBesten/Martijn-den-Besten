@@ -68,7 +68,7 @@
     var tb = el("tbody");
     data.preken.forEach(function (p) {
       tb.appendChild(el("tr", {}, [
-        el("td", { klas: "c-datum", tekst: K.lang(p.datum) }), el("td", { klas: "c-dienst", tekst: p.dienst }), el("td", { klas: "c-titel", tekst: p.titel || "(nog geen titel)" }), el("td", { klas: "c-status" }, [statusChip(p.status), p.heeft_publicatie && p.status !== "gepubliceerd" && p.status !== "ingepland" && p.status !== "ingetrokken" ? el("div", { klas: "hint", tekst: "Gepubliceerde versie blijft staan tot de wijziging is goedgekeurd." }) : null]),
+        el("td", { klas: "c-datum", tekst: K.lang(p.datum) }), el("td", { klas: "c-dienst", tekst: p.dienst + (p.centraal && data.preken.filter(function (x) { return x.datum === p.datum; }).length > 1 ? " · centraal" : "") }), el("td", { klas: "c-titel", tekst: p.titel || "(nog geen titel)" }), el("td", { klas: "c-status" }, [statusChip(p.status), p.heeft_publicatie && p.status !== "gepubliceerd" && p.status !== "ingepland" && p.status !== "ingetrokken" ? el("div", { klas: "hint", tekst: "Gepubliceerde versie blijft staan tot de wijziging is goedgekeurd." }) : null]),
         el("td", { klas: "c-zicht", "data-label": "Zichtbaar voor bezoekers: ", tekst: p.zichtbaar ? "ja" : p.status === "ingepland" ? "vanaf " + tijd(p.publiceer_op) : "nee" }),
         el("td", { klas: "c-actie" }, [el("a", { href: "#preek/" + p.id, klas: "knop knop-klein", tekst: "Openen" })]),
       ]));
@@ -76,7 +76,40 @@
     t.appendChild(tb);
     k.appendChild(data.preken.length ? t : el("p", { tekst: "Nog geen preken." }));
     main.appendChild(k);
+    main.appendChild(opnamenKaart());
     main.appendChild(nieuwePreek());
+  }
+  /* Nieuwe opnamen van de kerk (als de bron aan staat): per opname één klik om hem te laten verwerken. Martijn kiest;
+     er wordt niets vanzelf verwerkt. Voorkeur: één preek per zondag (besluit 01-12-2026). */
+  function opnamenKaart() {
+    var k = el("section", { klas: "bh-kaart", id: "opnamen" }, [el("h2", { tekst: "Nieuwe opnamen van de kerk" }), el("p", { klas: "laden", tekst: "Laden…" })]);
+    get("/opnamen").then(function (j) {
+      k.removeChild(k.lastChild);
+      var m = el("div");
+      if (!j.bron.actief) { k.appendChild(el("p", { klas: "hint", tekst: "Staat uit. Zodra de kerk toestemming heeft gegeven, zet je dit aan onder Instellingen → Nieuwe opnamen van de kerk herkennen. Tot die tijd plak je de link van de opname bij Nieuwe preek." })); return; }
+      k.appendChild(el("p", { klas: "hint", tekst: "Voorkeur: één preek per zondag, bij voorkeur van de eigen predikant. ‘Voorstel’ is alleen een hulp: jij kiest. Laatst gekeken: " + (j.laatst ? tijd(j.laatst) : "nog niet") + "." }));
+      if (j.fout) k.appendChild(melding("fout", j.fout));
+      if (!j.opnamen.length) k.appendChild(el("p", { tekst: "Geen opnamen van de afgelopen twee weken gevonden." }));
+      var tb = el("tbody");
+      j.opnamen.forEach(function (o) {
+        var actie = o.preek_id ? el("a", { klas: "knop knop-zacht knop-klein", href: "#preek/" + o.preek_id, tekst: "Open preek" }) : el("button", { type: "button", klas: "knop knop-klein", tekst: "Verwerk deze preek", onclick: function (e) {
+          var b = e.currentTarget; b.disabled = true; leeg(m); m.appendChild(melding("let", "Preek aanmaken en verwerking starten…"));
+          post("/preek", { datum: o.datum, dienst: o.dienst, titel: "", schrift: o.schrift, predikant: o.spreker }).then(function (p) {
+            return post("/preek/" + p.id + "/verwerk", o.youtube ? { link: o.mp3, youtube: o.youtube } : { link: o.mp3 }).then(function () { return ververs(); }).then(function () { location.hash = "preek/" + p.id; });
+          }).then(null, function (x) { b.disabled = false; leeg(m); m.appendChild(melding("fout", x.message)); });
+        } });
+        tb.appendChild(el("tr", {}, [
+          el("td", { klas: "c-datum", tekst: K.lang(o.datum) + (o.tijd ? " " + o.tijd : "") }),
+          el("td", { klas: "c-dienst", tekst: o.dienst + (o.voorstel ? " · voorstel" : "") }),
+          el("td", { klas: "c-titel", tekst: [o.spreker, o.schrift].filter(Boolean).join(" · ") + (o.alleenPreek ? "" : " (hele dienst)") }),
+          el("td", { klas: "c-actie" }, [actie]),
+        ]));
+      });
+      if (j.opnamen.length) k.appendChild(el("table", { klas: "bh-tabel bh-lijst" }, [el("thead", {}, [el("tr", {}, ["Dienst", "", "Voorganger en lezing", ""].map(function (x) { return el("th", { tekst: x }); }))]), tb]));
+      k.appendChild(el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Nu kijken", onclick: function () { leeg(m); m.appendChild(melding("let", "Kijken bij de bron…")); post("/opnamen/zoek", {}).then(function () { var n = opnamenKaart(); k.replaceWith(n); }, function (x) { leeg(m); m.appendChild(melding("fout", x.message)); }); } })]));
+      k.appendChild(m);
+    }, function (e) { k.removeChild(k.lastChild); k.appendChild(melding("fout", e.message)); });
+    return k;
   }
   function nieuwePreek() {
     var vandaag = K.vandaag(), d = new Date(vandaag), zondag = K.plus(vandaag, (7 - d.getUTCDay()) % 7);
@@ -85,7 +118,7 @@
     var titelIn = el("input", { type: "text", placeholder: "Voorlopig thema" }), schrift = el("input", { type: "text", placeholder: "bijv. 2 Petrus 3:3-13" }), predikant = el("input", { type: "text" });
     var link = el("input", { type: "url", placeholder: "https://www.hervormdhouten.nl/…/2026-11-29-1500 (alleen preek).mp3", inputmode: "url" });
     var m = el("div");
-    var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Nieuwe preek" }), el("div", { klas: "rij" }, [veld("Datum (zondag)", datum), veld("Dienst", dienst), veld("Schriftgedeelte", schrift), veld("Predikant (optioneel)", predikant)]), veld("Voorlopig thema", titelIn),
+    var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Nieuwe preek" }), el("p", { klas: "hint", tekst: "Voorkeur: één preek per zondag, bij voorkeur van de eigen predikant. Jij kiest welke. Meer preken op één zondag kan ook; wijs dan bij de preek de centrale preek aan (weekthema en woensdagmoment)." }), el("div", { klas: "rij" }, [veld("Datum (zondag)", datum), veld("Dienst", dienst), veld("Schriftgedeelte", schrift), veld("Predikant (optioneel)", predikant)]), veld("Voorlopig thema", titelIn),
       veld("Link naar de opname (MP3, optioneel)", link, "De snelste route: plak de link naar de MP3 ‘alleen preek’ van de kerkwebsite (Beluister diensten → rechtermuisknop op de preek → link kopiëren). Alles wordt dan automatisch uitgeschreven en uitgewerkt; jij doet daarna alleen de eindcontrole. Zonder link voeg je na het aanmaken een bestand of transcriptie toe."),
       el("button", { type: "button", klas: "knop", tekst: "Preek aanmaken", onclick: function () {
       leeg(m);
@@ -112,6 +145,18 @@
         el("p", {}, ["Status: ", statusChip(p.status), p.zichtbaar ? "  · zichtbaar voor bezoekers" : "  · niet zichtbaar voor bezoekers", p.heeft_publicatie && !["gepubliceerd", "ingepland"].includes(p.status) ? " (de eerder gepubliceerde versie blijft staan tot je opnieuw publiceert)" : ""]),
         el("div", { klas: "acties" }, ["kinderen", "tieners", "volwassenen", "verdieping", "woensdag/" + p.slug].map(function (g) { var pad = g.indexOf("woensdag") === 0 ? g : g + "/" + p.slug; return el("a", { klas: "knop knop-zacht knop-klein", href: "/" + KERK + "/" + pad, target: "_blank", rel: "noopener", tekst: "Bekijk: " + g.split("/")[0] }); })),
       ]);
+      // Voorkeur: één preek per zondag. Zijn er meer, dan wijst de redactie de centrale preek aan (weekthema en woensdagmoment).
+      var zelfde = j.zelfde_dag || [];
+      if (zelfde.length) {
+        var anderCentraal = zelfde.filter(function (x) { return x.centraal; })[0];
+        var cm = el("div");
+        kop.appendChild(el("div", { klas: "centraal-keuze" }, [
+          el("p", { tekst: "Deze zondag zijn er " + (zelfde.length + 1) + " preken (ook: " + zelfde.map(function (x) { return x.dienst + (x.titel ? " ‘" + x.titel + "’" : ""); }).join(", ") + "). De centrale preek bepaalt het weekthema op de startpagina en het woensdagmoment." }),
+          p.centraal ? el("p", {}, [el("b", { tekst: "Dit is de centrale preek van deze zondag. " }), el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Niet meer centraal", onclick: function () { post("/preek/" + p.id + "/centraal", { aan: false }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { cm.appendChild(melding("fout", e.message)); }); } })])
+            : el("p", {}, [el("span", { tekst: anderCentraal ? "Centraal is nu: " + anderCentraal.dienst + ". " : "Er is nog geen centrale preek gekozen; dan geldt de eerste dienst van de dag. " }), el("button", { type: "button", klas: "knop knop-klein", tekst: "Maak dit de centrale preek", onclick: function () { post("/preek/" + p.id + "/centraal", { aan: true }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { cm.appendChild(melding("fout", e.message)); }); } })]),
+          cm,
+        ]));
+      }
       if (j.waarschuwingen && j.waarschuwingen.length) kop.appendChild(melding("let", "Controleer vóór goedkeuring:", j.waarschuwingen));
       platenMeld = el("div", { id: "platenStatus" });
       kop.appendChild(platenMeld);
@@ -939,6 +984,20 @@
       el("button", { type: "button", klas: "knop knop-klein", tekst: "Opslaan", onclick: function () { if (schrijver.value === "claude" && !confirm("Claude automatisch kost ongeveer $0,30 per preek uit het AI Gateway-tegoed (binnen het maandbudget bij Limieten). Doorgaan?")) return; leeg(sm2); put("/instellingen", { schrijver: schrijver.value }).then(function (j) { data.instellingen = j.instellingen; sm2.appendChild(melding("ok", "Opgeslagen.")); }, function (e) { sm2.appendChild(melding("fout", e.message)); }); } }),
       sm2,
     ]));
+    // Nieuwe kerkdienstopnamen herkennen (worker/gemeente/opnamen.ts). Standaard uit; alleen aanzetten met toestemming van de kerk.
+    var om = el("div"), oSoort = el("select", {}, [["uit", "Uit"], ["kerkwebsite", "Kerkwebsite (pagina Beluister diensten)"], ["rss", "Podcastfeed (RSS, bijvoorbeeld Kerkdienstgemist)"]].map(function (x) { return el("option", { value: x[0], tekst: x[1] }); }));
+    var oAdres = el("input", { type: "url", placeholder: "https://…", inputmode: "url" }), oEigen = el("input", { type: "text", placeholder: "bijv. ds. A. de Vries" }), oAan = el("input", { type: "checkbox", id: "s-opnamen" });
+    var oKaart = el("section", { klas: "bh-kaart" }, [
+      el("h2", { tekst: "Nieuwe opnamen van de kerk herkennen" }),
+      el("p", { klas: "hint", tekst: "Als dit aan staat, kijkt Bijbelreis hoogstens eens per zes uur of er een nieuwe opname van een dienst is (alleen de lijst, geen audio). Je ziet ze onder Preken en kiest zelf welke preek wordt verwerkt (voorkeur: één preek per zondag, bij voorkeur van de eigen predikant). Er wordt niets vanzelf verwerkt of gepubliceerd." }),
+      melding("let", "Zet dit alleen aan als de kerk schriftelijk toestemming heeft gegeven. De kerkwebsite vraagt automatische bezoekers nu om weg te blijven."),
+      el("div", { klas: "rij" }, [veld("Bron", oSoort), veld("Adres van de bron", oAdres, "Kerkwebsite: de pagina met alle diensten. Podcastfeed: de RSS-link die de kerk aanlevert."), veld("Eigen predikant", oEigen, "Voor het voorstel per zondag.")]),
+      el("div", {}, [el("label", { klas: "schakel", for: "s-opnamen" }, [oAan, el("strong", { tekst: "Aan (toestemming van de kerk is geregeld)" })])]),
+      el("button", { type: "button", klas: "knop knop-klein", tekst: "Opslaan", onclick: function () { leeg(om); put("/opnamebron", { soort: oSoort.value, adres: oAdres.value, eigen_predikant: oEigen.value, actief: oAan.checked }).then(function (j) { oAan.checked = j.bron.actief; om.appendChild(melding("ok", j.bron.actief ? "Opgeslagen. Er wordt nu regelmatig gekeken; zie Preken." : "Opgeslagen (staat uit).")); }, function (e) { om.appendChild(melding("fout", e.message)); }); } }),
+      om,
+    ]);
+    main.appendChild(oKaart);
+    get("/opnamen").then(function (j) { oSoort.value = j.bron.soort; oAdres.value = j.bron.adres || ""; oEigen.value = j.bron.eigen_predikant || ""; oAan.checked = !!j.bron.actief; }, function () {});
     // Voorvertoningscode: bekijken zonder beheerrechten (ook in de iOS-app), bijvoorbeeld voor de predikant of jezelf op de telefoon.
     var vm = el("div");
     main.appendChild(el("section", { klas: "bh-kaart" }, [

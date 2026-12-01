@@ -311,8 +311,10 @@
       if (wb.knop) knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-rand"));
     } else if (week.length) {
       var bijzonder = K.dagen(K.jaarVan(wb.vandaag)).filter(function (d) { return d.datum === wb.vandaag; })[0];
-      var label = wb.modus === "vandaag" ? (wb.weekdag !== 0 && bijzonder ? "Vandaag: " + bijzonder.naam : "Vandaag in de kerk") : wb.modus === "week" ? (week.length > 1 ? "De preken van deze week" : "De preek van deze week") : "De laatste preek · " + K.lang(week[0].datum, true);
-      nu = nuBlok(label, week);
+      var label = wb.modus === "vandaag" ? (wb.weekdag !== 0 && bijzonder ? "Vandaag: " + bijzonder.naam : "Vandaag in de kerk") : wb.modus === "week" ? "De preek van deze week" : "De laatste preek · " + K.lang(week[0].datum, true);
+      // Eén centrale preek en één weekthema (besluit Martijn 01-12-2026). Een tweede preek blijft bereikbaar, kleiner.
+      nu = nuBlok(label, week.slice(0, 1));
+      if (week.length > 1) nu.appendChild(el("p", { klas: "held-nu-ook" }, [wb.modus === "vandaag" ? "Ook vandaag: " : "Ook deze zondag: "].concat(week.slice(1).map(function (p, i) { return el("span", {}, [i ? ", " : "", preekLink(p, (DIENST[p.dienst] || "Dienst").toLowerCase() + ", " + p.titel, "")]); }))));
       knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-licht"));
       knoppen.push(el("a", { klas: "knop knop-rand", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }));
     } else {
@@ -983,7 +985,7 @@
   function woensdag(slug) {
     titel("Even stilstaan");
     var week = dezeWeek();
-    // Eén woensdagmoment per week: van de eerste dienst die er een heeft (meestal de ochtenddienst).
+    // Eén woensdagmoment per week: van de centrale preek van zondag (anders de eerste dienst die er een heeft).
     var kies = slug || ((week.filter(function (x) { return x.woensdag_vanaf; })[0] || week[0] || {}).slug);
     if (!kies) return Promise.resolve(el("div", { klas: "wrap inhoud" }, [el("p", { tekst: "Er is nog geen preek." })]));
     return preek(kies).then(function (p) {

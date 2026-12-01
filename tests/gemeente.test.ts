@@ -554,6 +554,30 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect(b.r.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
+  it("centrale preek per zondag: aanwijzen in het beheer, zichtbaar in /start, zonder nieuwe versie (besluit 01-12-2026)", async () => {
+    await inloggen();
+    const a = (await vraag("POST", "beheer/preek", { datum: "2026-12-13", dienst: "ochtend", titel: "A", schrift: "Jesaja 35:1-10" })).json!.id as number;
+    const b = (await vraag("POST", "beheer/preek", { datum: "2026-12-13", dienst: "middag", titel: "B", schrift: "Lukas 1:26-38" })).json!.id as number;
+    const voor = (await vraag("GET", `beheer/preek/${b}`)).json!;
+    expect(voor.zelfde_dag.map((x: any) => x.id)).toEqual([a]);
+    expect(voor.preek.centraal).toBe(false);
+    expect((await vraag("POST", `beheer/preek/${b}/centraal`, { aan: true })).status).toBe(200);
+    const na = (await vraag("GET", `beheer/preek/${b}`)).json!;
+    expect(na.preek.centraal).toBe(true);
+    expect(na.preek.versie).toBe(voor.preek.versie);
+    expect(na.preek.status).toBe(voor.preek.status);
+    const dag = (j: any) => j.preken.filter((p: any) => p.datum === "2026-12-13").map((p: any) => [p.dienst, !!p.centraal]);
+    expect(dag((await vraag("GET", "start")).json!)).toEqual([["middag", true], ["ochtend", false]].sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+    // Een andere preek aanwijzen vervangt de vorige; loslaten kan alleen door de centrale zelf.
+    await vraag("POST", `beheer/preek/${a}/centraal`, { aan: true });
+    expect((await vraag("GET", `beheer/preek/${b}`)).json!.preek.centraal).toBe(false);
+    expect((await vraag("GET", "beheer/overzicht")).json!.preken.find((p: any) => p.id === a).centraal).toBe(true);
+    await vraag("POST", `beheer/preek/${b}/centraal`, { aan: false });
+    expect((await vraag("GET", `beheer/preek/${a}`)).json!.preek.centraal).toBe(true);
+    await vraag("POST", `beheer/preek/${a}/centraal`, { aan: false });
+    expect((await vraag("GET", `beheer/preek/${a}`)).json!.preek.centraal).toBe(false);
+  });
+
   it("controlelijst: afvinken verandert versie en status niet; onbekend punt wordt geweigerd", async () => {
     await inloggen();
     const id = await preekKlaar({ thema: "Proef" });
