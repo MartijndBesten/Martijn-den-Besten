@@ -163,4 +163,4 @@ geeft nu alleen de verschijntijd terug (inhoud verborgen) — correct. Live cont
 | a1431c0 | Marge 1,5 op de geschatte neurons van het tekenmodel (werkelijk 22–43% hoger) | 344d7515 |
 | fef7e0d | Luisterstudio: vier extra Nederlandse kandidaat-stemmen | 1977f4a0 |
 | 1c811c8 | Mislukte tekenaanroep voorzichtig boeken | bbe6721d |
-| cf76a65 | Label ‘Uitwerking schrijven’ | (volgt) |
+| cf76a65 | Label ‘Uitwerking schrijven’ | 25d81d05 |
