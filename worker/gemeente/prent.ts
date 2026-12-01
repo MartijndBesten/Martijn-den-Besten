@@ -18,15 +18,17 @@ export const PRENT_VERBODEN =
 export type Storyboard = { beschrijving?: string; personen?: string; omgeving?: string; sfeer?: string; prompt?: string; referentie?: boolean };
 
 /** De opdracht voor één bladzijde. ‘prompt’ (Engels, uit het storyboard) heeft voorrang; anders de Nederlandse velden. */
-export function prentOpdracht(plaat: Storyboard, tekenstijl: string): string {
+export function prentOpdracht(plaat: Storyboard, tekenstijl: string, opt: { perPersonage?: boolean } = {}): string {
   const kern = plaat.prompt?.trim() || [plaat.beschrijving, plaat.personen && `People: ${plaat.personen}`, plaat.omgeving && `Setting: ${plaat.omgeving}`, plaat.sfeer && `Mood: ${plaat.sfeer}`].filter(Boolean).join(". ");
   // Alleen de vaste personages die op déze bladzijde horen. Zonder die beperking neemt het beeldmodel iedereen van de
   // personageplaat over (praktijktest 01-12-2026: oma in de werkplaats van Paulus, Paulus bij de bus).
   const op = plaat.referentie ? personagesOpPlaat(plaat, tekenstijl) : [];
-  const personages = op.length
-    ? ` Draw ${op.map((p) => p.naam).join(" and ")} exactly as in reference image 0: ${op.map((p) => `${p.naam}: ${p.beschrijving}`).join("; ")}. ` +
-      `Of the people in reference image 0, only ${op.map((p) => p.naam).join(" and ")} ${op.length === 1 ? "appears" : "appear"} in this picture; do not copy anyone else from it.`
-    : "";
+  // Eén voorbeeld per personage (reference image 0, 1): elk beeld toont precies één persoon. Anders één gezamenlijk voorbeeld.
+  const personages = !op.length ? "" : opt.perPersonage
+    ? ` ${op.slice(0, 2).map((p, i) => `Draw ${p.naam} exactly like the person in reference image ${i} (${p.beschrijving})`).join("; ")}.` +
+      (op.length > 2 ? ` Also ${op.slice(2).map((p) => `${p.naam}: ${p.beschrijving}`).join("; ")}.` : "")
+    : ` Draw ${op.map((p) => p.naam).join(" and ")} exactly as in reference image 0: ${op.map((p) => `${p.naam}: ${p.beschrijving}`).join("; ")}. ` +
+      `Of the people in reference image 0, only ${op.map((p) => p.naam).join(" and ")} ${op.length === 1 ? "appears" : "appear"} in this picture; do not copy anyone else from it.`;
   return `${kern.trim()}.${personages} ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }
 

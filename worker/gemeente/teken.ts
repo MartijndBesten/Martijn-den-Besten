@@ -4,12 +4,12 @@
 
 import { tekenPrent } from "./ai";
 import { blobBytes } from "./basis";
-import { kleurplaatOpdracht, personagesOpPlaat, prentOpdracht, referentieOpdracht } from "./prent";
+import { kleurplaatOpdracht, personages, personagesOpPlaat, prentOpdracht, referentieOpdracht } from "./prent";
 
 /** Een fout in de vraag (verkeerde bladzijde, leeg storyboard): de beheerder moet eerst iets aanvullen. */
 export class InvoerFout extends Error {}
 
-export type Tekenwerk = { soort: "plaat"; niveau: "jong" | "oud"; n: number | "ref" } | { soort: "kleurplaat"; n: number };
+export type Tekenwerk = { soort: "plaat"; niveau: "jong" | "oud"; n: number | "ref"; naam?: string } | { soort: "kleurplaat"; n: number };
 
 /** Tekent één plaat of kleurplaat voor deze preek en bewaart die als kandidaat. */
 export async function tekenVoorPreek(
@@ -31,21 +31,28 @@ export async function tekenVoorPreek(
     if (!kind || !Array.isArray(kind.verhaal) || !kind.verhaal.length) throw new InvoerFout("Er is nog geen kinderverhaal voor deze leeftijd.");
     if (werk.n === "ref") {
       if (!kind.tekenstijl) throw new InvoerFout("Beschrijf eerst de vaste personages (tekenstijl) van dit verhaal.");
-      opdracht = referentieOpdracht(kind.tekenstijl);
-      W = 496; H = 368; titel = `${werk.niveau}: personages`;
+      const p = werk.naam ? personages(kind.tekenstijl).find((x) => x.naam === werk.naam) : undefined;
+      if (werk.naam && !p) throw new InvoerFout(`Het personage ${werk.naam} staat niet in de tekenstijl.`);
+      opdracht = referentieOpdracht(p ? `${p.naam}: ${p.beschrijving}` : kind.tekenstijl);
+      W = 496; H = 368; titel = p ? `${werk.niveau}: personage ${p.naam}` : `${werk.niveau}: personages`;
     } else {
       const blad = Number.isInteger(werk.n) ? kind.verhaal[werk.n] : null;
       if (!blad) throw new InvoerFout("Onbekende bladzijde.");
       if (!blad.plaat?.prompt && !blad.plaat?.beschrijving) throw new InvoerFout("Vul eerst het storyboard van deze bladzijde in.");
-      opdracht = prentOpdracht(blad.plaat, kind.tekenstijl || "");
-      // Het voorbeeld alleen meegeven als er een vast personage op deze bladzijde staat.
-      if (blad.plaat?.referentie && kind.referentie_id && personagesOpPlaat(blad.plaat, kind.tekenstijl || "").length) {
-        const ref = await db.prepare("SELECT beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3").bind(kerk, kind.referentie_id, preekId).first<{ beeld: ArrayBuffer }>();
-        if (ref?.beeld) refs = [blobBytes(ref.beeld)];
+      // Voorbeelden alleen voor de vaste personages die op deze bladzijde staan: per personage een eigen plaat (hoogstens
+      // twee), of anders de gezamenlijke personageplaat (oudere preken).
+      const op = blad.plaat?.referentie ? personagesOpPlaat(blad.plaat, kind.tekenstijl || "") : [];
+      const eigen = op.map((p) => kind.referenties?.[p.naam]).filter((x: unknown): x is number => Number.isInteger(x));
+      const perPersonage = eigen.length > 0 && eigen.length === Math.min(op.length, 2);
+      const ids: number[] = perPersonage ? eigen.slice(0, 2) : op.length && kind.referentie_id ? [kind.referentie_id] : [];
+      for (const id of ids) {
+        const ref = await db.prepare("SELECT beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3").bind(kerk, id, preekId).first<{ beeld: ArrayBuffer }>();
+        if (ref?.beeld) refs.push(blobBytes(ref.beeld));
       }
+      opdracht = prentOpdracht(blad.plaat, kind.tekenstijl || "", { perPersonage: perPersonage && refs.length === ids.length });
       titel = `${werk.niveau}: bladzijde ${werk.n + 1}`;
     }
-    sleutel = `prent|${werk.niveau}|${werk.n === "ref" ? "ref" : String(werk.n)}|${nu}`;
+    sleutel = `prent|${werk.niveau}|${werk.n === "ref" ? (werk.naam ? `ref-${werk.naam}` : "ref") : String(werk.n)}|${nu}`;
   }
   if (opt.extra && opt.extra.trim()) opdracht = `${opt.extra.trim().slice(0, 600)}. ${opdracht}`;
   const r = await tekenPrent(env, db, kerk, dagbudget, opdracht, nu, { breedte: W, hoogte: H, referenties: refs, seed: opt.seed, soort });
@@ -66,7 +73,8 @@ export async function kies(db: D1Database, kerk: string, inhoud: any, werk: Teke
   } else {
     const kind = inhoud?.groepen?.kinderen?.[werk.niveau];
     if (!kind) throw new InvoerFout("Er is nog geen kinderverhaal voor deze leeftijd.");
-    if (werk.n === "ref") kind.referentie_id = beeldId;
+    if (werk.n === "ref" && werk.naam) (kind.referenties ??= {})[werk.naam] = beeldId;
+    else if (werk.n === "ref") kind.referentie_id = beeldId;
     else {
       const blad = kind.verhaal?.[werk.n];
       if (!blad) throw new InvoerFout("Onbekende bladzijde.");
@@ -82,8 +90,15 @@ export function tekenlijst(inhoud: any, alleenOntbrekend = true): Tekenwerk[] {
   for (const niveau of ["jong", "oud"] as const) {
     const kind = inhoud?.groepen?.kinderen?.[niveau];
     if (!kind || !Array.isArray(kind.verhaal)) continue;
+    // Personageplaten: één per vast personage met een naam (die als voorbeeld op een bladzijde voorkomt), anders één gezamenlijke.
     const metRef = kind.tekenstijl && kind.verhaal.some((b: any) => b?.plaat?.referentie);
-    if (metRef && (!alleenOntbrekend || !kind.referentie_id)) uit.push({ soort: "plaat", niveau, n: "ref" });
+    const ps = metRef ? personages(kind.tekenstijl).filter((p) => p.naam !== "the main character") : [];
+    if (metRef && ps.length) {
+      for (const p of ps) {
+        const nodig = kind.verhaal.some((b: any) => b?.plaat?.referentie && personagesOpPlaat(b.plaat, kind.tekenstijl).some((x) => x.naam === p.naam));
+        if (nodig && (!alleenOntbrekend || !kind.referenties?.[p.naam])) uit.push({ soort: "plaat", niveau, n: "ref", naam: p.naam });
+      }
+    } else if (metRef && (!alleenOntbrekend || !kind.referentie_id)) uit.push({ soort: "plaat", niveau, n: "ref" });
     kind.verhaal.forEach((b: any, n: number) => {
       if ((b?.plaat?.prompt || b?.plaat?.beschrijving) && (!alleenOntbrekend || !b?.plaat?.beeld_id)) uit.push({ soort: "plaat", niveau, n });
     });
@@ -94,4 +109,4 @@ export function tekenlijst(inhoud: any, alleenOntbrekend = true): Tekenwerk[] {
   return uit;
 }
 
-export const werkNaam = (w: Tekenwerk) => (w.soort === "kleurplaat" ? `kleurplaat ${w.n + 1}` : w.n === "ref" ? `${w.niveau}: personages` : `${w.niveau}: bladzijde ${w.n + 1}`);
+export const werkNaam = (w: Tekenwerk) => (w.soort === "kleurplaat" ? `kleurplaat ${w.n + 1}` : w.n === "ref" ? (w.naam ? `${w.niveau}: personage ${w.naam}` : `${w.niveau}: personages`) : `${w.niveau}: bladzijde ${w.n + 1}`);

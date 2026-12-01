@@ -134,6 +134,12 @@ function kind(v: unknown, fouten: string[]) {
     // Personages en stijl die op alle platen van dit verhaal gelijk blijven (voor herkenbare, consistente illustraties).
     tekenstijl: s(o.tekenstijl, 600),
     referentie_id: Number.isInteger(o.referentie_id) && (o.referentie_id as number) > 0 ? (o.referentie_id as number) : 0,
+    // Eén voorbeeldplaat per vast personage (naam uit de tekenstijl → beeld-id); een bladzijde krijgt alleen die van wie erop staat.
+    referenties: (() => {
+      const r: Record<string, number> = {};
+      for (const [k, v] of Object.entries(obj(o.referenties))) if (/^[\p{L}'’ -]{1,32}$/u.test(k) && Number.isInteger(v) && (v as number) > 0) r[k] = v as number;
+      return Object.keys(r).length ? r : undefined;
+    })(),
     verhaal: arr(o.verhaal, 8, (x) => {
       const p = obj(x);
       if (!s(p.tekst)) return null;

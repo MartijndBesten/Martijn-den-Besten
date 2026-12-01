@@ -193,6 +193,39 @@ describe("automatische verwerking", () => {
     expect(p.heeft_publicatie).toBe(false);
   });
 
+  it("twee vaste personages: eigen voorbeeldplaat per personage, per bladzijde alleen wie erop staat", async () => {
+    const tekeningen: { prompt: string; beelden: number }[] = [];
+    env.AI = {
+      run: async (model: string, input: any) => {
+        if (!model.includes("flux")) return { text: "" };
+        const fd = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
+        tekeningen.push({ prompt: String(fd.get("prompt")), beelden: [...fd.keys()].filter((k) => k.startsWith("input_image_")).length });
+        return { image: b64(jpeg()) };
+      },
+    };
+    const id = await nieuwePreek();
+    const inhoud = { thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", tekenstijl: "Paul: a man with a short grey beard; Anna: an old woman with white hair", verhaal: [
+      { tekst: "Paulus naait een tent.", plaat: { prompt: "Paul sewing a tent in his workshop", personen: "Paulus", referentie: true } },
+      { tekst: "Oma zit bij het raam.", plaat: { prompt: "Anna sitting by the window", personen: "oma Anna", referentie: true } },
+      { tekst: "Samen bij de bus.", plaat: { prompt: "Paul and Anna at the bus stop", referentie: true } },
+      { tekst: "Een huis.", plaat: { prompt: "A sturdy house on a hill", referentie: true } },
+    ] } } } };
+    expect((await vraag("POST", `beheer/preek/${id}/importeer`, { json: JSON.stringify(inhoud) })).status).toBe(200);
+    await vraag("POST", `beheer/preek/${id}/verwerk`, { stap: "platen" });
+    expect((await draaiTotKlaar(id)).status).toBe("klaar");
+    const jong = (await vraag("GET", `beheer/preek/${id}`)).json!.preek.inhoud.groepen.kinderen.jong;
+    expect(Object.keys(jong.referenties).sort()).toEqual(["Anna", "Paul"]);
+    expect(jong.verhaal.every((b: any) => b.plaat.beeld_id > 0)).toBe(true);
+    const plaat = (begin: string) => tekeningen.find((t) => t.prompt.startsWith(begin))!;
+    expect(tekeningen.filter((t) => t.prompt.includes("exactly one person"))).toHaveLength(2);
+    expect(plaat("Paul sewing").beelden).toBe(1);
+    expect(plaat("Paul sewing").prompt).not.toContain("Anna");
+    expect(plaat("Anna sitting").beelden).toBe(1);
+    expect(plaat("Paul and Anna").beelden).toBe(2);
+    expect(plaat("Paul and Anna").prompt).toContain("reference image 1");
+    expect(plaat("A sturdy house").beelden).toBe(0);
+  });
+
   it("kan worden gestopt", async () => {
     const id = await nieuwePreek("Johannes de Doper zat in de gevangenis. ".repeat(20));
     await vraag("POST", `beheer/preek/${id}/verwerk`, {});

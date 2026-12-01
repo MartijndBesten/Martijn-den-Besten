@@ -371,7 +371,10 @@
       var kind = p.inhoud.groepen.kinderen[niveau] || {};
       var m = el("div");
       var stijl = el("textarea", { rows: 3 }); stijl.value = kind.tekenstijl || "";
-      var refBeeld = kind.referentie_id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referentie_id + ".jpg", alt: "Referentieplaat met de personages", style: "max-width:260px;border-radius:10px;display:block;margin:6px 0" }) : el("p", { klas: "hint", tekst: "Nog geen referentieplaat." });
+      var perPersonage = kind.referenties ? Object.keys(kind.referenties) : [];
+      var refBeeld = perPersonage.length
+        ? el("div", { klas: "acties" }, perPersonage.map(function (naam) { return el("figure", { style: "margin:6px 8px 6px 0" }, [el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referenties[naam] + ".jpg", alt: "Voorbeeldplaat van " + naam, style: "max-width:180px;border-radius:10px;display:block" }), el("figcaption", { klas: "hint", tekst: naam })]); }))
+        : kind.referentie_id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referentie_id + ".jpg", alt: "Referentieplaat met de personages", style: "max-width:260px;border-radius:10px;display:block;margin:6px 0" }) : el("p", { klas: "hint", tekst: "Nog geen referentieplaat." });
       vak.appendChild(el("div", { klas: "pb-beheer-stijl" }, [veld("Vaste personages en stijl (Engels, voor herkenbare figuren op elke plaat)", stijl, "Bijvoorbeeld: a Dutch family of four… Alleen nodig als dezelfde personen op meer bladzijden staan."), refBeeld,
         el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken referentieplaat", onclick: function () { leeg(m); bewaarKind(function (kk) { kk.tekenstijl = stijl.value; }).then(function () { m.appendChild(melding("let", "Bezig met tekenen…")); return post("/preek/" + p.id + "/plaat", { niveau: niveau, referentie: true }); }).then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Referentieplaat getekend (#" + j.id + "). Kies hem hieronder als hij goed is.")); toonKandidaten("ref", null, m); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); }); } })]), m]));
       // Alle bladzijden zonder plaat in één keer laten tekenen, na elkaar (een plaat duurt één tot vier minuten). Er wordt
