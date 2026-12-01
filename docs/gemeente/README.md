@@ -2,6 +2,8 @@
 
 Eerste gemeente: **Sionkerk Houten** op `https://bijbelreis.nl/sionkerk`, beheer op `https://bijbelreis.nl/sionkerk/beheer`.
 Ontwikkeld door Denckh. Begonnen 29 november 2026 (eerste adventszondag). Status en open punten: [HANDOFF.md](HANDOFF.md).
+**Definitieve acceptatielijst (01-12-2026)** met per onderdeel status, testresultaat en resterende blokkade, en de
+zondagsroute: `projects/bijbelreis-sionkerk/ACCEPTATIE.md` in de workbench-repository (ook op `main`).
 
 ## Besluiten 1 december 2026 (kort)
 

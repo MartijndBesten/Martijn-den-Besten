@@ -63,9 +63,13 @@ escaping en bewaartermijnen zijn in orde en getest.
 4. **De bezoekershash** staat 400 dagen bij elk bezoek. Hij is per dag anders en niet terug te rekenen, maar formeel
    een pseudoniem gegeven. Voorstel: de unieke bezoekers per dag na afloop van de dag in een dagtotaal opslaan en de
    kolom daarna leegmaken. Kleine verbouwing van `bezoekOverzicht`; nu niet gedaan.
-5. **CSP** staat `static.cloudflareinsights.com` en `cloudflareinsights.com` toe, maar Cloudflare Web Analytics wordt
-   niet gebruikt. Voorstel: die twee uit de CSP halen (strakker). Niet gedaan: de `_headers` zijn gedeeld met de
-   hoofdsite, en het is denkbaar dat de toestemming bewust voor later is gezet.
+5. **CSP en Cloudflare Web Analytics** — *bijgewerkt 01-12-2026 (acceptatiecontrole):* Cloudflare Web Analytics staat
+   voor de zone bijbelreis.nl wél aan (automatische injectie; gelezen door de uitrolhulp) en Cloudflare zette de
+   teller (`static.cloudflareinsights.com/beacon.min.js`) in de pagina's. Dat strookt niet met de privacyverklaring
+   (‘zonder dienst van buiten’). Opgelost voor bijbelreis.nl: `scripts/embed-assets.mjs` haalt beide hosts uit de CSP
+   van de Bijbelreis-Worker (commit `bf745e4`, live 1f70abe0); de browser blokkeert de teller, er gaat niets naar
+   Cloudflare. De hoofdsite houdt haar eigen regels. Netjes afronden: de automatische injectie in het Cloudflare-
+   dashboard uitzetten (Analytics & Logs → Web Analytics → bijbelreis.nl); dan verdwijnt ook de consolemelding.
 6. **Herkomst van de nieuwe verhaalpagina’s** (`/verhaal/…`, zie `docs/bijbelreis-vindbaar/README.md`): die pagina’s
    meten niets. Wie via Google op een verhaalpagina komt en doorklikt, telt in de atlas als ‘direct’. Om te zien of de
    vindbaarheid werkt, is Google Search Console de plek (geen extra meting nodig).
