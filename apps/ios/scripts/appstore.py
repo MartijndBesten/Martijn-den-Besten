@@ -216,11 +216,14 @@ def voorbereiden(app, s):
         loc = next((l for l in locs.get("data", []) if l["attributes"].get("locale") == TAAL), None)
         attrs = {"name": META["naam"], "subtitle": META["ondertitel"], "privacyPolicyUrl": META["privacyUrl"]}
         if loc:
-            # Bestaande naam en ondertitel (door Martijn in App Store Connect gekozen) niet overschrijven.
-            attrs = {k: v for k, v in attrs.items() if not loc["attributes"].get(k)} or {"privacyPolicyUrl": META["privacyUrl"]}
-            api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
+            # Een bestaande naam blijft staan. De ondertitel volgt de metadata (positionering ‘Naast je open Bijbel’,
+            # besluit Martijn 1-12-2026). Alleen sturen wat verschilt: Apple weigert een ongewijzigd veld in sommige staten.
+            attrs = {k: v for k, v in attrs.items() if loc["attributes"].get(k) != v and (k != "name" or not loc["attributes"].get(k))}
+            if attrs:
+                api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
         else:
             api("/v1/appInfoLocalizations", "POST", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": TAAL, **attrs}, "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
+        if info.get("categorie") != "EDUCATION":
         api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
 
     kop("Versieteksten (nl-NL): beschrijving, trefwoorden, promotietekst, support- en marketing-URL")
