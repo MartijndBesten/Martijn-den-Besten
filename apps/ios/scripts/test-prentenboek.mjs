@@ -71,6 +71,24 @@ await stap("Voorlezen: knop aanwezig, starten en stoppen zonder fouten", async (
   verwacht(!fouten.length, "fout in de pagina: " + fouten[0]);
 });
 
+await stap("ontdekplaat (4–7): elk voorwerp reageert op een tik in het midden", async () => {
+  await page.getByRole("button", { name: "4–7 jaar" }).first().click().catch(() => {});
+  const knop = page.locator(".spelknop", { hasText: "Wat zie je" });
+  if (!(await knop.count())) { resultaten.push("      (geen ontdekplaat bij deze preek: overgeslagen)"); return; }
+  await knop.first().click();
+  const s = page.locator(".spelvak section.act-ontdek");
+  await s.scrollIntoViewIfNeeded();
+  const ids = await s.locator("li[data-id]").evaluateAll((l) => l.map((x) => x.getAttribute("data-id")));
+  for (const id of ids) {
+    const r = await s.locator(`[data-id="${id}"]:not(li)`).first().boundingBox();
+    verwacht(r, `voorwerp ${id} staat niet op de plaat`);
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await page.waitForTimeout(120);
+  }
+  const gevonden = await s.locator("li.gevonden").count();
+  verwacht(gevonden === ids.length, `${gevonden} van de ${ids.length} voorwerpen reageerden`);
+});
+
 await stap("ingesproken audio (indien aanwezig) in delen geleverd (206)", async () => {
   const ids = await page.evaluate(async (adres) => {
     const slug = adres.split("/").pop();
