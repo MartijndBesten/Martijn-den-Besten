@@ -224,7 +224,7 @@ def voorbereiden(app, s):
         else:
             api("/v1/appInfoLocalizations", "POST", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": TAAL, **attrs}, "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
         if info.get("categorie") != "EDUCATION":
-        api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
+            api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
 
     kop("Versieteksten (nl-NL): beschrijving, trefwoorden, promotietekst, support- en marketing-URL")
     st, locs = api(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
