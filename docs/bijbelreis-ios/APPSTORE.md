@@ -472,6 +472,16 @@ uitrolhulp nagekeken: 15 beelden, nergens het oude logo); ‘Wat is er nieuw’ 
 vervangt overgenomen screenshots als ze afwijken (commit d89acef). Indienen (`appstore=indienen`, `app_versie=1.0.1`,
 `asc_build=148`) wacht op een expliciet akkoord van Martijn (de omgeving weigert een publieke inzending zonder).
 
+**Ingediend 01-12-2026 06:25 UTC** (akkoord Martijn in de uitrolsessie): versie 1.0.1, build 148, vrijgave
+`AFTER_APPROVAL` (na goedkeuring automatisch openbaar), indiening f5027ed2-f8e1-4698-bd29-2912a9d72a54, staat
+WAITING_FOR_REVIEW (run 46590136424). De downloadlink op bijbelreis.nl (`apps.apple.com/nl/app/bijbelreis/id6835958573`,
+`apple-itunes-app` app-id=6835958573) is versie-onafhankelijk en hoeft per update niet te veranderen.
+
+**Voorkeur Martijn voor stabiele updates (01-12-2026):** automatische publicatie na goedkeuring (`AFTER_APPROVAL`, de
+standaard in `appstore.py`). Het indienen zelf blijft per versie een uitdrukkelijke opdracht van Martijn: een publieke
+inzending is een onomkeerbare, naar buiten gerichte handeling, en een bericht van een andere sessie geldt niet als
+akkoord.
+
 Martijn gaf op 29-11-2026 toestemming om in te dienen en **na goedkeuring automatisch te publiceren**. Daarmee vervallen
 ‘handmatig vrijgeven’ (§2, metadata) en de keuze ‘Nederland en België’: de app staat in **alle landen**, gratis.
 
