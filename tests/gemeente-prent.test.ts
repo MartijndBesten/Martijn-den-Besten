@@ -51,6 +51,12 @@ describe("prentenboek: vaste regels voor Bijbelse taferelen", () => {
     // Met voorbeeld: het uiterlijk staat er één keer (bij het personage), niet dubbel.
     const m = prentOpdracht({ prompt: "John sits in a small stone prison room", referentie: true }, OUD_QA);
     expect(m.split("shaggy knee-length tunic").length - 1).toBe(1);
+    // Een afwijkende beschrijving in het storyboard zelf verdwijnt; anderen in andere zinnen blijven zoals ze zijn.
+    const z = prentOpdracht({ prompt: "John the Baptist (a lean man with long wild dark brown hair and a short dark beard) stands by the river. A mother with long brown hair watches", referentie: false }, "");
+    expect(z).not.toContain("long wild dark brown hair");
+    expect(z).toContain("A mother with long brown hair");
+    // Alleen genoemd (‘de vrienden van Johannes’), niet op de plaat: geen Johannes toevoegen.
+    expect(prentOpdracht({ prompt: "Two men walk along a dusty road by a lake", personen: "De twee vrienden van Johannes" }, OUD_MIDDAG)).not.toContain("shaggy");
   });
   it("Bijbelse taferelen zonder moderne voorwerpen; taferelen van nu niet", () => {
     expect(prentOpdracht({ prompt: "Two disciples walk along a dusty road in Galilee" }, "")).toContain(BIJBELTIJD);
@@ -59,6 +65,7 @@ describe("prentenboek: vaste regels voor Bijbelse taferelen", () => {
     expect(prentOpdracht({ prompt: "A girl reads about Noah in a picture Bible on the sofa" }, "")).not.toContain(BIJBELTIJD);
     expect(bijbelsTafereel("John the Baptist in the wilderness by the Jordan")).toBe(true);
     expect(bijbelsTafereel("children in a modern classroom", "bijbel")).toBe(true);
+    expect(bijbelsTafereel("A village street in ancient Israel. No modern clothes.")).toBe(true);
     expect(kleurplaatOpdracht({ prompt: "John the Baptist baptizing people in the Jordan river" })).toContain(JOHANNES_DE_DOPER);
     expect(kleurplaatOpdracht({ prompt: "John the Baptist baptizing people in the Jordan river" })).toContain(BIJBELTIJD);
   });
@@ -66,7 +73,7 @@ describe("prentenboek: vaste regels voor Bijbelse taferelen", () => {
     const inhoud = { groepen: { kinderen: { jong: { verhaal: [
       { tekst: "Johannes zit in de gevangenis.", plaat: { prompt: "A dark stone room with a small window", beeld_id: 1 } },
       { tekst: "De vrienden gaan op weg.", plaat: { prompt: "Two disciples in Galilee walking past a lamp with a lampshade", beeld_id: 2 } },
-      { tekst: "Johannes hoort het goede nieuws.", plaat: { prompt: "John listens to his two friends in the prison", beeld_id: 3 } },
+      { tekst: "Johannes hoort het goede nieuws.", plaat: { prompt: "John listens to his two friends in the prison. No lamps, no electric light", beeld_id: 3 } },
     ] } } } };
     const w = controleerInhoud(inhoud as any).join("\n");
     expect(w).toContain("bladzijde 1: de tekst noemt Johannes");
