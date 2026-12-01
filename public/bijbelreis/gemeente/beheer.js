@@ -925,7 +925,7 @@
     main.appendChild(k);
   }
   // ---------- automatisch verwerken (worker/gemeente/verwerking.ts, docs/gemeente/automatisering.md) ----------
-  var STAPNAAM = { transcriptie: "Opname uitschrijven", uitwerking: "Uitwerking schrijven (vijf delen)", platen: "Platen en kleurplaten tekenen", voorlezen: "Voorlezen inspreken", klaar: "Klaar voor jouw eindcontrole" };
+  var STAPNAAM = { transcriptie: "Opname uitschrijven", uitwerking: "Uitwerking schrijven", platen: "Platen en kleurplaten tekenen", voorlezen: "Voorlezen inspreken", klaar: "Klaar voor jouw eindcontrole" };
   /** Bedrag in dollar met een decimale komma, zoals in de rest van de Nederlandse tekst ($0,09). */
   function dollar(x, d) { return "$" + Number(x || 0).toFixed(d).replace(".", ","); }
   function duur(s) { s = Math.max(0, Math.round(s)); return s < 90 ? s + " s" : Math.round(s / 60) + " min"; }
