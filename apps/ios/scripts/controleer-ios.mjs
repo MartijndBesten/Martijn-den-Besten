@@ -29,6 +29,9 @@ moet(info.ITSAppUsesNonExemptEncryption === false, "Info.plist: ITSAppUsesNonExe
 moet(JSON.stringify(info.UIRequiredDeviceCapabilities) === '["arm64"]', "Info.plist: alleen arm64 vereist");
 moet(info.UILaunchStoryboardName === "LaunchScreen", "Info.plist: opstartscherm LaunchScreen");
 moet(info.UIStatusBarStyle === "UIStatusBarStyleDarkContent", "Info.plist: donkere statusbalktekst (op de lichte kop)");
+// De stijl uit Info.plist geldt alleen als de schermcontroller hem niet zelf bepaalt; anders volgt iOS de donkere modus
+// en staat er witte tekst op de lichte band (app-laag.css).
+moet(info.UIViewControllerBasedStatusBarAppearance === false, "Info.plist: statusbalkstijl voor de hele app (niet per scherm)");
 const telefoon = info.UISupportedInterfaceOrientations || [], ipad = info["UISupportedInterfaceOrientations~ipad"] || [];
 moet(telefoon.includes("UIInterfaceOrientationPortrait") && telefoon.length === 3 && !telefoon.includes("UIInterfaceOrientationPortraitUpsideDown"), "Info.plist: iPhone staand en liggend (niet ondersteboven)");
 moet(ipad.length === 4, "Info.plist: iPad alle vier de standen (nodig voor multitasking)");

@@ -100,7 +100,7 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
     // Herkenbaar als app (voor de CSS van de app-laag), eigen CSP, en de app-laag als eerste script.
     vervang("html-kenmerk", /<html lang="nl"/, '<html lang="nl" data-app="ios"');
     vervang("csp", /<meta charset="UTF-8" \/>/, `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${doel.startsWith("bijbelreis/gemeente/") ? CSP_GEMEENTE : CSP}" />`);
-    vervang("app-laag", /\n?\s*<\/head>/, '\n    <link rel="stylesheet" href="/app/app-laag.css" />\n    <script src="/app/adressen.js"></script>\n    <script src="/app/app-laag.js"></script>\n  </head>');
+    vervang("app-laag", /\n?\s*<\/head>/, '\n    <link rel="stylesheet" href="/app/app-laag.css" />\n    <script src="/app/adressen.js"></script>\n    <script src="/app/app-laag.js"></script>\n    <script src="/app/start.js"></script>\n  </head>');
 
     if (doel === "index.html") {
       // Geen installeerbare website in de app: geen manifest, geen apple-/web-app-meta, geen service worker.
