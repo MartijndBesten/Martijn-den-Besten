@@ -27,7 +27,8 @@ html[data-app]::before { z-index: 4000; }
 /* De balk onderaan vervangt in de app de zes tabs van de website. */
 html[data-app-nav] { --onderbalk-h: 58px; }
 html[data-app-nav] .tabs { display: none; }
-.app-nav { position: fixed; z-index: 3500; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px)); background: #fffdf8; border-top: 1px solid rgba(36, 61, 112, 0.14); }
+/* Zelfde laag als de tabs van de website: onder de vensters (ouderpoort, delen, hulp), zodat hun knoppen vrij blijven. */
+.app-nav { position: fixed; z-index: 1400; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px)); background: #fffdf8; border-top: 1px solid rgba(36, 61, 112, 0.14); }
 .app-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 2px; border: 0; background: none; color: #5d6577; font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .app-nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .app-nav button[aria-current="page"] { color: #243d70; }

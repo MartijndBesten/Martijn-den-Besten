@@ -39,8 +39,8 @@
     D.body.appendChild(nav);
     D.documentElement.setAttribute("data-app-nav", "");
   }
+  // Markeert alleen de balk; welk scherm het startscherm toont, bepaalt `actief` (gezet door naar()).
   function markeer(k) {
-    actief = k;
     if (!nav) return;
     [].forEach.call(nav.children, function (b) { if (b.getAttribute("data-app-tab") === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   }
@@ -206,6 +206,11 @@
   function begin() {
     maakNav();
     if (!ATLAS) { markeer(/\/gemeente\//.test(W.location.pathname) ? "gemeente" : "bewaard"); return; }
+    // Het actieve onderdeel volgt wat er in beeld staat, ook als de atlas zelf van plek wisselt (een link, terug, een
+    // treffer): staat het startscherm dicht, dan is het Ontdekken, of Bewaard bij het reispaspoort.
+    var vs = D.getElementById("voorscherm");
+    var volg = function () { if (vs && vs.hidden) actief = "start"; if (vs && vs.hidden) markeer(D.body.getAttribute("data-modus") === "pas" ? "bewaard" : "ontdekken"); };
+    if (vs && W.MutationObserver) { var mo = new W.MutationObserver(volg); mo.observe(vs, { attributes: true, attributeFilter: ["hidden"] }); mo.observe(D.body, { attributes: true, attributeFilter: ["data-modus"] }); }
     var tab = null;
     try { tab = W.sessionStorage.getItem("bijbelreis:app-tab"); W.sessionStorage.removeItem("bijbelreis:app-tab"); } catch (e) { /* dan Start */ }
     // Opent de app op een verhaal of stap (een link), dan staat de atlas voor: Ontdekken is actief.

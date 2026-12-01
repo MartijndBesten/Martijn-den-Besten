@@ -3063,8 +3063,12 @@
       delen: TABS.map((t) => { const k = $("t-" + t), svg = k.querySelector("svg"), w = k.querySelector(".tabwoord"); return { t, svg: svg ? svg.outerHTML : "", woord: w ? w.textContent : t }; }),
       esc,
     });
-    vsInert = [...document.body.children].filter((c) => c !== el && c.tagName !== "SCRIPT" && !c.inert && !c.classList.contains("app-nav"));
-    vsInert.forEach((c) => (c.inert = true));
+    // Stond het scherm al open (de app wisselt tussen haar hoofdonderdelen), dan is de rest al afgeschermd: niet opnieuw
+    // bepalen, anders weet sluiten niet meer wat het moet vrijgeven en blijft de atlas onbereikbaar.
+    if (el.hidden) {
+      vsInert = [...document.body.children].filter((c) => c !== el && c.tagName !== "SCRIPT" && !c.inert && !c.classList.contains("app-nav"));
+      vsInert.forEach((c) => (c.inert = true));
+    }
     document.body.classList.add("vs-open");
     el.hidden = false;
     // De focus op het scherm zelf (niet op de knop): een schermlezer begint bij de titel, en er staat geen focusrand op de

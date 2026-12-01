@@ -217,6 +217,7 @@ export const SCENARIOS = {
       }
       return "FOUT geen speurtochtvraag met één goed antwoord";`), ms: 60000, foto: "4-speurtocht" },
     { naam: "appstore: 5 Paspoort", js: js(`location.hash = "#abraham/7"; await slaap(700); klik("#t-pas"); await wachtOp(() => document.querySelector("#pasVerder .pv-tekst")); window.scrollTo(0, 0); document.activeElement.blur(); return "ok";`), wacht: ZICHT("#p-pas"), foto: "5-paspoort" },
+    { naam: "appstore: 0 Wat lees je vandaag?", js: js(`BR.scherm.start(); await wachtOp(() => document.querySelector("#asZoek")); document.querySelector("#asZoek").value = "Genesis 12:1-9"; klik("[data-as-ga]"); await wachtOp(() => document.querySelector(".as-uitkop")); document.activeElement && document.activeElement.blur && document.activeElement.blur(); return "ok";`), wacht: ZICHT(".as-uitkop"), foto: "0-wat-lees-je-vandaag" },
   ],
 };
 

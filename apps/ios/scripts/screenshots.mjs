@@ -90,14 +90,14 @@ try {
     await foto("2-reis-tafereel");
     // 3. Wie is wie.
     await ga("#abraham/7");
-    await page.locator("#t-wie").tap();
+    await page.evaluate(() => document.querySelector("#t-wie").click()); // in de app staan de tabs niet in beeld (Ontdekken); het onderdeel zelf is hetzelfde
     await foto("3-wie-is-wie");
     // 4. Speurtocht, met het oordeel na een goed antwoord.
     // Een vraag met één goed antwoord (de volgorde is willekeurig; zo nodig opnieuw beginnen).
     let beantwoord = false;
     for (let poging = 0; poging < 15 && !beantwoord; poging++) {
       await ga("#abraham");
-      await page.locator("#t-quiz").tap();
+      await page.evaluate(() => document.querySelector("#t-quiz").click()); // in de app staan de tabs niet in beeld (Ontdekken); het onderdeel zelf is hetzelfde
       await page.locator("#qGo").tap();
       await page.waitForSelector("#p-quiz .qtext");
       if (await page.locator("#qUndo").count()) continue;
@@ -113,10 +113,17 @@ try {
     await foto("4-speurtocht");
     // 5. Paspoort, met ‘Hier was je’.
     await ga("#abraham/7");
-    await page.locator("#t-pas").tap();
+    await page.evaluate(() => document.querySelector("#t-pas").click()); // in de app staan de tabs niet in beeld (Ontdekken); het onderdeel zelf is hetzelfde
     await page.waitForSelector("#pasVerder .pv-tekst");
     await page.evaluate(() => window.scrollTo(0, 0));
     await foto("5-paspoort");
+    // 0. De start van de app: ‘Wat lees je vandaag?’ met wat de Bijbelreis bij een Bijbelgedeelte heeft.
+    await page.evaluate(() => BR.scherm.start());
+    await page.waitForSelector("#asZoek");
+    await page.fill("#asZoek", "Genesis 12:1-9");
+    await page.evaluate(() => document.querySelector("[data-as-ga]").click());
+    await page.waitForSelector(".as-uitkop");
+    await foto("0-wat-lees-je-vandaag");
     if (fouten.length) throw new Error("fouten in de pagina: " + fouten.join(" | "));
     await ctx.close();
   }
