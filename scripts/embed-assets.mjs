@@ -85,7 +85,11 @@ if (existsSync("merk/archief")) {
   voegToe("merk", "/ontwerp/");
   voegToe("merk/archief", "/ontwerp/archief/");
 }
-const reisRules = rules.filter((r) => ["/*", "/fonts/*", "/bijbelreis/*"].includes(r.pattern));
+// Bijbelreis telt bezoeken zelf, zonder cookie en zonder dienst van buiten (privacyverklaring /bijbelreis/privacy). De
+// bezoekersteller die Cloudflare zelf in de pagina's kan zetten (Web Analytics, static.cloudflareinsights.com) mag daarom
+// op bijbelreis.nl niet laden: die hosts gaan uit de CSP (acceptatiecontrole 01-12-2026). De hoofdsite houdt haar eigen regels.
+const zonderTeller = (h) => (h["Content-Security-Policy"] ? { ...h, "Content-Security-Policy": h["Content-Security-Policy"].replace(/ https:\/\/(static\.)?cloudflareinsights\.com/g, "") } : h);
+const reisRules = rules.filter((r) => ["/*", "/fonts/*", "/bijbelreis/*"].includes(r.pattern)).map((r) => ({ ...r, headers: zonderTeller(r.headers) }));
 writeFileSync(
   "worker/generated/bijbelreis-files.ts",
   `// Automatisch gegenereerd door scripts/embed-assets.mjs. Niet handmatig bewerken.\n` +

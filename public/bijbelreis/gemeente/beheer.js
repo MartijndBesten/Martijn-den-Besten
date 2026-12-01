@@ -76,8 +76,25 @@
     t.appendChild(tb);
     k.appendChild(data.preken.length ? t : el("p", { tekst: "Nog geen preken." }));
     main.appendChild(k);
+    main.appendChild(zondagsroute());
     main.appendChild(opnamenKaart());
     main.appendChild(nieuwePreek());
+  }
+  /* De vaste route per week, in het beheer zelf (acceptatie 01-12-2026: zelfstandig te gebruiken zonder ontwikkelaar). */
+  function zondagsroute() {
+    var stappen = [
+      "Nieuwe preek: datum, dienst en Schriftgedeelte; plak de link naar de MP3 ‘alleen preek’ van de kerkwebsite (of voeg daarna een bestand of transcriptie toe). Voorkeur: één preek per zondag.",
+      "Wacht tot ‘Jouw beurt’ (uitschrijven duurt ±5 minuten; je mag het scherm sluiten).",
+      "Jouw beurt: 1. Kopieer de opdracht, 2. Open Claude, plak en verstuur, 3. kopieer het antwoord van Claude en klik ‘Plak het antwoord en lees in’.",
+      "Wacht tot de verwerking klaar is (platen, kleurplaten en voorlezen; ±1 uur, het scherm mag dicht).",
+      "Eindcontrole: lees de uitwerking tegen de preek, vul de Bijbelteksten (HSV) in waar ‘Lees: …’ staat, bekijk elke plaat (zo nodig opnieuw tekenen) en vink de controlelijst af.",
+      "Goedkeuren en publiceren (of inplannen). Het woensdagmoment verschijnt woensdag om 07:00 vanzelf.",
+    ];
+    return el("section", { klas: "bh-kaart" }, [el("details", {}, [
+      el("summary", {}, [el("strong", { tekst: "Zo verwerk je de preek van zondag (6 stappen, ±20–30 minuten van jou)" })]),
+      el("ol", {}, stappen.map(function (t) { return el("li", { tekst: t, style: "margin:6px 0" }); })),
+      el("p", { klas: "hint", tekst: "Er wordt nooit iets gepubliceerd zonder jouw goedkeuring. Het AI-verbruik stopt vanzelf bij de dagelijkse grens; wat dan nog moet, gaat na 01:00 uur verder." }),
+    ])]);
   }
   /* Nieuwe opnamen van de kerk (als de bron aan staat): per opname één klik om hem te laten verwerken. Martijn kiest;
      er wordt niets vanzelf verwerkt. Voorkeur: één preek per zondag (besluit 01-12-2026). */
