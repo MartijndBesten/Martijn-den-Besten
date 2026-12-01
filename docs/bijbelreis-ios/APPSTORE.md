@@ -465,7 +465,12 @@ na openbaar zetten een extra beeld uit de simulator (workflow iOS-app) van de st
 (23:37 UTC). Openbaar gecontroleerd met de iTunes Search API (de statuscontrole doet dit nu zelf, kop ‘Openbaar in de
 App Store’): Nederland en België gevonden, ‘Bijbelreis’, 1.0.0, gratis, verkoper Martijn den Besten,
 https://apps.apple.com/nl/app/bijbelreis/id6835958573. De App Store-link op de website: commit 5d9c03c (patch
-`appstore-link.patch`). Versie 1.0.1: TestFlight-build gestart 30-11 23:40 UTC (run 46538685858).
+`appstore-link.patch`). **Versie 1.0.1 klaar om in te dienen (01-12 01:00 UTC):** build 148 (run 46538685858, commit
+5d9c03c; de eerste poging faalde op een tijdelijke downloadfout van GitHub en is opnieuw gedraaid) is VALID en staat in
+TestFlight-groep ‘Bijbelreis intern’; simulatortest geslaagd; winkelbeelden met H3 in de repo (commit 8f204b2, door de
+uitrolhulp nagekeken: 15 beelden, nergens het oude logo); ‘Wat is er nieuw’ in `metadata.nl.json`; `appstore.py`
+vervangt overgenomen screenshots als ze afwijken (commit d89acef). Indienen (`appstore=indienen`, `app_versie=1.0.1`,
+`asc_build=148`) wacht op een expliciet akkoord van Martijn (de omgeving weigert een publieke inzending zonder).
 
 Martijn gaf op 29-11-2026 toestemming om in te dienen en **na goedkeuring automatisch te publiceren**. Daarmee vervallen
 ‘handmatig vrijgeven’ (§2, metadata) en de keuze ‘Nederland en België’: de app staat in **alle landen**, gratis.
