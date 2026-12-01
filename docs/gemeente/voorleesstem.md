@@ -22,6 +22,11 @@ het tegoed (instructie hieronder, ook in de Luisterstudio met directe link). Daa
 controleren en vergelijkbare fragmenten maken (dezelfde tekst, dezelfde instellingen); **Martijn kiest de definitieve
 stem**. Een proef op 01-12 mislukte zonder kosten (‘Insufficient unified billing credits’: nog geen tegoed).
 
+**Stand 01-12-2026 (avond): in rust (besluit Martijn).** Er is geen AI Gateway-tegoed geladen (proeven om 14:17 en 19:12
+gaven ‘2021: Insufficient unified billing credits’, zonder kosten). Martijn: voorlopig laten rusten, geen extra tegoed,
+de huidige voorleesfunctie (stem van het apparaat) blijft. De Luisterstudio en de code blijven staan; zodra er tegoed is,
+werkt alles zonder aanpassing (fragmenten maken in Beheer → Luisterstudio).
+
 ## Uitgangssituatie
 
 - De site leest nu voor met de stem van het apparaat (Web Speech API, `public/bijbelreis/gemeente/voorlezen.js`). Die
