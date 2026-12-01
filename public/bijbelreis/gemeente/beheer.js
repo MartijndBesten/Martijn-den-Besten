@@ -615,26 +615,58 @@
     ga();
   }
 
+  /* Het antwoord van Claude terugplaatsen, zo eenvoudig mogelijk (besluit Martijn 01-12-2026): één knop leest het klembord
+     en leest meteen in. Lukt dat niet (browser geeft geen toegang), dan plakken in het tekstvak. Stopte Claude halverwege,
+     dan kan het volgende deel (na ‘ga verder’) erachter worden geplakt; de server voegt de delen samen. */
+  function antwoordBlok(p, naInlezen) {
+    var m = el("div");
+    var plak = el("textarea", { klas: "groot", rows: 4, placeholder: "…of plak het antwoord hier (Ctrl+V of Cmd+V) en klik op ‘Lees in’." });
+    var knopDeel = el("button", { type: "button", klas: "knop knop-zacht", tekst: "Plak het volgende deel erbij", onclick: function () { klembord(true); } });
+    knopDeel.hidden = true;
+    function lees() {
+      if (!plak.value.trim()) { leeg(m); m.appendChild(melding("fout", "Er is nog niets geplakt.")); return; }
+      leeg(m); m.appendChild(melding("let", "Bezig met inlezen…"));
+      post("/preek/" + p.id + "/importeer", { json: plak.value }).then(function (j) {
+        knopDeel.hidden = true; leeg(m);
+        m.appendChild(melding("ok", "Ingelezen als concept. Er wordt niets gepubliceerd: jij controleert alles en keurt goed.", (j.fouten || []).concat(j.waarschuwingen || [])));
+        if (naInlezen) naInlezen(j);
+      }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); knopDeel.hidden = !/niet compleet/.test(e.message || ""); });
+    }
+    function klembord(aanvullen) {
+      var geenToegang = function () { plak.focus(); leeg(m); m.appendChild(melding("let", "De browser geeft geen toegang tot het klembord. Plak het antwoord in het tekstvak (Ctrl+V of Cmd+V) en klik op ‘Lees in’.")); };
+      if (!navigator.clipboard || !navigator.clipboard.readText) return geenToegang();
+      navigator.clipboard.readText().then(function (t) {
+        if (!t || !t.trim()) { leeg(m); m.appendChild(melding("fout", "Het klembord is leeg. Klik in Claude op de kopieerknop onder het antwoord en probeer het opnieuw.")); return; }
+        plak.value = aanvullen ? plak.value + t : t;
+        lees();
+      }, geenToegang);
+    }
+    return el("div", { klas: "antwoord-inlezen" }, [
+      el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop", tekst: "Plak het antwoord en lees in", onclick: function () { klembord(false); } }), knopDeel]),
+      plak,
+      el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Lees in", onclick: lees })]),
+      m,
+    ]);
+  }
+
   function generatieKaart(p) {
     var m = el("div");
-    var plak = el("textarea", { klas: "groot", placeholder: "Plak hier het hele antwoord (JSON) van je eigen AI-assistent…" });
     return el("section", { klas: "bh-kaart", id: "uitwerking-maken" }, [
       el("h2", { tekst: "2. Uitwerking laten maken" }),
       el("p", { klas: "hint", tekst: "Aanbevolen: kopieer de opdracht naar Claude of ChatGPT die je al gebruikt en plak het antwoord terug. Dat geeft een volledige uitwerking, met een storyboard bij elke bladzijde van het prentenboek. De ingebouwde Workers AI (gratis tegoed, met dagbudget) geeft alleen een snelle eerste opzet: korte kinderverhalen en vaak geen storyboards, dus veel nawerk. In beide gevallen wordt het een concept dat jij controleert." }),
       el("div", { klas: "acties" }, [
         el("button", { type: "button", klas: "knop", tekst: "Kopieer de opdracht (aanbevolen)", onclick: function () {
-          get("/preek/" + p.id + "/opdracht").then(function (j) { return navigator.clipboard.writeText(j.opdracht).then(function () { leeg(m); m.appendChild(melding("ok", "De opdracht (met de bron) staat op je klembord. Plak hem in je AI-assistent en plak het antwoord hieronder.")); }, function () { plak.value = j.opdracht; leeg(m); m.appendChild(melding("let", "Kopiëren lukte niet automatisch: de opdracht staat in het tekstvak. Selecteer en kopieer hem zelf.")); }); }, function (e) { m.appendChild(melding("fout", e.message)); });
+          get("/preek/" + p.id + "/opdracht").then(function (j) { return navigator.clipboard.writeText(j.opdracht).then(function () { leeg(m); m.appendChild(melding("ok", "De opdracht (met de bron) staat op je klembord. Open Claude, plak (Ctrl+V of Cmd+V) en verstuur. Wacht tot het antwoord klaar is (enkele minuten).")); m.appendChild(el("p", {}, [el("a", { klas: "knop knop-zacht", href: "https://claude.ai/new", target: "_blank", rel: "noopener", tekst: "Open Claude" })])); }, function () { var t = el("textarea", { klas: "groot", rows: 6, readonly: "readonly" }); t.value = j.opdracht; leeg(m); m.appendChild(melding("let", "Kopiëren lukte niet automatisch: de opdracht staat hieronder. Selecteer alles en kopieer hem zelf.")); m.appendChild(t); t.select(); }); }, function (e) { m.appendChild(melding("fout", e.message)); });
         } }),
         el("button", { type: "button", klas: "knop knop-zacht", tekst: "Snelle opzet met Workers AI", onclick: function () {
           leeg(m); m.appendChild(melding("let", "Bezig… dit duurt meestal twee tot drie minuten. Laat dit venster open."));
           post("/preek/" + p.id + "/genereer").then(function (j) { leeg(m); m.appendChild(melding("ok", "Gegenereerd. Controleer alles hieronder.", (j.fouten || []).concat(j.waarschuwingen || []))); setTimeout(function () { preekOpnieuw(p.id); }, 900); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
         } }),
       ]),
-      veld("Antwoord van je AI-assistent", plak),
-      el("button", { type: "button", klas: "knop knop-zacht", tekst: "Antwoord inlezen", onclick: function () {
-        leeg(m);
-        post("/preek/" + p.id + "/importeer", { json: plak.value }).then(function (j) { m.appendChild(melding("ok", "Ingelezen als concept.", (j.fouten || []).concat(j.waarschuwingen || []))); setTimeout(function () { preekOpnieuw(p.id); }, 900); }, function (e) { m.appendChild(melding("fout", e.message)); });
-      } }), m,
+      m,
+      el("h3", { tekst: "Antwoord van Claude terugplaatsen" }),
+      el("p", { klas: "hint", tekst: "Klik in Claude op de kopieerknop onder het antwoord en daarna hier op ‘Plak het antwoord en lees in’. Stopte Claude halverwege? Typ daar ‘ga verder’, kopieer ook dat deel en klik op ‘Plak het volgende deel erbij’." }),
+      antwoordBlok(p, function () { setTimeout(function () { preekOpnieuw(p.id); }, 900); }),
     ]);
   }
 
@@ -973,10 +1005,12 @@
         });
         vak.appendChild(ol);
         if (v.status === "invoer") {
-          vak.appendChild(melding("let", "Jouw beurt (±5 minuten): de transcriptie is klaar. Kopieer de opdracht naar Claude, wacht op het antwoord en plak het terug bij ‘2. Uitwerking laten maken’ hieronder. Na ‘Antwoord inlezen’ gaat de verwerking vanzelf verder met de platen, de kleurplaten en het voorlezen."));
-          vak.appendChild(el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop", tekst: "Kopieer de opdracht", onclick: function (e) { var b = e.currentTarget; get("/preek/" + p.id + "/opdracht").then(function (j) { return navigator.clipboard.writeText(j.opdracht); }).then(function () { b.textContent = "Gekopieerd ✓ — plak in Claude"; }, function (x) { alert(x.message || "Kopiëren lukte niet."); }); } }),
-            el("a", { klas: "knop knop-zacht", href: "https://claude.ai/new", target: "_blank", rel: "noopener", tekst: "Open Claude" }),
-            el("button", { type: "button", klas: "knop knop-zacht", tekst: "Naar ‘Antwoord inlezen’", onclick: function () { var d = document.getElementById("uitwerking-maken"); if (d) d.scrollIntoView({ behavior: "smooth" }); } })]));
+          vak.appendChild(melding("let", "Jouw beurt (±5 minuten): de transcriptie is klaar. Daarna gaat de verwerking vanzelf verder met de platen, de kleurplaten en het voorlezen."));
+          vak.appendChild(el("ol", { klas: "stappen-invoer" }, [
+            el("li", {}, [el("button", { type: "button", klas: "knop", tekst: "1. Kopieer de opdracht", onclick: function (e) { var b = e.currentTarget; get("/preek/" + p.id + "/opdracht").then(function (j) { return navigator.clipboard.writeText(j.opdracht); }).then(function () { b.textContent = "1. Gekopieerd ✓"; }, function (x) { alert(x.message || "Kopiëren lukte niet. Gebruik ‘Kopieer de opdracht’ bij ‘2. Uitwerking laten maken’ hieronder."); }); } })]),
+            el("li", {}, [el("a", { klas: "knop knop-zacht", href: "https://claude.ai/new", target: "_blank", rel: "noopener", tekst: "2. Open Claude, plak en verstuur" }), el("span", { klas: "hint", tekst: " Wacht tot Claude klaar is en klik op de kopieerknop onder het antwoord." })]),
+            el("li", {}, [antwoordBlok(p, function () { setTimeout(function () { preekOpnieuw(p.id); }, 900); })]),
+          ]));
           vak.appendChild(meldingen(v) || el("span"));
           return;
         }

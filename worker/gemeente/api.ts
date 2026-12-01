@@ -9,7 +9,7 @@
 // Het woensdagmoment verschijnt pas vanaf zijn eigen tijdstip (woensdag.vanaf). Zolang de kerk niet ‘openbaar’ is,
 // ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte adres).
 
-import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
+import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, haalJson, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
 import { InvoerFout, type Tekenwerk, tekenVoorPreek } from "./teken";
 import { personages } from "./prent";
 import { hervatNaInvoer, startVerwerking, stopVerwerking, verwerkingVan, werkAf } from "./verwerking";
@@ -528,8 +528,9 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       } else {
         const body = await leesJson(request, 400_000);
         if (body instanceof Response) return body;
-        ruw = typeof body.json === "string" ? (() => { try { return JSON.parse(body.json as string); } catch { return null; } })() : body.json;
-        if (!ruw || typeof ruw !== "object") return fout("Dit is geen geldige JSON. Plak het hele antwoord, van { tot }.", 422);
+        // Tolerant inlezen: tekst of ```-blokken rond de JSON, een antwoord in twee delen (‘ga verder’), een komma te veel.
+        try { ruw = typeof body.json === "string" ? haalJson(body.json) : body.json; } catch (e) { return fout((e as Error).message, 422); }
+        if (!ruw || typeof ruw !== "object" || Array.isArray(ruw)) return fout("Dit is geen uitwerking: plak het hele antwoord van Claude, van { tot }.", 422);
         door = "extern (geplakt)";
       }
       // Normaliseren; Bijbelcitaten van een taalmodel worden nooit overgenomen (hsv.ts); het woensdagmoment verschijnt

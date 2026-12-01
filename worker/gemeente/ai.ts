@@ -134,17 +134,59 @@ export function antwoordTekst(r: unknown): string {
   return "";
 }
 
-/** JSON uit een modelantwoord halen, ook als het model er tekst of ```-blokken omheen zet. */
+/** JSON uit een modelantwoord halen, ook als er tekst of ```-blokken omheen staan, als het antwoord in twee delen is
+ *  geplakt (‘ga verder’ in Claude) of als er een komma te veel voor een } of ] staat. Bij een fout zegt de melding wat
+ *  er mis is en wat Martijn kan doen. */
 export function haalJson(tekst: string): unknown {
-  const t = tekst.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
-  try {
-    return JSON.parse(t);
-  } catch {
-    const a = t.indexOf("{");
-    const b = t.lastIndexOf("}");
-    if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
-    throw new Error("Het antwoord bevat geen geldige JSON.");
+  const t = tekst.replace(/^\uFEFF/, "").trim();
+  const blokken = codeblokken(t);
+  const kandidaten: string[] = [];
+  const voegToe = (x: string) => {
+    if (!x) return;
+    kandidaten.push(x);
+    const a = x.indexOf("{"), b = x.lastIndexOf("}");
+    if (a >= 0 && b > a) kandidaten.push(x.slice(a, b + 1));
+  };
+  if (blokken.length) voegToe(blokken.join(blokken.length > 1 ? "" : "\n"));
+  voegToe(t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, ""));
+  for (const x of [...kandidaten]) kandidaten.push(x.replace(/,\s*([}\]])/g, "$1"));
+  let fout: unknown = null;
+  for (const x of kandidaten) {
+    try { return JSON.parse(x); } catch (e) { fout ??= e; }
   }
+  throw new Error(uitlegJsonFout(blokken.length ? blokken.join("") : t, fout));
+}
+
+/** De inhoud van de codeblokken (```json … ```), in volgorde. Een nieuw blok met taal (```json) opent altijd, ook als het
+ *  vorige niet gesloten was: zo levert een afgebroken antwoord plus ‘ga verder’ twee delen op die precies aansluiten. */
+function codeblokken(t: string): string[] {
+  const delen = t.split(/(```[a-zA-Z]*)/);
+  const uit: string[] = [];
+  let binnen = false;
+  for (const d of delen) {
+    if (/^```/.test(d)) { binnen = d.length > 3 ? true : !binnen; continue; }
+    if (binnen) uit.push(d.replace(/^([ \t]*\r?\n)+/, "").replace(/(\r?\n[ \t]*)+$/, ""));
+  }
+  return uit.filter((x) => x.includes("{") || x.includes("}") || x.includes('"'));
+}
+
+/** Een begrijpelijke melding bij een antwoord dat geen geldige JSON is. */
+function uitlegJsonFout(t: string, fout: unknown): string {
+  if (!t.includes("{")) return "Dit lijkt geen uitwerking: er staat geen JSON in. Plak het hele antwoord van Claude (gebruik de kopieerknop onder het antwoord).";
+  // Tel accolades buiten teksten: meer open dan dicht = het antwoord is afgebroken.
+  let diepte = 0, inTekst = false, escape = false;
+  for (const c of t.slice(t.indexOf("{"))) {
+    if (inTekst) { if (escape) escape = false; else if (c === "\\") escape = true; else if (c === '"') inTekst = false; continue; }
+    if (c === '"') inTekst = true; else if (c === "{" || c === "[") diepte++; else if (c === "}" || c === "]") diepte--;
+  }
+  if (diepte > 0 || inTekst)
+    return "Het antwoord is niet compleet: het einde ontbreekt (Claude stopte halverwege). Typ in Claude ‘ga verder’, kopieer ook dat antwoord en plak het direct achter het eerste deel. Lees daarna opnieuw in.";
+  const m = /position (\d+)/.exec(String((fout as Error)?.message ?? ""));
+  if (m) {
+    const pos = Number(m[1]), regel = t.slice(0, pos).split("\n").length;
+    return `Het antwoord is bijna goed, maar er staat een fout in rond regel ${regel}: ‘…${t.slice(Math.max(0, pos - 40), pos + 20).replace(/\s+/g, " ")}…’. Vraag Claude: ‘Geef dezelfde JSON nog eens, zonder fouten’, of herstel het hier.`;
+  }
+  return "Het antwoord bevat geen geldige JSON. Plak het hele antwoord van Claude, van { tot }.";
 }
 
 export async function transcribeer(env: GmEnv, db: D1Database, kerk: string, dagbudget: number, audio: string, seconden: number, nuSec: number): Promise<string> {

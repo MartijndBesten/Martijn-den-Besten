@@ -114,3 +114,9 @@ body.beheer { background: #f3f1ec; }
 .stem-kaart h3 { font-family: var(--sans); font-size: 1.05rem; margin: 0 0 4px; }
 .stem-kaart.gekozen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .stem-kaart audio { margin: 8px 0; }
+
+/* Antwoord van Claude terugplaatsen (verwerking ‘jouw beurt’ en ‘2. Uitwerking laten maken’) */
+.stappen-invoer { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+.stappen-invoer > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stappen-invoer > li > .antwoord-inlezen { flex: 1 1 100%; }
+.antwoord-inlezen textarea { width: 100%; margin: 8px 0 4px; }
