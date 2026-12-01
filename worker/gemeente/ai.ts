@@ -2,8 +2,8 @@
 // neurons per UTC-dag; daarboven $0,011 per 1.000 neurons (Workers Paid). Deze module schat het verbruik vóór elke
 // aanroep en weigert als het dagbudget van de kerk of het account-plafond (alle kerken samen) zou worden overschreden.
 // Besluit Martijn 01-12-2026: voorlopig maximaal 10.000 neurons per dag (het gratis deel van het account). Eerder
-// gepland: dagbudget 15.000 en plafond 16.000; dat gaat pas door na een nieuw besluit. Het plafond begrenst de meerkosten op
-// hoogstens 6.000 × $0,011/1.000 = $0,066 per dag, alleen op dagen dat het nodig is.
+// gepland: dagbudget 15.000 en plafond 16.000; dat gaat pas door na een nieuw besluit. Let op: het plafond telt alleen het
+// verbruik van de gemeenteomgeving; het gratis deel geldt voor het hele account (zie docs/gemeente/automatisering.md).
 // Tarieven: developers.cloudflare.com/workers-ai/platform/pricing (geraadpleegd 30-11-2026).
 
 import type { GmEnv } from "./basis";

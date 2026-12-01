@@ -875,7 +875,7 @@
     ]));
     main.appendChild(el("section", { klas: "bh-kaart" }, [
       el("h2", { tekst: "Limieten" }),
-      el("div", { klas: "rij" }, [veld("AI-dagbudget (neurons)", budget, "10.000 per dag zijn gratis (hele Cloudflare-account); daarboven $0,011 per 1.000. Plafond in de code: " + (data.ai.plafond || 16000) + " (hoogstens $0,066 per dag extra)."), veld("Tegoed per maand (dollar)", tegoed, "Voor de voorleesstem (AI Gateway-tegoed). Daarboven stopt het inspreken tot de volgende maand."), veld("AI-kleurplaten per dag", perDag), veld("Bewaartermijn goedgekeurde inzendingen (dagen)", bewaar)]),
+      el("div", { klas: "rij" }, [veld("AI-dagbudget (neurons)", budget, "10.000 per dag zijn gratis, voor het hele Cloudflare-account samen; daarboven $0,011 per 1.000. Plafond in de code: " + (data.ai.plafond || 10000) + ((data.ai.plafond || 10000) > 10000 ? " (hoogstens " + dollar(((data.ai.plafond - 10000) * 0.011) / 1000, 3) + " per dag extra)." : " (alleen het gratis deel, besluit 01-12-2026).")), veld("Tegoed per maand (dollar)", tegoed, "Voor de voorleesstem (AI Gateway-tegoed). Daarboven stopt het inspreken tot de volgende maand."), veld("AI-kleurplaten per dag", perDag), veld("Bewaartermijn goedgekeurde inzendingen (dagen)", bewaar)]),
       el("button", { type: "button", klas: "knop", tekst: "Limieten opslaan", onclick: function () { opslaan({ ai_dagbudget: +budget.value, tegoed_maandbudget: +tegoed.value, ai_kleurplaat_per_dag: +perDag.value, bewaar_dagen: +bewaar.value }); } }),
     ]));
     // Wie schrijft de uitwerking in de automatische verwerking (docs/gemeente/automatisering.md).
@@ -917,8 +917,8 @@
   function kosten() {
     var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "AI-verbruik" }), el("p", {}, ["Vandaag: ", el("strong", { tekst: data.ai.vandaag + " neurons" }), " (deze kerk) · " + data.ai.account_vandaag + " voor alle kerken · dagbudget " + data.ai.dagbudget + " · plafond " + data.ai.plafond + (data.ai.gekoppeld ? "" : " · Workers AI is niet gekoppeld")]), el("p", { klas: "hint", tekst: "Schattingen op basis van de tarieven van Cloudflare. Binnen 10.000 neurons per dag (hele account) kost het niets; het plafond voorkomt dat dit wordt overschreden." })]);
     get("/ai").then(function (j) {
-      if (j.tegoed) k.appendChild(el("p", {}, ["Tegoed (voorleesstem) deze maand: ", el("strong", { tekst: "$" + j.tegoed.deze_maand.toFixed(2) }), " van $" + Number(j.tegoed.maandbudget).toFixed(2) + " per maand."]));
-      var t = el("table", { klas: "bh-tabel" }, [el("thead", {}, [el("tr", {}, ["Dag", "Soort", "Aanroepen", "Neurons", "Dollar", "Mislukt"].map(function (x) { return el("th", { tekst: x }); }))]), el("tbody", {}, j.verbruik.map(function (r) { return el("tr", {}, [r.dag, r.soort, String(r.aantal), String(r.neurons), r.dollar ? "$" + Number(r.dollar).toFixed(3) : "", String(r.mislukt)].map(function (x) { return el("td", { tekst: x }); })); }))]);
+      if (j.tegoed) k.appendChild(el("p", {}, ["Tegoed (voorleesstem) deze maand: ", el("strong", { tekst: dollar(j.tegoed.deze_maand, 2) }), " van " + dollar(j.tegoed.maandbudget, 2) + " per maand."]));
+      var t = el("table", { klas: "bh-tabel" }, [el("thead", {}, [el("tr", {}, ["Dag", "Soort", "Aanroepen", "Neurons", "Dollar", "Mislukt"].map(function (x) { return el("th", { tekst: x }); }))]), el("tbody", {}, j.verbruik.map(function (r) { return el("tr", {}, [r.dag, r.soort, String(r.aantal), String(r.neurons), r.dollar ? dollar(r.dollar, 3) : "", String(r.mislukt)].map(function (x) { return el("td", { tekst: x }); })); }))]);
       k.appendChild(j.verbruik.length ? t : el("p", { tekst: "Nog geen AI-gebruik." }));
       k.appendChild(el("p", { klas: "hint", tekst: "Tarief boven het gratis tegoed: " + j.tarief + "." }));
     });
@@ -926,6 +926,8 @@
   }
   // ---------- automatisch verwerken (worker/gemeente/verwerking.ts, docs/gemeente/automatisering.md) ----------
   var STAPNAAM = { transcriptie: "Opname uitschrijven", uitwerking: "Uitwerking schrijven (vijf delen)", platen: "Platen en kleurplaten tekenen", voorlezen: "Voorlezen inspreken", klaar: "Klaar voor jouw eindcontrole" };
+  /** Bedrag in dollar met een decimale komma, zoals in de rest van de Nederlandse tekst ($0,09). */
+  function dollar(x, d) { return "$" + Number(x || 0).toFixed(d).replace(".", ","); }
   function duur(s) { s = Math.max(0, Math.round(s)); return s < 90 ? s + " s" : Math.round(s / 60) + " min"; }
   function verwerkKaart(p) {
     var k = el("section", { klas: "bh-kaart", id: "verwerking" }, [el("h2", { tekst: "Automatisch verwerken" })]);
@@ -998,7 +1000,7 @@
     var k = el("section", { klas: "bh-kaart" }, [el("h2", { tekst: "Luisterstudio: kies de voorleesstem" })]);
     main.appendChild(k);
     var m = el("div", { "aria-live": "polite" });
-    function geld(x) { return "$" + Number(x || 0).toFixed(2); }
+    function geld(x) { return dollar(x, 2); }
     get("/stem").then(function (j) {
       var proeven = j.proeven || {}, gekozen = j.gekozen;
       var werkt = j.kandidaten.filter(function (c) { return proeven[c.sleutel] && proeven[c.sleutel].id; });
