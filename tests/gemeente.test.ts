@@ -7,7 +7,7 @@ import { behandelGemeente } from "../worker/gemeente/api";
 import { maakSleutelHash } from "../worker/gemeente/basis";
 import { schoonJpeg, heeftMetadata, beeldMaat } from "../worker/gemeente/beeld";
 import { controleerVariant, heelBeeld, webpMaat } from "../worker/gemeente/platen";
-import { reserveer, boek, BudgetOp, ACCOUNT_PLAFOND } from "../worker/gemeente/ai";
+import { reserveer, boek, BudgetOp, ACCOUNT_PLAFOND, schat } from "../worker/gemeente/ai";
 import { normaliseerInhoud, controleerInhoud, geldigeVerwijzing, zuiverTaal } from "../worker/gemeente/inhoud";
 import { OPDRACHT } from "../worker/gemeente/opdracht";
 
@@ -231,6 +231,16 @@ describe("gemeente: AI-dagbudget", () => {
     await boek(env.GDB, "andere", "generatie", "m", ACCOUNT_PLAFOND - 1000, true, "", nu);
     await expect(reserveer(env.GDB, "derde", 10000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
     expect(ACCOUNT_PLAFOND).toBe(9500); // intern, onder de harde grens van 10.000 (besluit 01-12)
+  });
+
+  it("schat een tekening nooit lager dan Cloudflare rekent (meting per aanroep 01-12-2026)", () => {
+    // Gemeten: 104,2 zonder referentie, 107,9 met één, 111,7 met twee; ook bij een klein beeld (496×368).
+    const gemeten: [number, number, number, number][] = [[1024, 768, 0, 104.2], [1024, 768, 1, 107.9], [1024, 768, 2, 111.7], [496, 368, 0, 104.2], [864, 1088, 0, 104.2]];
+    for (const [w, h, r, echt] of gemeten) {
+      const s = schat.prent(w, h, r);
+      expect(s, `${w}×${h} +${r}`).toBeGreaterThanOrEqual(echt);
+      expect(s, `${w}×${h} +${r}`).toBeLessThan(echt * 1.15); // niet nodeloos ruim: het gratis deel moet benut worden
+    }
   });
 
   it("reserveert in één stap: gelijktijdige aanroepen overschrijden samen het budget niet; de reservering telt meteen mee", async () => {

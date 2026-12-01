@@ -12,28 +12,31 @@ export const MODELLEN = {
   transcriptie: "@cf/openai/whisper-large-v3-turbo", // 46,63 neurons per audiominuut
   generatie: "@cf/openai/gpt-oss-120b", // 31.818 per M invoer-tokens, 68.182 per M uitvoer-tokens
   kleurplaat: "@cf/black-forest-labs/flux-1-schnell", // 4,8 per 512×512-tegel + 9,6 per stap
-  // Prentenboekplaten en (beheer-)kleurplaten: FLUX.2 [klein] 4B. 26,05 neurons per uitvoer-tegel van 512×512 en 5,37 per
-  // invoer-tegel (referentiebeeld). Een plaat van 1024×768 ≈ 3 tegels ≈ 80 neurons; met referentie ≈ 85.
+  // Prentenboekplaten en (beheer-)kleurplaten: FLUX.2 [klein] 4B. Gemeten 01-12-2026 (per aanroep, GraphQL aiInferenceAdaptive):
+  // altijd minstens vier uitvoertegels (104,2 neurons), ook bij een klein beeld, plus ±3,7 per referentiebeeld. Zie schat.prent.
   prent: "@cf/black-forest-labs/flux-2-klein-4b",
 } as const;
 
 // Besluit Martijn 01-12-2026: 10.000 neurons per dag (het gratis deel van het account) is een HARDE grens. Intern stoppen we
-// bij 9.500: ruimte voor de onzekerheid in de schattingen (zie FLUX_MARGE en de meting in kwaliteitscontrole-2026-12-01.md).
+// bij 9.500: ruimte voor de onzekerheid in de schattingen en voor verbruik buiten deze administratie (kwaliteitscontrole
+// 01-12-2026). Elke aanroep reserveert vooraf zijn schatting (ook parallelle en herhaalde aanroepen; zie reserveer).
 export const HARDE_GRENS = 10000;
 export const ACCOUNT_PLAFOND = 9500;
-/** Veiligheidsmarge op de schatting van het tekenmodel (zie schat.prent). */
-export const FLUX_MARGE = 1.5;
+/** Reserve op de (gemeten) kosten van het tekenmodel, zie schat.prent. */
+export const FLUX_MARGE = 1.05;
 export const tokensVan = (tekst: string) => Math.ceil(tekst.length / 3.4);
 export const schat = {
   // Whisper: Cloudflare telde op 01-12 3% meer dan deze formule; 5% marge.
   transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63 * 1.05,
   generatie: (invoerTokens: number, uitvoerTokens: number) => (invoerTokens * 31818 + uitvoerTokens * 68182) / 1e6,
-  kleurplaat: (stappen = 4) => (4 * 4.8 + stappen * 9.6) * FLUX_MARGE, // 1024×1024 = vier tegels (FLUX.1; zelfde marge)
-  // FLUX.2 [klein]: tarief 26,05 per uitvoertegel en 5,37 per invoerbeeld, maar het werkelijke verbruik volgens Cloudflare
-  // (GraphQL aiInferenceAdaptiveGroups) lag op 29-11, 30-11 en 01-12 1,22–1,43 × hoger dan deze formule; whisper en
-  // gpt-oss klopten op ±1%. Daarom een vaste marge van 1,5: de eigen boekhouding ligt zo boven het werkelijke verbruik en
-  // het plafond (10.000 = het gratis deel) wordt niet ongemerkt overschreden. Kwaliteitscontrole 01-12-2026.
-  prent: (breedte: number, hoogte: number, referenties = 0) => (Math.ceil((breedte * hoogte) / (512 * 512)) * 26.05 + referenties * 5.37) * FLUX_MARGE,
+  kleurplaat: (stappen = 4) => (4 * 4.8 + stappen * 9.6) * 1.5, // FLUX.1 (oud): niet gemeten, ruime marge
+  // FLUX.2 [klein]: tarief 26,05 per uitvoertegel van 512×512 en 5,37 per invoerbeeld. Per aanroep gemeten (01-12-2026,
+  // 71 aanroepen): Cloudflare rekent altijd minstens vier uitvoertegels (104,2), ook bij 496×368 (eerder geschat op 26 en
+  // daardoor 3× te laag geboekt), plus ±3,74 per referentiebeeld. Een mislukte aanroep kost soms niets en soms een volle
+  // aanroep; die boeken we daarom voluit. Met deze formule en 5% reserve ligt de boeking 5–7% boven het werkelijke verbruik
+  // (in plaats van de eerdere vaste marge van 1,5, die bij kleine beelden juist te laag uitkwam).
+  prent: (breedte: number, hoogte: number, referenties = 0) =>
+    (Math.max(4, Math.ceil((breedte * hoogte) / (512 * 512))) * 26.05 + referenties * 5.37) * FLUX_MARGE,
 };
 
 const dag = (nuSec: number) => new Date(nuSec * 1000).toISOString().slice(0, 10);

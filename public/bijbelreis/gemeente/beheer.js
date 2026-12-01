@@ -141,7 +141,7 @@
     ["kinderen", "Kinderen 4–7 en 8–11", "Past bij de leeftijd (4–7 vanuit een kleuter gezien, 8–11 met uitdaging); opdrachten en spelletjes passen bij de preek en werken."],
     ["ouderen", "Tieners, volwassenen en verdieping", "Elk een eigen niveau; tieners niet kinderachtig; volwassenen en verdieping zonder dubbele teksten."],
     ["woensdag", "Even stilstaan (woensdag)", "Kort, met Christus in het midden, zonder telefoon samen te doen."],
-    ["prentenboek", "Prentenboek en voorlezen", "Elke plaat bekeken (past bij de tekst, geen tekst in beeld, geen vreemde delen); voorlezen beluisterd (alleen verhaaltekst, goede uitspraak)."],
+    ["prentenboek", "Prentenboek en voorlezen", "Elke plaat bekeken: laat zien wat de bladzijde vertelt (wie en wat er gebeurt), geen tekst in beeld, geen vreemde delen, niets moderns in een Bijbels tafereel (lamp, stopcontact, klok), Johannes de Doper herkenbaar (korte krullen, volle baard, kameelharen kleed), nooit God, de Heere Jezus of engelen. Voorlezen beluisterd (alleen verhaaltekst, goede uitspraak)."],
     ["kleurplaat", "Kleurplaten", "Eén samenhangend tafereel, zwarte lijnen, geen tekst, genoeg ruimte om te kleuren, past bij de preek."],
   ];
   function openPunten(p) { var c = (p.inhoud && p.inhoud.controle) || {}; return CONTROLE.filter(function (x) { return !(c[x[0]] && c[x[0]].ok); }); }

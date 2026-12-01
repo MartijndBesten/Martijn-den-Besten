@@ -2,7 +2,8 @@
 // Vaste huisstijl voor alle verhalen, zodat de platen bij elkaar horen. De opdracht is Engels (het beeldmodel volgt
 // Engels het best); het storyboard zelf is Nederlands en staat in het beheer ter controle.
 // Grenzen (vast, ook voor toekomstige preken): geen afbeelding van God, de Heere Jezus of engelen, geen tekst of letters
-// in de plaat, niets angstaanjagends voor jonge kinderen, en bij Bijbelse taferelen kleding en omgeving uit die tijd.
+// in de plaat, niets angstaanjagends voor jonge kinderen, bij Bijbelse taferelen kleding en omgeving uit die tijd (geen moderne
+// voorwerpen), Johannes de Doper altijd met hetzelfde eigen uiterlijk, en de plaat toont wat de bladzijde vertelt.
 
 export const PRENT_STIJL =
   "Gentle hand-painted children's picture-book illustration, gouache and soft watercolour texture on paper, warm muted colours " +
@@ -15,7 +16,39 @@ export const PRENT_VERBODEN =
   "dramatic imagery, no drowning or dead people or animals, no monsters, no fire destruction. Modest clothing: women and girls " +
   "in long skirts or dresses.";
 
-export type Storyboard = { beschrijving?: string; personen?: string; omgeving?: string; sfeer?: string; prompt?: string; referentie?: boolean };
+// Bijbelse taferelen: alleen wat er in die tijd bestond (besluit Martijn 01-12-2026, na een stopcontact en een moderne
+// lamp in de middagpreek van 29-11). Positief beschreven, omdat een beeldmodel losse verboden slecht volgt.
+export const BIJBELTIJD =
+  "Bible times in the ancient Near East: plain stone and mud-brick buildings, wooden doors and shutters, small clay oil lamps, " +
+  "clay jars, woven baskets and mats, simple wooden furniture, light from the sun, a fire or an oil lamp, robes, tunics and head cloths. " +
+  "Nothing modern anywhere in the picture: no electric lights, no lamps with lampshades, no light bulbs, no wall sockets or switches, " +
+  "no cables, no clocks, no framed glass windows, no printed books, no glasses, no modern clothes or furniture.";
+
+// Vaste karakteruitwerking van Bijbelse personen die vaker terugkomen (besluit Martijn 01-12-2026). Johannes de Doper werd
+// met lang golvend haar en een korte baard getekend en leek daardoor op gangbare afbeeldingen van de Heere Jezus. Hij krijgt
+// daarom één eigen, herkenbaar uiterlijk dat in elke preek gelijk blijft en die verwarring uitsluit.
+export const JOHANNES_DE_DOPER =
+  "a lean, strong man of about thirty with a sun-tanned, weathered face, thick short untidy dark-brown curly hair that stays above " +
+  "his ears, a full bushy dark-brown beard and bushy eyebrows, wearing only a shaggy knee-length tunic of coarse light-brown camel " +
+  "hair with visible tufts and a wide plain dark leather belt, bare arms and simple leather sandals, no cloak or mantle";
+const IS_JOHANNES = /\b(john the baptist|johannes de doper|the baptist|de doper)\b/i;
+const JOHANNES_KENMERK = /camel|kameel|baptis|doper|wilderness|woestijn|jordan|jordaan/i;
+/** Is dit personage Johannes de Doper? Expliciet genoemd, of ‘John’/‘Johannes’ met een kenmerk uit zijn verhaal. */
+export function isJohannesDeDoper(naam: string, beschrijving = ""): boolean {
+  return IS_JOHANNES.test(`${naam} ${beschrijving}`) || (/^(john|johannes)$/i.test(naam.trim()) && JOHANNES_KENMERK.test(beschrijving));
+}
+
+// Herkenning van de tijd van een tafereel. Het storyboard kan het zelf zeggen (plaat.tijd ‘bijbel’ of ‘nu’); anders kijken we
+// naar duidelijke woorden. Modern gaat voor: een kind dat thuis over Noach leest, is een tafereel van nu.
+const NU = /\b(today|modern|present[- ]day|nowadays|contemporary|dutch|netherlands|school|classroom|bus|car|bicycle|bike|sofa|couch|pew|church benches?|advent wreath|christmas tree|television|phone|jumper|cardigan|sweater|tights|vandaag|tegenwoordig|nederland|nederlandse|fiets|auto|kerkbank|adventskrans)\b/i;
+const BIJBEL = /\b(bible times|biblical|ancient|first[- ]century|old testament|judea|judaea|galilee|jerusalem|bethlehem|nazareth|jordan|jericho|egypt|babylon|nineveh|wilderness|prophets?|john the baptist|disciples?|apostles?|noah|moses|pharaoh|israelites?|herod|roman soldiers?|temple|prison cell|bijbelse tijd|israël|jeruzalem|woestijn|jordaan|profeet|discipelen?|farao|tempel|herodes|kerker)\b/i;
+export function bijbelsTafereel(tekst: string, tijd?: string): boolean {
+  if (tijd === "bijbel") return true;
+  if (tijd === "nu") return false;
+  return !NU.test(tekst) && BIJBEL.test(tekst);
+}
+
+export type Storyboard = { beschrijving?: string; personen?: string; omgeving?: string; sfeer?: string; prompt?: string; referentie?: boolean; tijd?: string };
 
 /** De opdracht voor één bladzijde. ‘prompt’ (Engels, uit het storyboard) heeft voorrang; anders de Nederlandse velden. */
 export function prentOpdracht(plaat: Storyboard, tekenstijl: string, opt: { perPersonage?: boolean } = {}): string {
@@ -24,12 +57,19 @@ export function prentOpdracht(plaat: Storyboard, tekenstijl: string, opt: { perP
   // personageplaat over (praktijktest 01-12-2026: oma in de werkplaats van Paulus, Paulus bij de bus).
   const op = plaat.referentie ? personagesOpPlaat(plaat, tekenstijl) : [];
   // Eén voorbeeld per personage (reference image 0, 1): elk beeld toont precies één persoon. Anders één gezamenlijk voorbeeld.
-  const personages = !op.length ? "" : opt.perPersonage
+  const personageRegel = !op.length ? "" : opt.perPersonage
     ? ` ${op.slice(0, 2).map((p, i) => `Draw ${p.naam} exactly like the person in reference image ${i} (${p.beschrijving})`).join("; ")}.` +
       (op.length > 2 ? ` Also ${op.slice(2).map((p) => `${p.naam}: ${p.beschrijving}`).join("; ")}.` : "")
     : ` Draw ${op.map((p) => p.naam).join(" and ")} exactly as in reference image 0: ${op.map((p) => `${p.naam}: ${p.beschrijving}`).join("; ")}. ` +
       `Of the people in reference image 0, only ${op.map((p) => p.naam).join(" and ")} ${op.length === 1 ? "appears" : "appear"} in this picture; do not copy anyone else from it.`;
-  return `${kern.trim()}.${personages} ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
+  // Johannes de Doper staat erop maar niet als vast personage met voorbeeld: dan toch zijn vaste uiterlijk.
+  const tekst = `${plaat.prompt ?? ""} ${plaat.personen ?? ""} ${plaat.beschrijving ?? ""} ${plaat.omgeving ?? ""}`;
+  const johannesInStijl = personages(tekenstijl).find((p) => p.beschrijving === JOHANNES_DE_DOPER);
+  const noemtJohannes = IS_JOHANNES.test(tekst) || (!!johannesInStijl && new RegExp(`\\b(${johannesInStijl.naam === "the main character" ? "john|johannes" : johannesInStijl.naam.replace(/[^\p{L} ]/gu, "")})\\b`, "iu").test(tekst));
+  const johannes = noemtJohannes && !op.some((p) => p.beschrijving === JOHANNES_DE_DOPER) ? ` John the Baptist: ${JOHANNES_DE_DOPER}.` : "";
+  const tijd = bijbelsTafereel(`${tekst} ${op.map((p) => p.beschrijving).join(" ")}`, plaat.tijd) ? ` ${BIJBELTIJD}` : "";
+  // Volgorde: eerst wat er gebeurt (de handeling van deze bladzijde), dan wie, dan stijl en grenzen.
+  return `${kern.trim().replace(/\.+$/, "")}.${personageRegel}${johannes}${tijd} ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }
 
 export type Personage = { naam: string; beschrijving: string };
@@ -42,7 +82,9 @@ export function personages(tekenstijl: string): Personage[] {
     .filter(Boolean)
     .map((d) => {
       const m = /^([A-Z][\p{L}'’ -]{0,30}):\s*(.+)$/u.exec(d);
-      return m ? { naam: m[1].trim(), beschrijving: m[2].trim() } : { naam: "the main character", beschrijving: d };
+      const p = m ? { naam: m[1].trim(), beschrijving: m[2].trim() } : { naam: "the main character", beschrijving: d };
+      // Johannes de Doper heeft één vast uiterlijk, wat de uitwerking ook beschrijft.
+      return isJohannesDeDoper(p.naam, p.beschrijving) ? { ...p, beschrijving: JOHANNES_DE_DOPER } : p;
     });
 }
 
@@ -64,11 +106,14 @@ export const KLEURPLAAT_STIJL =
   "scene fills the page with foreground, middle ground and background. Absolutely no text, no letters, no numbers, no frame, no " +
   "border, no signature, no watermark.";
 
-export type KleurplaatScene = { titel?: string; woorden?: string[]; beschrijving?: string; prompt?: string };
+export type KleurplaatScene = { titel?: string; woorden?: string[]; beschrijving?: string; prompt?: string; tijd?: string };
 
 export function kleurplaatOpdracht(sc: KleurplaatScene): string {
   const kern = sc.prompt?.trim() || [sc.beschrijving, sc.woorden?.length ? `Include: ${sc.woorden.join(", ")}` : ""].filter(Boolean).join(". ");
-  return `${kern.replace(/\.+$/, "")}. ${KLEURPLAAT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
+  const tekst = `${sc.prompt ?? ""} ${sc.beschrijving ?? ""} ${sc.titel ?? ""}`;
+  const johannes = IS_JOHANNES.test(tekst) ? ` John the Baptist: ${JOHANNES_DE_DOPER}.` : "";
+  const tijd = bijbelsTafereel(tekst, sc.tijd) ? ` ${BIJBELTIJD}` : "";
+  return `${kern.replace(/\.+$/, "")}.${johannes}${tijd} ${KLEURPLAAT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }
 
 /** Referentieplaat met de vaste personages (klein, voor gebruik als input_image_0 bij de bladzijden). */

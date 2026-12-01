@@ -3,6 +3,8 @@
 // vallen weg, teksten worden begrensd, activiteiten worden technisch gecontroleerd. De voorkant zet alles als tekst
 // (textContent), nooit als HTML.
 
+import { bijbelsTafereel } from "./prent";
+
 export const BIJBELBOEKEN = [
   "Genesis", "Exodus", "Leviticus", "Numeri", "Deuteronomium", "Jozua", "Richteren", "Ruth", "1 Samuël", "2 Samuël",
   "1 Koningen", "2 Koningen", "1 Kronieken", "2 Kronieken", "Ezra", "Nehemia", "Esther", "Job", "Psalm", "Psalmen",
@@ -155,6 +157,8 @@ function kind(v: unknown, fouten: string[]) {
         verband: s(pl.verband, 300),
         prompt: s(pl.prompt, 1200),
         referentie: pl.referentie === true,
+        // ‘bijbel’ (tafereel uit de Bijbelse tijd: geen moderne voorwerpen) of ‘nu’; leeg = herkennen aan de woorden.
+        ...(pl.tijd === "bijbel" || pl.tijd === "nu" ? { tijd: pl.tijd as string } : {}),
         beeld_id: Number.isInteger(pl.beeld_id) && (pl.beeld_id as number) > 0 ? (pl.beeld_id as number) : 0,
         alt: s(pl.alt, 200),
       };
@@ -270,7 +274,7 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
         const titel = s(sc.titel, 80), prompt = s(sc.prompt, 900);
         if (!titel && !prompt) return null;
         const id = Number(sc.beeld_id);
-        return { titel, woorden: tekstLijst(sc.woorden, 8, 30), beschrijving: s(sc.beschrijving, 400), prompt, ...(Number.isInteger(id) && id > 0 ? { beeld_id: id } : {}) };
+        return { titel, woorden: tekstLijst(sc.woorden, 8, 30), beschrijving: s(sc.beschrijving, 400), prompt, ...(sc.tijd === "bijbel" || sc.tijd === "nu" ? { tijd: sc.tijd as string } : {}), ...(Number.isInteger(id) && id > 0 ? { beeld_id: id } : {}) };
       }),
     },
     tijdlijn: { punten: tekstLijst(obj(o.tijdlijn).punten, 12, 40), toelichting: s(obj(o.tijdlijn).toelichting, 600) },
@@ -293,6 +297,16 @@ export const CONTROLEPUNTEN = ["theologie", "verwijzingen", "predikant", "herkom
 
 // Engelse woorden die in Nederlandse kerkelijke tekst niet thuishoren (taalregel); losse leenwoorden als ‘quiz’ mogen.
 const ENGELS = /\b(challenge|mindset|feedback|takeaway|reminder|journaling|highlights?|awesome|stuff|nice)\b/i;
+
+// Bijbelse personen die vaak in een kinderverhaal staan: Nederlandse naam (HSV) en hoe het storyboard (Engels of Nederlands)
+// ze kan noemen. Niet: God en de Heere Jezus, die worden nooit afgebeeld.
+const BIJBELNAMEN: [string, string[]][] = [
+  ["Johannes", ["john", "johannes"]], ["Petrus", ["peter", "petrus"]], ["Paulus", ["paul"]], ["Mozes", ["moses", "mozes"]],
+  ["Noach", ["noah", "noach"]], ["Abraham", ["abraham"]], ["David", ["david"]], ["Maria", ["mary", "maria"]], ["Jozef", ["joseph", "jozef"]],
+  ["Elia", ["elijah", "elia"]], ["Jona", ["jonah", "jona"]], ["Daniël", ["daniel"]], ["Zacheüs", ["zacchaeus", "zache"]], ["Herodes", ["herod"]],
+];
+// Moderne voorwerpen die in een Bijbels tafereel niet thuishoren (in het storyboard).
+const MODERN = /\b(electric\w*|light ?bulbs?|lampshades?|(?:wall )?sockets?|switch(?:es)?|cables?|clocks?|glasses|spectacles|television|phones?|cars?|bus|bicycles?|plastic|stopcontact|lamp(?:en)? met kap|klok|bril|telefoon|auto|fiets)\b/i;
 
 /** Inhoudelijke waarschuwingen voor de redactie (blokkeren niets). */
 export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""): string[] {
@@ -350,6 +364,21 @@ export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""
       const lang = verhaal.map((b, n) => ((b.tekst ?? "").split(/\s+/).filter(Boolean).length > 45 ? n + 1 : 0)).filter(Boolean);
       if (lang.length) w.push(`Prentenboek 4–7: bladzijde ${lang.join(", ")} heeft meer dan 45 woorden. Houd het kort om voor te lezen.`);
     }
+  }
+  // Illustraties (besluit Martijn 01-12-2026): de plaat laat zien wat de bladzijde vertelt, en in een Bijbels tafereel staat
+  // niets moderns. Waarschuwingen op basis van het storyboard; de plaat zelf bekijkt de redactie (controlepunt prentenboek).
+  for (const [niveau, naam] of [["jong", "4–7"], ["oud", "8–11"]] as const) {
+    const verhaal = (kinderen[niveau]?.verhaal ?? []) as { tekst?: string; plaat?: Record<string, unknown> }[];
+    verhaal.forEach((b, n) => {
+      const pl = b.plaat ?? {};
+      const sb = `${pl.prompt ?? ""} ${pl.personen ?? ""} ${pl.beschrijving ?? ""}`;
+      if (!sb.trim()) return;
+      const sbKlein = sb.toLowerCase();
+      const ontbreekt = BIJBELNAMEN.filter(([nl, en]) => new RegExp(`(^|[^\\p{L}])${nl}([^\\p{L}]|$)`, "u").test(b.tekst ?? "") && !en.some((x) => sbKlein.includes(x)));
+      if (ontbreekt.length) w.push(`Prentenboek ${naam}, bladzijde ${n + 1}: de tekst noemt ${ontbreekt.map(([nl]) => nl).join(" en ")}, maar het storyboard van de plaat niet. Laat de plaat zien wat de bladzijde vertelt.`);
+      const modern = bijbelsTafereel(sb, pl.tijd as string | undefined) && MODERN.exec(sb);
+      if (modern) w.push(`Prentenboek ${naam}, bladzijde ${n + 1}: Bijbels tafereel met iets moderns in het storyboard (‘${modern[1]}’). Haal het weg.`);
+    });
   }
   // Kleurplaatscènes zonder gekozen tekening
   const scenes = (obj(inhoud.kleurplaat).scenes as { titel?: string; beeld_id?: number }[] | undefined) ?? [];
