@@ -346,15 +346,21 @@ def schermafbeeldingen(loc_id):
     kop("Screenshots (echte simulatorbeelden uit apps/ios/store/screenshots)")
     st, sets = api(f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets?include=appScreenshots")
     bestaand = {x["attributes"]["screenshotDisplayType"]: x for x in sets.get("data", [])}
+    # Controlesom (MD5) per screenshot in App Store Connect. Een vervolgversie neemt de beelden van de vorige versie over;
+    # wijken de bestanden in de repo af (bijv. nieuw beeldmerk), dan worden ze vervangen.
+    som = {x["id"]: (x.get("attributes") or {}).get("sourceFileChecksum") for x in sets.get("included", []) if x.get("type") == "appScreenshots"}
     for map_, soort in SCHERMEN.items():
         bestanden = sorted((STORE / "screenshots" / map_).glob("*.jpg"))
         if not bestanden:
             continue
         s_ = bestaand.get(soort)
-        aantal = len((s_ or {}).get("relationships", {}).get("appScreenshots", {}).get("data") or []) if s_ else 0
-        if aantal >= len(bestanden):
-            print(f"{soort}: al {aantal} screenshots, ongewijzigd.")
+        ids = [x["id"] for x in ((s_ or {}).get("relationships", {}).get("appScreenshots", {}).get("data") or [])]
+        lokaal = sorted(hashlib.md5(f.read_bytes()).hexdigest() for f in bestanden)
+        if ids and sorted(som.get(i) or "" for i in ids) == lokaal:
+            print(f"{soort}: {len(ids)} screenshots, gelijk aan de repo, ongewijzigd.")
             continue
+        if ids:
+            print(f"{soort}: {len(ids)} screenshots in App Store Connect wijken af van de repo; vervangen.")
         if not s_:
             st, j = api("/v1/appScreenshotSets", "POST", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": soort}, "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}})
             if st != 201:
