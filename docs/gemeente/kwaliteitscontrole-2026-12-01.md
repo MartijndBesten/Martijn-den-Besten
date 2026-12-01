@@ -18,7 +18,59 @@ tekens)**. De ochtendkopie gaat dus vanaf die aantekeningen. Van de middagdienst
 gekozen, preekgedeelte 31:55–57:05 aangewezen, ‘Schrijf dit deel uit’, ‘Bron opslaan’, ‘Verwerk met de transcriptie die er
 al is’. (Automatisch ophalen van de kerkwebsite is door deze omgeving geweigerd: robots.txt weert bots; zie vraag 14.)
 
-_Resultaten: zie de tabellen verderop (aangevuld na de verwerking)._
+_Schrijven._ De stap ‘opdracht naar Claude, antwoord terugplakken’ is uitgevoerd zoals Martijn die doet: de exacte opdracht
+uit het beheer (‘Kopieer de opdracht’) is door Claude uitgewerkt en het antwoord is met ‘Antwoord inlezen’ ingelezen.
+
+| | Ochtend (id 7, aantekeningen) | Middag (id 8, opname) |
+| --- | --- | --- |
+| Bron klaarzetten | aantekeningen al aanwezig | upload 76 MB, deel 31:55–57:05 kiezen, uitschrijven in de browser: **2 min 50 s** (26 min preek, 2.651 woorden; begin en einde exact) |
+| Start → ‘jouw beurt’ (cron) | 36 s | ±1 min |
+| Claude schrijft (wachttijd, geen werktijd) | 14 min 55 s (56.647 tekens) | 18 min 51 s (64.435 tekens) |
+| Inlezen → platen klaar | 3 min 07 s (20 tekeningen in 1 min 51 s, 0 mislukt) | 19 van 22 in ±2,5 min; 2 bladzijden eerst geweigerd door het veiligheidsfilter van het tekenmodel (‘3030 flagged’), bij een volgende poging gelukt; 3 kleurplaten wachten op het nieuwe dagbudget (02-12 00:05 UTC) |
+| Voorlezen | overgeslagen (nog geen stem; site gebruikt de stem van het apparaat) | idem |
+| **AI-verbruik (geboekt, met marge 1,5 op tekenen)** | **2.308 neurons** | **±3.760** (uitschrijven ±1.180 + tekenen ±2.580) |
+
+Twee preken samen ±6.100 van de 10.000 per dag: past op één zondag, met ruimte voor ±30 tekeningen opnieuw. Vandaag is
+het dagbudget wél bereikt (9.975), door de eigen testrondes van de kwaliteitscontrole; het plafond hield de verwerking
+correct tegen en die gaat vanzelf verder.
+
+**Actieve werktijd Martijn per preek (schatting op basis van de metingen):** bron klaarzetten 1–4 min (link plakken 1 min;
+bestand uploaden en begin/einde opzoeken 3–4 min) + opdracht kopiëren en antwoord plakken 2–3 min + eindcontrole 15–20 min
+(kinderverhalen, samenvatting, woensdag, quizantwoorden lezen; 20–22 tekeningen bekijken en 2–3 opnieuw laten tekenen,
+±20 s per stuk) + publiceren 1 min = **±19–28 minuten**. De leestijd van de eindcontrole is niet gemeten en bepaalt het
+meest: de uitwerkingen zijn lang (56–65 duizend tekens).
+
+## 3. Iedere nieuwe prentenboekillustratie bekeken
+
+Overzichtsvellen: `qa/shots/platen-preek7.jpg` en `platen-preek8.jpg` (werkmap); beoordeeld op personages, gezichten,
+kleding, Bijbelse context, continuïteit, compositie en tekst in beeld.
+
+- **Ochtend (20 tekeningen): 20 bruikbaar.** Eigen voorbeeldplaat per personage werkt: Anna en moeder, Sam en opa
+  blijven gelijk en verschijnen alleen waar ze horen. Petrus, Noach, de ark, de eerste christenen in kleding uit die tijd.
+  Geen tekst in beeld, geen afbeelding van God, de Heere Jezus of engelen. Kleinigheden: kleurplaat 3 toont twee vrouwen
+  in plaats van vader en moeder; een stopcontact in de stenen muur bij Petrus; Anna's jurk is knielang (met maillot).
+- **Middag (19 van 22 getekend): bruikbaar, met aandachtspunten.** Johannes voor Herodes en Herodias, alleen in de cel,
+  met zijn discipelen, de bijl bij de boom, de bloeiende woestijn: goed en consistent.
+  - **Inhoudelijk belangrijk: Johannes de Doper lijkt op traditionele afbeeldingen van de Heere Jezus** (lang golvend
+    haar, baard, gewaad, preekt met opgeheven hand bij de rivier). Dat was ook zo in de gepubliceerde middagpreek. Voor
+    deze doelgroep een risico; ontwerpkeuze voor Martijn (vraag 16).
+  - Zwakker: 4–7 bladzijde 4 toont alleen de twee discipelen, niet de genezen man; 4–7 bladzijde 5 een hanglamp die op
+    een gloeilamp lijkt; 8–11 bladzijde 5 Johannes ineens met hoofddoek.
+
+## 4. Verhalen tegen de preek en de leeftijd
+
+- **Ochtend:** volgt de aantekeningen zonder toevoegingen (geduld, spotters, zondvloed, lankmoedigheid, bekering, Christus
+  droeg het oordeel, nieuwe aarde, ‘laat de gerechtigheid thuis zijn’, het AI-punt als kinderverhaal over eerlijkheid). 4–7:
+  zinnen ≤10 woorden, concreet (adventskaars, sterren, koekje). 8–11: zinnen tot 22 woorden, aan de lange kant maar
+  leesbaar. Uitspraken: alleen de vier uit de bron.
+- **Middag:** volgt de transcriptie; duidelijke spraakfouten verbeterd (Jezaja → Jesaja, Herodissen → Herodessen …);
+  onduidelijke stukken niet gebruikt; de predikant citeert NBV21, dus geen citaten als uitspraak; achtergrond over Machaerus
+  uitdrukkelijk met Josephus als bron.
+- Beide: kerntekst uit de geverifieerde HSV (2 Petrus 3:13; Mattheüs 11:2-6), quizvragen elk één juist antwoord, woensdag
+  compleet voor vier groepen, gebeden met ‘Heere’, nergens ‘Here’ of ‘etappe’.
+- **Nieuw tegenover gepubliceerd:** inhoudelijk vergelijkbaar, niet aantoonbaar beter; de tekeningen zijn consistenter
+  (voorbeeldplaat per personage). **Advies: de gepubliceerde versies laten staan**; Martijn kan de QA-versies (beheer, 29-11
+  ‘avond’ en ‘extra’) naast de gepubliceerde leggen en zelf kiezen.
 
 ## 7. AI-verbruik in het hele Cloudflare-account
 
@@ -80,3 +132,35 @@ Automatische controle van de gegevens en een kliktest op de live pagina's (iPhon
   niet te lezen (401), en of Cloudflare's gezamenlijke ElevenLabs-account bibliotheekstemmen toelaat, blijkt pas bij de
   eerste aanroep met tegoed. De vijf standaardstemmen (Sarah, Matilda, Alice, Laura, Lily) werken met het meertalige model,
   maar zijn van oorsprong Engelstalig. Zie ‘Resterende problemen’.
+
+## 9. Woensdagmoment 2 december 07:00
+
+Ochtendpreek: `vanaf 2026-12-02T07:00:00+01:00` (07:00 Nederlandse tijd), compleet voor vier groepen; de openbare API
+geeft nu alleen de verschijntijd terug (inhoud verborgen) — correct. Live controle als bezoeker gepland op 02-12 07:15
+(geplande taak), met vastlegging in STATUS.
+
+## Resterende problemen en risico's (voor zondag 6 december)
+
+1. **Johannes lijkt op Jezus-afbeeldingen** (zie 3) — keuze Martijn, vraag 16.
+2. Per preek 2–3 zwakkere tekeningen: in de eindcontrole opnieuw laten tekenen (±20 s per stuk).
+3. Veiligheidsfilter van het tekenmodel weigert soms een plaat (2 van 42); de verwerking probeert het automatisch opnieuw.
+4. Dagbudget 10.000: twee preken passen (±6.100), veel opnieuw tekenen of extra preken op dezelfde dag niet; dan gaat de
+   verwerking na 01:05 (NL) verder.
+5. Lange uitwerkingen (56–65 duizend tekens): leestijd is de grootste post in de actieve tijd. Risico dat Claude een zeer
+   lang antwoord afbreekt; dan ‘ga verder’ vragen en het hele JSON-object plakken.
+6. Van de ochtenddienst bestaat geen opname; die route gaat vanaf aantekeningen.
+7. Luisterstudio: tegoed nodig; de Nederlandse stemmen zijn pas met tegoed te verifiëren. Zonder stem leest de site voor met
+   de stem van het apparaat (geen blokkade voor 6 december).
+8. Automatisch ophalen van de kerkwebsite is niet toegestaan (robots.txt); link plakken of bestand uploaden werkt (vraag 14).
+9. Geen test op een echte iPhone (wel in de Safari-motor, WebKit, in CI).
+
+## Hersteld tijdens de kwaliteitscontrole (live)
+
+| Commit | Wat | Live |
+| --- | --- | --- |
+| 2d31b40 | Ontdekplaat: tik in het midden telt altijd (was 1–2 van 4) | f31dae77 |
+| c499682 | Beheer: bedragen met komma; budgetuitleg bij plafond 10.000 | d90b22c2 |
+| a1431c0 | Marge 1,5 op de geschatte neurons van het tekenmodel (werkelijk 22–43% hoger) | 344d7515 |
+| fef7e0d | Luisterstudio: vier extra Nederlandse kandidaat-stemmen | 1977f4a0 |
+| 1c811c8 | Mislukte tekenaanroep voorzichtig boeken | bbe6721d |
+| cf76a65 | Label ‘Uitwerking schrijven’ | (volgt) |
