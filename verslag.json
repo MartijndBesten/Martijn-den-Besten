@@ -1,0 +1,441 @@
+{
+ "runtime": "iOS 26.5",
+ "beelden": [
+  {
+   "beeld": "iphone-6.9/00-release-start.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 89.4,
+   "wit": 0.192,
+   "kleuren": 30
+  },
+  {
+   "beeld": "iphone-6.9/01-eerste-start.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 89.4,
+   "wit": 0.192,
+   "kleuren": 30
+  },
+  {
+   "beeld": "iphone-6.9/02-verhaal.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 52.6,
+   "wit": 0.476,
+   "kleuren": 23
+  },
+  {
+   "beeld": "iphone-6.9/veilig-verhaal-weggeschoven.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 52.7,
+   "wit": 0.484,
+   "kleuren": 22
+  },
+  {
+   "beeld": "iphone-6.9/03-reis.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 45.7,
+   "wit": 0.181,
+   "kleuren": 31
+  },
+  {
+   "beeld": "iphone-6.9/04-tijdlijn.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 36,
+   "wit": 0.09,
+   "kleuren": 21
+  },
+  {
+   "beeld": "iphone-6.9/05-wereld.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 42.9,
+   "wit": 0.315,
+   "kleuren": 25
+  },
+  {
+   "beeld": "iphone-6.9/06-ouderpoort.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 57.5,
+   "wit": 0.352,
+   "kleuren": 25
+  },
+  {
+   "beeld": "iphone-6.9/07-lesroutes.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 54.4,
+   "wit": 0.501,
+   "kleuren": 25
+  },
+  {
+   "beeld": "iphone-6.9/veilig-lesroutes-weggeschoven.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 39.6,
+   "wit": 0.554,
+   "kleuren": 18
+  },
+  {
+   "beeld": "iphone-6.9/08-digibord.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 36.9,
+   "wit": 0.829,
+   "kleuren": 12
+  },
+  {
+   "beeld": "iphone-6.9/09-privacy.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 56.9,
+   "wit": 0.291,
+   "kleuren": 27
+  },
+  {
+   "beeld": "iphone-6.9/veilig-privacy-weggeschoven.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 43.8,
+   "wit": 0.164,
+   "kleuren": 26
+  },
+  {
+   "beeld": "iphone-6.9/veilig-hulp-weggeschoven.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 42.9,
+   "wit": 0.093,
+   "kleuren": 26
+  },
+  {
+   "beeld": "iphone-6.9/09b-licentie.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 46.8,
+   "wit": 0.572,
+   "kleuren": 20
+  },
+  {
+   "beeld": "iphone-6.9/10-na-herstart.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 89.3,
+   "wit": 0.189,
+   "kleuren": 30
+  },
+  {
+   "beeld": "iphone-6.9/11-liggend-reis.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 49.3,
+   "wit": 0.258,
+   "kleuren": 27
+  },
+  {
+   "beeld": "iphone-6.9/12-liggend-verhaal.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 42.2,
+   "wit": 0.33,
+   "kleuren": 22
+  },
+  {
+   "beeld": "iphone-6.9/13-liggend-wereld.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 38.8,
+   "wit": 0.159,
+   "kleuren": 23
+  },
+  {
+   "beeld": "iphone-6.9/appstore-1-verhaal.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 42.6,
+   "wit": 0.487,
+   "kleuren": 21
+  },
+  {
+   "beeld": "iphone-6.9/appstore-2-reis-tafereel.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 70,
+   "wit": 0.385,
+   "kleuren": 37
+  },
+  {
+   "beeld": "iphone-6.9/appstore-3-wie-is-wie.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 48.7,
+   "wit": 0.293,
+   "kleuren": 31
+  },
+  {
+   "beeld": "iphone-6.9/appstore-4-speurtocht.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 43.2,
+   "wit": 0.15,
+   "kleuren": 21
+  },
+  {
+   "beeld": "iphone-6.9/appstore-5-paspoort.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 77.7,
+   "wit": 0.354,
+   "kleuren": 25
+  },
+  {
+   "beeld": "iphone-6.9/appstore-0-wat-lees-je-vandaag.png",
+   "breed": 1320,
+   "hoog": 2868,
+   "spreiding": 40.5,
+   "wit": 0.37,
+   "kleuren": 14
+  },
+  {
+   "beeld": "ipad-13/00-release-start.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 69.8,
+   "wit": 0.119,
+   "kleuren": 27
+  },
+  {
+   "beeld": "ipad-13/01-eerste-start.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 69.8,
+   "wit": 0.119,
+   "kleuren": 27
+  },
+  {
+   "beeld": "ipad-13/02-verhaal.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 30.9,
+   "wit": 0.195,
+   "kleuren": 34
+  },
+  {
+   "beeld": "ipad-13/veilig-verhaal-weggeschoven.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 30.9,
+   "wit": 0.195,
+   "kleuren": 33
+  },
+  {
+   "beeld": "ipad-13/03-reis.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 30.9,
+   "wit": 0.195,
+   "kleuren": 34
+  },
+  {
+   "beeld": "ipad-13/04-tijdlijn.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 23.6,
+   "wit": 0.056,
+   "kleuren": 33
+  },
+  {
+   "beeld": "ipad-13/05-wereld.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 22.5,
+   "wit": 0.253,
+   "kleuren": 18
+  },
+  {
+   "beeld": "ipad-13/06-ouderpoort.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 50.4,
+   "wit": 0.154,
+   "kleuren": 32
+  },
+  {
+   "beeld": "ipad-13/07-lesroutes.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 37.8,
+   "wit": 0.336,
+   "kleuren": 20
+  },
+  {
+   "beeld": "ipad-13/veilig-lesroutes-weggeschoven.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 37.8,
+   "wit": 0.336,
+   "kleuren": 20
+  },
+  {
+   "beeld": "ipad-13/08-digibord.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 25.2,
+   "wit": 0.877,
+   "kleuren": 10
+  },
+  {
+   "beeld": "ipad-13/09-privacy.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 41,
+   "wit": 0.099,
+   "kleuren": 24
+  },
+  {
+   "beeld": "ipad-13/veilig-privacy-weggeschoven.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 25.8,
+   "wit": 0.053,
+   "kleuren": 20
+  },
+  {
+   "beeld": "ipad-13/veilig-hulp-weggeschoven.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 23.3,
+   "wit": 0.053,
+   "kleuren": 21
+  },
+  {
+   "beeld": "ipad-13/09b-licentie.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 48,
+   "wit": 0.206,
+   "kleuren": 21
+  },
+  {
+   "beeld": "ipad-13/10-na-herstart.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 69.8,
+   "wit": 0.118,
+   "kleuren": 25
+  },
+  {
+   "beeld": "ipad-13/appstore-1-verhaal.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 34.6,
+   "wit": 0.177,
+   "kleuren": 33
+  },
+  {
+   "beeld": "ipad-13/appstore-2-reis-tafereel.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 37.6,
+   "wit": 0.161,
+   "kleuren": 37
+  },
+  {
+   "beeld": "ipad-13/appstore-3-wie-is-wie.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 29.3,
+   "wit": 0.185,
+   "kleuren": 29
+  },
+  {
+   "beeld": "ipad-13/appstore-4-speurtocht.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 25.3,
+   "wit": 0.069,
+   "kleuren": 31
+  },
+  {
+   "beeld": "ipad-13/appstore-5-paspoort.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 45.2,
+   "wit": 0.127,
+   "kleuren": 29
+  },
+  {
+   "beeld": "ipad-13/appstore-0-wat-lees-je-vandaag.png",
+   "breed": 2064,
+   "hoog": 2752,
+   "spreiding": 17.1,
+   "wit": 0.173,
+   "kleuren": 8
+  },
+  {
+   "beeld": "iphone-6.3/00-release-start.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 90.7,
+   "wit": 0.206,
+   "kleuren": 28
+  },
+  {
+   "beeld": "iphone-6.3/appstore-1-verhaal.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 45.8,
+   "wit": 0.473,
+   "kleuren": 22
+  },
+  {
+   "beeld": "iphone-6.3/appstore-2-reis-tafereel.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 71.3,
+   "wit": 0.388,
+   "kleuren": 37
+  },
+  {
+   "beeld": "iphone-6.3/appstore-3-wie-is-wie.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 51.2,
+   "wit": 0.249,
+   "kleuren": 32
+  },
+  {
+   "beeld": "iphone-6.3/appstore-4-speurtocht.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 46.4,
+   "wit": 0.161,
+   "kleuren": 21
+  },
+  {
+   "beeld": "iphone-6.3/appstore-5-paspoort.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 80.5,
+   "wit": 0.345,
+   "kleuren": 26
+  },
+  {
+   "beeld": "iphone-6.3/appstore-0-wat-lees-je-vandaag.png",
+   "breed": 1206,
+   "hoog": 2622,
+   "spreiding": 43.4,
+   "wit": 0.374,
+   "kleuren": 16
+  }
+ ],
+ "waarschuwingen": [
+  "ipad-13/veilig-lesroutes-weggeschoven.png: zelfde beeld als de vorige schermafbeelding"
+ ],
+ "fouten": []
+}

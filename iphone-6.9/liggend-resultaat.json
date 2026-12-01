@@ -1,0 +1,103 @@
+{
+  "scenario" : "liggend",
+  "stappen" : [
+    {
+      "naam" : "liggend: atlas geladen",
+      "ok" : true,
+      "ms" : 1058
+    },
+    {
+      "ms" : 2168,
+      "ok" : true,
+      "naam" : "liggend: draaien",
+      "waarde" : "liggend"
+    },
+    {
+      "ms" : 4728,
+      "waarde" : "ok",
+      "naam" : "liggend: een reis (#abraham\/4)",
+      "ok" : true
+    },
+    {
+      "waarde" : {
+        "H" : 440,
+        "pagina" : "\/#abraham\/4",
+        "inz" : {
+          "onder" : 20,
+          "links" : 62,
+          "boven" : 0,
+          "rechts" : 62
+        },
+        "B" : 956
+      },
+      "ms" : 345,
+      "naam" : "veilige zones: liggend, reis",
+      "ok" : true
+    },
+    {
+      "ok" : true,
+      "ms" : 902,
+      "waarde" : "{\"vak\":[536,298],\"kaart\":[536,298]}",
+      "naam" : "kaart vult haar vak (liggend, reis)"
+    },
+    {
+      "naam" : "liggend: een verhaal (#v26)",
+      "ok" : true,
+      "ms" : 3276,
+      "waarde" : "ok"
+    },
+    {
+      "ms" : 333,
+      "ok" : true,
+      "naam" : "veilige zones: liggend, verhaal",
+      "waarde" : {
+        "H" : 440,
+        "inz" : {
+          "links" : 62,
+          "onder" : 20,
+          "boven" : 0,
+          "rechts" : 62
+        },
+        "pagina" : "\/#v26",
+        "B" : 956
+      }
+    },
+    {
+      "ok" : true,
+      "ms" : 4443,
+      "waarde" : "ok",
+      "naam" : "liggend: De wereld in die tijd (Daniël en Babylon)"
+    },
+    {
+      "ms" : 335,
+      "naam" : "veilige zones: liggend, De wereld in die tijd",
+      "ok" : true,
+      "waarde" : {
+        "H" : 440,
+        "inz" : {
+          "onder" : 20,
+          "links" : 62,
+          "boven" : 0,
+          "rechts" : 62
+        },
+        "pagina" : "\/#wereld\/daniel-babylon\/539",
+        "B" : 956
+      }
+    },
+    {
+      "naam" : "liggend: terug (veeg) uit De wereld in die tijd",
+      "ms" : 139,
+      "ok" : true
+    },
+    {
+      "ok" : true,
+      "waarde" : "staand",
+      "ms" : 2105,
+      "naam" : "weer staand"
+    }
+  ],
+  "klaar" : true,
+  "paginaFouten" : [
+
+  ]
+}
