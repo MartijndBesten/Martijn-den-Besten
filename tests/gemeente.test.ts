@@ -227,10 +227,10 @@ describe("gemeente: AI-dagbudget", () => {
     await reserveer(env.GDB, "sionkerk", 1000, 900, nu);
     await boek(env.GDB, "sionkerk", "generatie", "m", 900, true, "", nu);
     await expect(reserveer(env.GDB, "sionkerk", 1000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
-    // Accountplafond (besluit 30-11-2026: 16.000): alle kerken samen.
+    // Accountplafond (besluit 01-12-2026: voorlopig 10.000, het gratis deel): alle kerken samen.
     await boek(env.GDB, "andere", "generatie", "m", ACCOUNT_PLAFOND - 1000, true, "", nu);
-    await expect(reserveer(env.GDB, "derde", 15000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
-    expect(ACCOUNT_PLAFOND).toBe(16000);
+    await expect(reserveer(env.GDB, "derde", 10000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
+    expect(ACCOUNT_PLAFOND).toBe(10000);
   });
 
   it("kleurplaat met AI staat standaard uit", async () => {

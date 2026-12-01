@@ -46,7 +46,7 @@ export const STANDAARD: Instellingen = {
   prikbord_open: false,
   inzenden_open: true,
   ai_kleurplaat: false,
-  ai_dagbudget: 15000,
+  ai_dagbudget: 10000,
   tegoed_maandbudget: 3,
   schrijver: "handmatig",
   ai_kleurplaat_per_dag: 25,

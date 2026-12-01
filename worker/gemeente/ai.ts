@@ -1,7 +1,8 @@
 // Workers AI met een hard dagbudget. Workers AI rekent in ‘neurons’; elk Cloudflare-account heeft 10.000 gratis
 // neurons per UTC-dag; daarboven $0,011 per 1.000 neurons (Workers Paid). Deze module schat het verbruik vóór elke
 // aanroep en weigert als het dagbudget van de kerk of het account-plafond (alle kerken samen) zou worden overschreden.
-// Besluit Martijn 30-11-2026: dagbudget 15.000 (was 8.000). Het plafond van 16.000 begrenst de meerkosten op
+// Besluit Martijn 01-12-2026: voorlopig maximaal 10.000 neurons per dag (het gratis deel van het account). Eerder
+// gepland: dagbudget 15.000 en plafond 16.000; dat gaat pas door na een nieuw besluit. Het plafond begrenst de meerkosten op
 // hoogstens 6.000 × $0,011/1.000 = $0,066 per dag, alleen op dagen dat het nodig is.
 // Tarieven: developers.cloudflare.com/workers-ai/platform/pricing (geraadpleegd 30-11-2026).
 
@@ -16,7 +17,7 @@ export const MODELLEN = {
   prent: "@cf/black-forest-labs/flux-2-klein-4b",
 } as const;
 
-export const ACCOUNT_PLAFOND = 16000;
+export const ACCOUNT_PLAFOND = 10000;
 export const tokensVan = (tekst: string) => Math.ceil(tekst.length / 3.4);
 export const schat = {
   transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63,

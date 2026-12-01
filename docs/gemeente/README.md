@@ -262,7 +262,7 @@ verkleinen.
 
 - Hosting, Worker, D1: binnen het bestaande Cloudflare-account (Workers Paid). Geen nieuwe diensten.
 - Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. De code weigert boven het
-  dagbudget per kerk en boven 16.000 voor het hele account. **Besluit Martijn 30-11-2026: dagbudget Sionkerk 15.000**
+  dagbudget per kerk en boven 16.000 voor het hele account. **Besluit Martijn 01-12-2026: voorlopig maximaal 10.000 (plafond in de code); het eerdere plan van 15.000 gaat pas door na een nieuw besluit.** Eerder: dagbudget Sionkerk 15.000
   (was 8.000); meerkosten hoogstens 6.000 × $0,011/1.000 = $0,066 per dag, alleen op dagen dat het nodig is. Schatting per aanroep: transcriptie 46,6
   per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat (bezoeker, standaard uit) ≈ 58, prentenboekplaat ≈ 80, kleurplaatscène ≈ 105. Zichtbaar onder Beheer → AI-verbruik.
 - **Gemeten (29 en 30-11-2026):** uitschrijven van 45 minuten 1.984 neurons, snelle opzet 441–878 per keer, plaat 79–84,

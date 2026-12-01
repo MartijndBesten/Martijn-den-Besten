@@ -72,7 +72,7 @@ Volledig onderzoek met bronnen: [bronnen-opnamen.md](bronnen-opnamen.md). Alleen
 | Voorlezen | ElevenLabs via AI Gateway (tegoed) | ±2.200 tekens ≈ $0,22 |
 | Terugluisteren | whisper | ±25 per bladzijde |
 
-Dagbudget 15.000 neurons (besluit Martijn 30-11-2026), accountplafond 16.000: hoogstens $0,066 per dag boven het gratis
+**Besluit Martijn 01-12-2026: voorlopig maximaal 10.000 neurons per dag (alleen het gratis deel); plafond in de code 10.000.** Eerder voorgesteld: dagbudget 15.000 neurons, accountplafond 16.000: hoogstens $0,066 per dag boven het gratis
 deel, alleen op dagen dat het nodig is. Eén volledige verwerking past binnen één dag; twee preken op één dag lopen door
 tot na middernacht.
 
