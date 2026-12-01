@@ -344,6 +344,30 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", n: 0, id: 99999 })).status).toBe(422);
   });
 
+  it("voorbeeldplaat per personage tekenen en kiezen in het beheer; Johannes de Doper met zijn vaste uiterlijk", async () => {
+    const opdrachten: string[] = [];
+    env.AI = {
+      run: async (_m: string, input: any) => {
+        const tekst = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
+        opdrachten.push(String(tekst.get("prompt")));
+        return { image: b64(jpegMetExif()) };
+      },
+    };
+    await inloggen();
+    const stijl = "John: John the Baptist, a man with long wavy hair; Young disciple: a young man in a blue robe";
+    const blad = { tekst: "Johannes zit in de gevangenis.", beeld: "kaars", plaat: { prompt: "John sits in a stone prison room, Young disciple stands in the doorway", referentie: true } };
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", tekenstijl: stijl, verhaal: [blad] } } } });
+    const t = await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "jong", referentie: true, naam: "John" });
+    expect(t.status).toBe(200);
+    expect(opdrachten[0]).toContain("exactly one person");
+    expect(opdrachten[0]).toContain("camel hair");
+    expect(opdrachten[0]).not.toContain("long wavy hair");
+    expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", referentie: true, naam: "Petrus", id: t.json!.id })).status).toBe(422);
+    expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", referentie: true, naam: "John", id: t.json!.id })).status).toBe(200);
+    const kind = (await vraag("GET", `beheer/preek/${id}`)).json!.preek.inhoud.groepen.kinderen.jong;
+    expect(kind.referenties).toEqual({ John: t.json!.id });
+  });
+
   // ---- illustraties: beschikbaarheid, snelle versies en de controle vóór publicatie (30-11-2026) ----
   // Nagebootste bestanden met echte koppen: een JPEG van 1024 × 768 en WebP's (VP8X) in een opgegeven maat.
   const jpeg = (breedte: number, hoogte: number, vulling = 2400): Uint8Array => {

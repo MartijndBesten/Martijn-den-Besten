@@ -361,7 +361,7 @@
 
   function prentenboekKaart(p) {
     var k = el("section", { klas: "bh-kaart", id: "prentenboek" }, [el("h2", { tekst: "Prentenboek (kinderen)" }),
-      el("p", { klas: "hint", tekst: "Per bladzijde: de verhaaltekst, het storyboard (wat er op de plaat moet staan) en de plaat. Laat een plaat tekenen, beoordeel hem en kies de beste. Controleer elke plaat zelf: klopt hij met het verhaal, zijn handen en gezichten goed, staat er geen tekst in? Een plaat kost ongeveer 80 AI-neurons (gratis tegoed 10.000 per dag)." })]);
+      el("p", { klas: "hint", tekst: "Per bladzijde: de verhaaltekst, het storyboard (wat er op de plaat moet staan) en de plaat. Laat een plaat tekenen, beoordeel hem en kies de beste. Controleer elke plaat zelf: klopt hij met het verhaal, zijn handen en gezichten goed, staat er geen tekst in? Een plaat kost ongeveer 110 AI-neurons (grens 10.000 per dag; intern stoppen we bij 9.500)." })]);
     var tabs = el("div", { klas: "acties" }), vak = el("div");
     var niveau = "jong", kandidaten = [];
     function laadKandidaten() { return get("/preek/" + p.id + "/platen").then(function (j) { kandidaten = j.platen || []; }, function () { kandidaten = []; }); }
@@ -376,7 +376,10 @@
         ? el("div", { klas: "acties" }, perPersonage.map(function (naam) { return el("figure", { style: "margin:6px 8px 6px 0" }, [el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referenties[naam] + ".jpg", alt: "Voorbeeldplaat van " + naam, style: "max-width:180px;border-radius:10px;display:block" }), el("figcaption", { klas: "hint", tekst: naam })]); }))
         : kind.referentie_id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + kind.referentie_id + ".jpg", alt: "Referentieplaat met de personages", style: "max-width:260px;border-radius:10px;display:block;margin:6px 0" }) : el("p", { klas: "hint", tekst: "Nog geen referentieplaat." });
       vak.appendChild(el("div", { klas: "pb-beheer-stijl" }, [veld("Vaste personages en stijl (Engels, voor herkenbare figuren op elke plaat)", stijl, "Bijvoorbeeld: a Dutch family of four… Alleen nodig als dezelfde personen op meer bladzijden staan."), refBeeld,
-        el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken referentieplaat", onclick: function () { leeg(m); bewaarKind(function (kk) { kk.tekenstijl = stijl.value; }).then(function () { m.appendChild(melding("let", "Bezig met tekenen…")); return post("/preek/" + p.id + "/plaat", { niveau: niveau, referentie: true }); }).then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Referentieplaat getekend (#" + j.id + "). Kies hem hieronder als hij goed is.")); toonKandidaten("ref", null, m); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); }); } })]), m]));
+        el("div", { klas: "acties" }, refKnoppen(stijl, m)), m]));
+      // Bestaande kandidaten per personage (of de gezamenlijke) direct tonen, zodat kiezen ook later kan.
+      personagesVan(kind.tekenstijl).forEach(function (naam) { toonKandidaten("ref", null, m, naam); });
+      if (!personagesVan(kind.tekenstijl).length) toonKandidaten("ref", null, m);
       // Alle bladzijden zonder plaat in één keer laten tekenen, na elkaar (een plaat duurt één tot vier minuten). Er wordt
       // niets vanzelf gekozen: daarna beoordeel en kies je per bladzijde.
       var zonder = (kind.verhaal || []).map(function (b, n) { return n; }).filter(function (n) {
@@ -404,21 +407,36 @@
       (kind.verhaal || []).forEach(function (blad, n) { vak.appendChild(bladVak(kind, blad, n)); });
     }
     var alleUitslag = null;
+    // Namen van de vaste personages uit de tekenstijl (‘Naam: beschrijving; Naam: beschrijving’), zoals personages() in
+    // worker/gemeente/prent.ts. Zonder namen: één gezamenlijke voorbeeldplaat.
+    function personagesVan(t) {
+      return String(t || "").split(/;\s*(?=[A-Z][^:;]{0,30}:)/).map(function (d) { var x = /^([A-Z][^:;]{0,30}):\s*\S/.exec(d.trim()); return x ? x[1].trim() : ""; }).filter(Boolean);
+    }
+    function refKnoppen(stijl, m) {
+      function teken(naam) {
+        leeg(m);
+        bewaarKind(function (kk) { kk.tekenstijl = stijl.value; }).then(function () { m.appendChild(melding("let", "Bezig met tekenen…")); return post("/preek/" + p.id + "/plaat", naam ? { niveau: niveau, referentie: true, naam: naam } : { niveau: niveau, referentie: true }); })
+          .then(function (j) { return laadKandidaten().then(function () { leeg(m); m.appendChild(melding("ok", "Voorbeeldplaat getekend (#" + j.id + "). Kies hem hieronder als hij goed is.")); toonKandidaten("ref", null, m, naam); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
+      }
+      var namen = personagesVan(stijl.value);
+      if (!namen.length) return [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken referentieplaat", onclick: function () { teken(""); } })];
+      return namen.map(function (naam) { return el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Teken voorbeeld: " + naam, onclick: function () { teken(naam); } }); });
+    }
     function bewaarKind(wijzig) {
       // Wijzig het kinderdeel in de huidige inhoud en sla de hele inhoud op als nieuwe versie.
       var werk = JSON.parse(JSON.stringify(p.inhoud));
       wijzig(werk.groepen.kinderen[niveau]);
       return put("/preek/" + p.id, { inhoud: werk, notitie: "prentenboek bewerkt (" + niveau + ")" }).then(function () { p.inhoud = werk; });
     }
-    function toonKandidaten(soort, n, waar) {
-      var sleutel = "prent|" + niveau + "|" + (soort === "ref" ? "ref" : String(n)) + "|";
+    function toonKandidaten(soort, n, waar, naam) {
+      var sleutel = "prent|" + niveau + "|" + (soort === "ref" ? (naam ? "ref-" + naam : "ref") : String(n)) + "|";
       var lijst = kandidaten.filter(function (c) { return String(c.sleutel || "").indexOf(sleutel) === 0; }).slice(0, 6);
       if (!lijst.length) return;
       var rij = el("div", { klas: "pb-kandidaten" });
       lijst.forEach(function (c) {
         rij.appendChild(el("figure", {}, [el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + c.id + ".jpg", alt: "Kandidaat " + c.id, loading: "lazy" }), el("figcaption", {}, [
           el("span", { klas: "hint", tekst: "#" + c.id + (c.status === "actief" ? " · in gebruik" : "") }),
-          el("button", { type: "button", klas: "knop knop-klein", tekst: "Kies deze plaat", onclick: function () { post("/preek/" + p.id + "/plaatkies", soort === "ref" ? { niveau: niveau, referentie: true, id: c.id } : { niveau: niveau, n: n, id: c.id }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { alert(e.message); }); } }),
+          el("button", { type: "button", klas: "knop knop-klein", tekst: naam ? "Kies voor " + naam : "Kies deze plaat", onclick: function () { post("/preek/" + p.id + "/plaatkies", soort === "ref" ? (naam ? { niveau: niveau, referentie: true, naam: naam, id: c.id } : { niveau: niveau, referentie: true, id: c.id }) : { niveau: niveau, n: n, id: c.id }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { alert(e.message); }); } }),
         ])]));
       });
       waar.appendChild(rij);

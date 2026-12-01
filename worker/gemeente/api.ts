@@ -11,6 +11,7 @@
 
 import { ACCOUNT_PLAFOND, BEELDWOORDEN, BudgetOp, MODELLEN, beeldOpdracht, genereer, tekenKleurplaat, transcribeer, verbruikVandaag } from "./ai";
 import { InvoerFout, type Tekenwerk, tekenVoorPreek } from "./teken";
+import { personages } from "./prent";
 import { hervatNaInvoer, startVerwerking, stopVerwerking, verwerkingVan, werkAf } from "./verwerking";
 import { FRAGMENT, KANDIDATEN, OMVANG, kostenVan, luisterTerug, spreek, stemFout } from "./stem";
 import { tegoedDezeMaand, TEKSTMODELLEN } from "./ai";
@@ -602,7 +603,9 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       const body = await leesJson(request, 4000);
       if (body instanceof Response) return body;
       const inhoud = parse(p.inhoud) as any;
-      const werk: Tekenwerk = actie === "kleurplaat" ? { soort: "kleurplaat", n: Number(body.n) } : { soort: "plaat", niveau: body.niveau === "jong" ? "jong" : "oud", n: body.referentie === true ? "ref" : Number(body.n) };
+      // Een voorbeeldplaat kan voor één vast personage zijn (naam uit de tekenstijl) of voor allemaal samen (oudere preken).
+      const naam = body.referentie === true && typeof body.naam === "string" && body.naam.trim() ? body.naam.trim().slice(0, 40) : undefined;
+      const werk: Tekenwerk = actie === "kleurplaat" ? { soort: "kleurplaat", n: Number(body.n) } : { soort: "plaat", niveau: body.niveau === "jong" ? "jong" : "oud", n: body.referentie === true ? "ref" : Number(body.n), ...(naam ? { naam } : {}) };
       try {
         const r = await tekenVoorPreek(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, p.id, inhoud, werk, nu, { extra: typeof body.extra === "string" ? body.extra : "", seed: Number.isInteger(body.seed) ? (body.seed as number) : undefined });
         await log(db, kerk.slug, actie === "kleurplaat" ? "kleurplaat getekend" : "plaat getekend", `${p.slug} ${r.titel} #${r.id}`);
@@ -667,14 +670,17 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       }
       const kind = inhoud?.groepen?.kinderen?.[niveau];
       if (!kind) return fout("Er is nog geen kinderverhaal voor deze leeftijd.", 422);
-      if (body.referentie === true) kind.referentie_id = beeldId;
+      if (body.referentie === true && typeof body.naam === "string" && body.naam) {
+        if (!personages(kind.tekenstijl || "").some((x) => x.naam === body.naam)) return fout(`Het personage ${String(body.naam).slice(0, 40)} staat niet in de tekenstijl.`, 422);
+        (kind.referenties ??= {})[body.naam as string] = beeldId;
+      } else if (body.referentie === true) kind.referentie_id = beeldId;
       else {
         const blad = kind.verhaal?.[Number(body.n)];
         if (!blad) return fout("Onbekende bladzijde.", 422);
         blad.plaat = { ...(blad.plaat || {}), beeld_id: beeldId };
       }
       await db.prepare("UPDATE gm_kleurplaat SET status = 'actief' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, beeldId).run();
-      const status = await bewaarInhoud(db, p, inhoud, `plaat gekozen: ${niveau} ${body.referentie === true ? "personages" : `bladzijde ${Number(body.n) + 1}`} #${beeldId}`, nu);
+      const status = await bewaarInhoud(db, p, inhoud, `plaat gekozen: ${niveau} ${body.referentie === true ? (body.naam ? `personage ${String(body.naam).slice(0, 40)}` : "personages") : `bladzijde ${Number(body.n) + 1}`} #${beeldId}`, nu);
       await log(db, kerk.slug, "plaat gekozen", `${p.slug} ${niveau} #${beeldId}`);
       return json({ ok: true, status });
     }
