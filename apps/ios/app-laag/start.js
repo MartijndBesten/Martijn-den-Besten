@@ -59,6 +59,19 @@
     teken();
     if (!el.getAttribute("data-app-klaar")) { el.setAttribute("data-app-klaar", "1"); el.addEventListener("click", klik); el.addEventListener("input", typ); el.addEventListener("submit", verstuur); el.addEventListener("keydown", toets); }
   }
+  // Eigen beeld van de Bijbelreis: de tekeningen (BR.taferelen) en de reliëfkaart. Stilstaand: de app beweegt niet uit zichzelf.
+  var BEELD = { verhalen: "ararat-ark", wie: "tent", tijd: "babel", quiz: "put" };
+  function beeld(t) {
+    if (t === "reis") return '<span class="as-beeld as-beeld--kaart" aria-hidden="true"></span>';
+    var tf = BR.taferelen && BR.taferelen[BEELD[t]];
+    return tf ? '<span class="as-beeld tafereel" aria-hidden="true"><svg class="tf-svg" viewBox="0 0 320 140" preserveAspectRatio="xMidYMid slice" focusable="false">' + tf.svg + "</svg></span>" : '<span class="as-beeld" aria-hidden="true"></span>';
+  }
+  function tegel(t) { return '<li><button type="button" class="as-tegel" data-app-deel="' + t + '">' + beeld(t) + "<span><b>" + DEEL[t][0] + "</b><small>" + DEEL[t][1] + "</small></span></button></li>"; }
+  function merk() {
+    var dag = "";
+    try { dag = new Date().toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" }); dag = dag.charAt(0).toUpperCase() + dag.slice(1); } catch (e) { /* dan zonder datum */ }
+    return '<div class="as-merk">' + (W.BRMerk ? W.BRMerk.icoon({ klein: true, rond: true, decoratief: true, klas: "as-merkbeeld", id: "bm-as" }) : "") + "<span><b>Bijbelreis</b>" + (dag ? "<small>" + esc(dag) + "</small>" : "") + "</span></div>";
+  }
   function kop(titel, sub) { return '<header class="as-kop"><h2 class="as-titel" id="vsTitel">' + esc(titel) + "</h2>" + (sub ? '<p class="as-sub">' + esc(sub) + "</p>" : "") + "</header>"; }
   function teken() {
     if (!doos) return;
@@ -76,12 +89,12 @@
     else {
       onder = '<div class="as-rij">';
       if (g.verder) onder += '<button type="button" class="as-kaart" ' + g.verder.attr + '><small>Ga verder waar je was</small><b>' + esc(g.verder.wat) + "</b></button>";
-      if (g.seizoen) onder += '<button type="button" class="as-kaart as-kaart--seizoen" data-go="' + esc(g.seizoen.go) + '"><small>Advent en Kerst · deze week</small><b>' + esc(g.seizoen.kop) + "</b></button>";
+      if (g.seizoen) onder += '<button type="button" class="as-held" data-go="' + esc(g.seizoen.go) + '"><span class="as-held-beeld" aria-hidden="true"></span><span class="as-held-tekst"><small>Advent en Kerst · deze week</small><b>' + esc(g.seizoen.kop.replace(/^Lees /, "").replace(/^./, function (c) { return c.toUpperCase(); })) + '</b><span class="as-held-knop">Lees verder</span></span></button>';
       if (gm) onder += '<a class="as-kaart" href="' + gm.pad + '"><small>' + esc(gm.n) + " " + esc(gm.plaats) + "</small><b>De preek van deze week</b></a>";
       if (!g.verder) onder += '<button type="button" class="as-kaart" data-go="' + esc(g.begin.go) + '"><small>Nog niets gelezen?</small><b>Begin bij ' + esc(g.begin.n) + "</b></button>";
-      onder += "</div>";
+      onder += '</div><h3 class="as-tussenkop">Ontdek de Bijbel</h3><ul class="as-tegels">' + tegel("verhalen") + tegel("reis") + "</ul>";
     }
-    return kop("Wat lees je vandaag?") +
+    return merk() + kop("Wat lees je vandaag?") +
       '<form class="as-zoek" role="search"><label class="as-verborgen" for="asZoek">Bijbelgedeelte, persoon of plaats</label>' +
       '<input type="search" id="asZoek" name="q" placeholder="Genesis 12, Ruth of Petrus" value="' + esc(zoekterm) + '" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">' +
       '<button type="button" class="as-zoekknop" data-as-ga aria-label="Zoek">' + IC.start + "</button></form>" +
@@ -141,9 +154,7 @@
   }
 
   function ontdekken() {
-    return kop("Ontdekken") + '<ul class="as-delen">' + gegevens.delen.filter(function (d) { return DEEL[d.t]; }).map(function (d) {
-      return '<li><button type="button" class="vs-deel" data-app-deel="' + d.t + '">' + d.svg + "<span><b>" + DEEL[d.t][0] + "</b><small>" + DEEL[d.t][1] + "</small></span></button></li>";
-    }).join("") + "</ul>";
+    return kop("Ontdekken") + '<ul class="as-tegels">' + gegevens.delen.filter(function (d) { return DEEL[d.t]; }).map(function (d) { return tegel(d.t); }).join("") + "</ul>";
   }
   function kiesGemeente() {
     return kop("Gemeente", "Volg de Bijbelgedeelten en de preek van je eigen gemeente. Bijbelreis werkt ook zonder.") +
