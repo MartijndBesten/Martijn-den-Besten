@@ -30,7 +30,9 @@ REVIEW_NOTITIES = """Bijbelreis ("Bible Journey") is a free Dutch-language Bible
 
 No account and no sign-in. The app collects no data: no analytics, no ads, no purchases, no tracking. The atlas is bundled in the app and works fully offline.
 
-"Reis met ons mee" (Travel with us) is part of the app, reachable from the start screen of the atlas ("Reis met ons mee" / Sionkerk Houten). It shows the weekly sermon of one local church, worked out for children (a picture book read aloud, simple games), teenagers, adults and further study, plus a short mid-week moment and a church-year timeline. This part loads read-only content from our own server (https://bijbelreis.nl/api/g/...). It is public: no code or login is needed. Nothing is sent from the app except these read requests; uploading drawings and the message board exist on the website only and are not part of the app. Picture-book illustrations are made by the church editor with an image model and checked by hand before publication; users cannot generate content in the app.
+New in 1.1.0: the app opens with one question, "Wat lees je vandaag?" (What are you reading today?). The user types a Bible passage, a name or a place, or picks a Bible book and chapter, and sees the matching history, journey on the map, people and places. Results come only from content bundled in the app (no network, no AI). Four tabs: Start, Ontdekken (Discover), Gemeente (Church, optional) and Bewaard (Saved passages and progress, stored on the device only).
+
+"Reis met ons mee" (Travel with us) is part of the app, reachable from the tab "Gemeente" (choose Sionkerk, Houten). It shows the weekly sermon of one local church, worked out for children (a picture book read aloud, simple games), teenagers, adults and further study, plus a short mid-week moment and a church-year timeline. This part loads read-only content from our own server (https://bijbelreis.nl/api/g/...). It is public: no code or login is needed. Nothing is sent from the app except these read requests; uploading drawings and the message board exist on the website only and are not part of the app. Picture-book illustrations are made by the church editor with an image model and checked by hand before publication; users cannot generate content in the app.
 
 Parental gate: every link out of the app (websites, mail), the Share button and print buttons first show an adult task (a multiplication written in Dutch words). God, Jesus and angels are never depicted.
 
@@ -214,12 +216,15 @@ def voorbereiden(app, s):
         loc = next((l for l in locs.get("data", []) if l["attributes"].get("locale") == TAAL), None)
         attrs = {"name": META["naam"], "subtitle": META["ondertitel"], "privacyPolicyUrl": META["privacyUrl"]}
         if loc:
-            # Bestaande naam en ondertitel (door Martijn in App Store Connect gekozen) niet overschrijven.
-            attrs = {k: v for k, v in attrs.items() if not loc["attributes"].get(k)} or {"privacyPolicyUrl": META["privacyUrl"]}
-            api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
+            # Een bestaande naam blijft staan. De ondertitel volgt de metadata (positionering ‘Naast je open Bijbel’,
+            # besluit Martijn 1-12-2026). Alleen sturen wat verschilt: Apple weigert een ongewijzigd veld in sommige staten.
+            attrs = {k: v for k, v in attrs.items() if loc["attributes"].get(k) != v and (k != "name" or not loc["attributes"].get(k))}
+            if attrs:
+                api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
         else:
             api("/v1/appInfoLocalizations", "POST", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": TAAL, **attrs}, "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
-        api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
+        if info.get("categorie") != "EDUCATION":
+            api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
 
     kop("Versieteksten (nl-NL): beschrijving, trefwoorden, promotietekst, support- en marketing-URL")
     st, locs = api(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
