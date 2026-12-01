@@ -133,7 +133,16 @@ Bevindingen:
   van de personageplaat kwamen op elke bladzijde met dat voorbeeld (oma in de werkplaats van Paulus, Paulus bij de bus),
   en de personageplaat voor 8–11 kreeg vier verzonnen personen. Eén plaat had tekst op een bord. Kleurplaten,
   landschappen en bladzijden met één personage waren goed. Opgelost in commit d1e4ffb (alleen de personages van de
-  bladzijde; geen voorbeeld zonder vast personage; exact aantal op de personageplaat); hertest hieronder.
+  bladzijde; geen voorbeeld zonder vast personage; exact aantal op de personageplaat).
+- **Hertests (01-12, zelfde testpreek, alleen de prentenboekplaten opnieuw):**
+  - Na d1e4ffb (live cfbd0029): 2 van de 11 onbruikbaar (oma nog in de werkplaats, Paulus nog bij de bus): het model
+    neemt uit een gezamenlijke personageplaat met twee personen soms toch beide over. 13 tekeningen in 2 min 23 s.
+  - Na 9fc019d (live fb1ec2c9): één voorbeeldplaat per vast personage (`kind.referenties`), een bladzijde krijgt alleen
+    die van wie erop staat. **10 van de 11 bruikbaar**; bij Damascus stond Paulus er twee keer op (één klik ‘opnieuw
+    tekenen’). Kleurplaten waren in de eerste ronde al goed.
+  - Verbruik van de hele praktijktest inclusief drie tekenrondes: ±4.300 neurons (binnen 10.000).
+  - Wat nog niet automatisch gecontroleerd wordt: of een plaat inhoudelijk klopt (wie erop staat, tekst in beeld). Dat
+    blijft deel van de eindcontrole; een beeldcontrole met een vision-model is een mogelijke vervolgstap.
 - Actieve tijd Martijn bij deze route: link plakken (1 min) + opdracht naar Claude en terug (±5 min) + eindcontrole
   (15–20 min) = **±21–26 minuten**, mits de platen in één keer goed zijn.
 
