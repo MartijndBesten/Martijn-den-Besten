@@ -176,6 +176,8 @@
       });
     };
     if (window.ResizeObserver) new ResizeObserver(meetKaart).observe(map.getContainer());
+    // Voor de test in de iOS-simulator: klopt de maat van de kaart met haar vak?
+    BR.kaartMaat = () => { const el = map.getContainer(), m = map.getSize(); return { vak: [el.clientWidth, el.clientHeight], kaart: [m.x, m.y] }; };
     window.addEventListener("orientationchange", () => setTimeout(meetKaart, 250));
     window.addEventListener("pageshow", meetKaart);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", meetKaart);

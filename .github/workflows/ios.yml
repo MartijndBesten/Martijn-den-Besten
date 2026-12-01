@@ -70,6 +70,8 @@ jobs:
     if: inputs.groep_build == '' && (github.event_name != 'workflow_dispatch' || inputs.appstore == 'geen' || inputs.testflight)
     runs-on: macos-26
     timeout-minutes: 75
+    permissions:
+      contents: write # alleen voor de branch met simulatorbeelden (laatste stap)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: inputs.groep_build == ''
@@ -156,6 +158,18 @@ jobs:
           path: ${{ runner.temp }}/simulator
           if-no-files-found: ignore
           retention-days: 30
+      # De beelden uit de echte iOS-weergave ook als branch (alleen beelden, geen code): zo zijn ze te bekijken en over te
+      # nemen in apps/ios/store/screenshots zonder een artefact te downloaden. Elke run overschrijft zijn eigen branch.
+      - name: Simulatorbeelden naar branch ios-beelden/run-<nummer>
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/simulator" 2>/dev/null || { echo "geen beelden"; exit 0; }
+          git init -q -b beelden
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Simulatorbeelden van run ${GITHUB_RUN_ID} (${GITHUB_SHA})" || { echo "niets te bewaren"; exit 0; }
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "beelden:refs/heads/ios-beelden/run-${GITHUB_RUN_ID}"
 
   webkit:
     # WebKit van Playwright met iPhone-maat: dichter bij WKWebView dan Chromium, en snel op Linux.

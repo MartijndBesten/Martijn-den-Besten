@@ -62,6 +62,39 @@ const VEILIG = js(`
 `);
 const veilig = (waar) => ({ naam: `veilige zones: ${waar}`, js: VEILIG });
 
+// De vaste band achter de statusbalk (app-laag.css): even hoog als de veilige rand bovenaan, vast op het scherm, ook
+// nadat de pagina is weggeschoven. Zo loopt er nooit tekst achter de klok door. Met een foto van de weggeschoven pagina.
+const BAND = js(`
+  const p = document.createElement("div");
+  p.style.cssText = "position:fixed;top:0;left:0;width:1px;visibility:hidden;height:env(safe-area-inset-top,0px)";
+  document.body.appendChild(p); const boven = p.getBoundingClientRect().height; p.remove();
+  const b = getComputedStyle(document.documentElement, "::before");
+  if (boven < 1) return "FOUT geen veilige rand bovenaan gemeten (" + boven + ")";
+  if (b.position !== "fixed" || Math.abs(parseFloat(b.height) - boven) > 1) return "FOUT statusband: " + b.position + " " + b.height + " bij rand " + boven;
+  const d = document.scrollingElement; d.scrollTop = Math.min(420, d.scrollHeight - innerHeight);
+  await slaap(400);
+  return "band " + b.height + ", pagina " + Math.round(d.scrollTop) + " px weggeschoven";
+`);
+const band = (waar, foto) => ({ naam: `statusbalk: vaste band, ook na wegschuiven (${waar})`, js: BAND, foto });
+// De kaart heeft de maat van haar vak (geen lege vlakken boven of onder): Leaflet tekent voor de maat die het kent.
+const KAARTMAAT = js(`
+  await slaap(900);
+  const m = BR.kaartMaat();
+  if (m.vak[0] < 50 || m.vak[1] < 50) return "FOUT de kaart heeft geen ruimte: " + JSON.stringify(m);
+  if (m.vak[0] !== m.kaart[0] || m.vak[1] !== m.kaart[1]) return "FOUT de kaart tekent voor een andere maat dan haar vak: " + JSON.stringify(m);
+  return JSON.stringify(m);
+`);
+const kaartmaat = (waar) => ({ naam: `kaart vult haar vak (${waar})`, js: KAARTMAAT });
+const APPSTART = js(`
+  const t = document.querySelector("#voorscherm .as-titel");
+  if (!t || t.textContent !== "Wat lees je vandaag?") return "FOUT de startvraag staat er niet";
+  const n = [...document.querySelectorAll(".app-nav button")].map((b) => b.textContent).join("|");
+  if (n !== "Start|Ontdekken|Gemeente|Bewaard") return "FOUT hoofdonderdelen: " + n;
+  const r = document.querySelector(".as-merk").getBoundingClientRect(), nav = document.querySelector(".app-nav").getBoundingClientRect();
+  if (nav.bottom > innerHeight + 1) return "FOUT de balk valt buiten het scherm";
+  return "merk op " + Math.round(r.top) + " px, balk " + Math.round(nav.top) + "–" + Math.round(nav.bottom) + " van " + innerHeight;
+`);
+
 // Na een stap: geen verzoek dat de app uit gaat (alleen capacitor://localhost) en geen /api.
 const NETWERK = js(`
   const weg = performance.getEntriesByType("resource").map((r) => r.name).filter((u) => !u.startsWith("capacitor://localhost/") || u.includes("/api/"));
@@ -76,6 +109,7 @@ export const SCENARIOS = {
   // de ouderpoort, de lesroutes met de digibordstand, de reservekopie van de voortgang.
   test: [
     { naam: "start: atlas, app-laag en Capacitor geladen, kaart getekend (eerste start)", wacht: ATLAS_KLAAR, ms: 45000, foto: "01-eerste-start" },
+    { naam: "start van de app: ‘Wat lees je vandaag?’ en de vier hoofdonderdelen", js: APPSTART },
     { naam: "geen service worker, geen manifest, geen bezoekmeting", js: js(`
       if (navigator.serviceWorker && (await navigator.serviceWorker.getRegistrations()).length) return "FOUT service worker";
       if (document.querySelector('link[rel="manifest"], script[src*="pwa.js"], script[src*="bezoek.js"]')) return "FOUT manifest, pwa.js of bezoek.js";
@@ -89,7 +123,9 @@ export const SCENARIOS = {
     veilig("atlas"),
     { naam: "verhaal openen uit de lijst (#v1)", js: js(`location.hash = "#verhalen"; await wachtOp(() => document.querySelector('#vLijst [data-v="1"]')); klik('#vLijst [data-v="1"]'); return location.hash;`), wacht: VERHAAL, foto: "02-verhaal" },
     veilig("verhaal"),
+    band("verhaal", "veilig-verhaal-weggeschoven"),
     { naam: "een reis op de kaart (#abraham/4)", js: js(`location.hash = "#abraham/4"; return "ok";`), wacht: `${KAART} && /Abraham|Kanaän|Sichem|Bethel|Egypte/.test(document.body.innerText) && location.hash.startsWith("#abraham")`, foto: "03-reis" },
+    kaartmaat("staand, reis"),
     { naam: "een venster openen (kies een reis)", js: js(`klik("#kiesBtn"); return "ok";`), wacht: ZICHT("#kiesLade") },
     { naam: "terug (veeg): sluit eerst het venster, de reis blijft", terug: true, wacht: `document.getElementById("kiesLade").hidden && location.hash.startsWith("#abraham")` },
     { naam: "terug (veeg): naar de vorige plek, het verhaal", terug: true, wacht: `${VERHAAL} && /^#v1$/.test(location.hash)` },
@@ -117,6 +153,7 @@ export const SCENARIOS = {
       setTimeout(() => document.querySelector('details.parents a[href="/bijbelreis/lessen"]').click(), 50);
       return "ok";`), wacht: `location.pathname === "/bijbelreis/lessen.html" && !!document.querySelector(".ls-routes .ls-route") && !!window.bijbelreisApp`, ms: 20000, foto: "07-lesroutes" },
     veilig("lesroutes"),
+    band("lesroutes", "veilig-lesroutes-weggeschoven"),
     { naam: "lesroutes: een route openen", js: js(`klik(".ls-route"); return "ok";`), wacht: ZICHT(".ls-les") },
     { naam: "lesroutes: Vragen op het digibord (in de app, geen ouderpoort)", js: js(`klik('.ls-les a.bk-knop[href$="/bord"]'); return "ok";`), wacht: `${ZICHT(".lb")} && (!document.getElementById("appPoort") || document.getElementById("appPoort").hidden)`, foto: "08-digibord" },
     veilig("digibordstand"),
@@ -139,6 +176,7 @@ export const SCENARIOS = {
     { naam: "terug (veeg): van de atlas terug bij de lesroute", terug: true, wacht: `location.pathname === "/bijbelreis/lessen.html" && ${ZICHT(".ls-les")}`, ms: 20000 },
     { naam: "privacy in de app", js: js(`setTimeout(() => { location.href = "/bijbelreis/privacy.html"; }, 50); return "ok";`), wacht: `location.pathname === "/bijbelreis/privacy.html" && /De app verzamelt niets/.test(document.body.innerText)`, foto: "09-privacy" },
     veilig("privacy"),
+    band("privacy", "veilig-privacy-weggeschoven"),
     { naam: "hulp: ‘Bronnen en licenties’ vanuit de atlas, in de app", js: js(`
       setTimeout(() => { location.href = "/"; }, 50);
       return "ok";`), wacht: `location.pathname === "/" && !!document.querySelector('.bronlink a[href="/bijbelreis/hulp#bronnen"]')`, ms: 30000 },
@@ -164,6 +202,7 @@ export const SCENARIOS = {
     { naam: "liggend: draaien", draai: "liggend", wacht: "innerWidth > innerHeight", ms: 10000 },
     { naam: "liggend: een reis (#abraham/4)", js: js(`location.hash = "#abraham/4"; return "ok";`), wacht: `${KAART} && location.hash.startsWith("#abraham")`, foto: "11-liggend-reis" },
     veilig("liggend, reis"),
+    kaartmaat("liggend, reis"),
     { naam: "liggend: een verhaal (#v26)", js: js(`location.hash = "#v26"; return "ok";`), wacht: VERHAAL, foto: "12-liggend-verhaal" },
     veilig("liggend, verhaal"),
     { naam: "liggend: De wereld in die tijd (Daniël en Babylon)", js: js(`location.hash = "#v75"; await wachtOp(() => zicht(".wt-ingang")); klik(".wt-ingang"); return "ok";`), wacht: `${ZICHT("#wtLaag")} && !!document.querySelector(".wt-app .wt-svg .wt-balk")`, ms: 20000, foto: "13-liggend-wereld" },

@@ -13,6 +13,7 @@ import { createReadStream, existsSync, mkdirSync, rmSync, statSync } from "node:
 import { createRequire } from "node:module";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { KOPPEN, metKop } from "./kop-beeld.mjs";
 
 const hier = dirname(fileURLToPath(import.meta.url));
 const APP = join(hier, "..");
@@ -132,7 +133,9 @@ try {
     if (m.width !== w || m.height !== h) throw new Error(`${p}: ${m.width}×${m.height}, verwacht ${w}×${h}`);
     // App Store Connect wil geen transparantie: JPEG (RGB, geen alfakanaal), veel kleiner dan PNG.
     const jpg = p.replace(/\.png$/, ".jpg");
-    await sharp(p).flatten({ background: "#f5f0e5" }).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toFile(jpg);
+    const kop = KOPPEN[p.split("/").pop().replace(/\.png$/, "")];
+    if (kop) await metKop(sharp, p, jpg, kop);
+    else await sharp(p).flatten({ background: "#f5f0e5" }).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toFile(jpg);
     rmSync(p);
     console.log(`ok  ${jpg.slice(APP.length + 1)}  ${w}×${h}`);
   }
