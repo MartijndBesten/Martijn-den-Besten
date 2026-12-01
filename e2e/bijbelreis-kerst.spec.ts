@@ -491,7 +491,7 @@ test("kerst: tijdlijn, alle reizen en paspoort tonen het thema onder een eigen k
   await expect(page.locator("#stamps .pas-themas")).toHaveText("Thema’s");
   expect(await page.locator("#stamps > *").evaluateAll((l) => { const i = l.findIndex((e) => e.classList.contains("pas-themas")); return [i === l.length - 2, l[l.length - 1].querySelector("summary b")!.textContent, l[l.length - 1].querySelector("summary span")!.textContent]; })).toEqual([true, "Kerst: van Adam tot Bethlehem", "1 van 59"]);
   const totaal = await page.evaluate(() => (window as unknown as { BR: { boeken: { delen: { steps: unknown[] }[] }[] } }).BR.boeken.reduce((a, b) => a + b.delen.reduce((x, d) => x + d.steps.length, 0), 0));
-  await expect(page.locator("#pasStats")).toContainText(`van ${totaal.toLocaleString("nl-NL")} reisstempels`);
+  await expect(page.locator("#pasStats")).toContainText(`van ${totaal.toLocaleString("nl-NL")} reisstappen bezocht`);
   await expect(page.locator("#pasStats div").first().locator("b")).toHaveText("1");
   // Alle reizen: per Bijbelboek, en het thema onder ‘Thema: Kerst’.
   await page.getByRole("tab", { name: "Reis" }).click();

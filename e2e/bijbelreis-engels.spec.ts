@@ -144,7 +144,7 @@ test.describe("de Engelse proef", () => {
     // Dezelfde stempels: de voortgang is voor alle talen dezelfde (localStorage bijbelreis:*).
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("bijbelreis:gezien") || "[]"))).toContain("exodus:uittocht:4");
     await page.locator("#t-pas").click();
-    await expect(page.locator("#pasStats")).toContainText("reisstempels");
+    await expect(page.locator("#pasStats")).toContainText("reisstappen bezocht");
   });
 
   test("de Engelse verhaalpagina", async ({ page }) => {

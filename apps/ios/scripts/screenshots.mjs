@@ -111,7 +111,7 @@ try {
     }
     if (!beantwoord) throw new Error("geen speurtochtvraag met één goed antwoord gevonden");
     await foto("4-speurtocht");
-    // 5. Paspoort, met ‘Hier was je’.
+    // 5. Paspoort, met ‘Ga verder waar je was’.
     await ga("#abraham/7");
     await page.evaluate(() => document.querySelector("#t-pas").click()); // in de app staan de tabs niet in beeld (Ontdekken); het onderdeel zelf is hetzelfde
     await page.waitForSelector("#pasVerder .pv-tekst");

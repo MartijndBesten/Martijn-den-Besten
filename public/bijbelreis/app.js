@@ -2549,7 +2549,7 @@
     const pv = pasVerder(), hier = pv ? pv.laatst.deel : null;
     // Doorgaan waar je was, met de laatste stempel erbij.
     $("pasVerder").hidden = !pv;
-    $("pasVerder").innerHTML = pv ? `<div class="pv-stempel" aria-hidden="true">${stampSVG(pv.laatst)}</div><div class="pv-tekst"><p class="label">Hier was je</p><p><b>${esc(deelNaam(hier))}</b> · stap ${pv.laatst.i + 1}: ${esc(pv.laatst.t)}</p><button type="button" class="btn primary" data-go="${pv.naar.key}">${pv.af ? `Terug naar stap ${pv.naar.i + 1}` : `Verder: stap ${pv.naar.i + 1}, ${esc(pv.naar.t)}`} <span aria-hidden="true">▶</span></button></div>` : "";
+    $("pasVerder").innerHTML = pv ? `<div class="pv-stempel" aria-hidden="true">${stampSVG(pv.laatst)}</div><div class="pv-tekst"><p class="label">Ga verder waar je was</p><p><b>${esc(deelNaam(hier))}</b> · stap ${pv.laatst.i + 1}: ${esc(pv.laatst.t)}</p><button type="button" class="btn primary" data-go="${pv.naar.key}">${pv.af ? `Terug naar stap ${pv.naar.i + 1}` : `Verder: stap ${pv.naar.i + 1}, ${esc(pv.naar.t)}`} <span aria-hidden="true">▶</span></button></div>` : "";
     // Per Bijbelboek een uitklapbaar blad met per deel ‘12 van 25’. Open staat alleen het boek en het deel waar je was
     // (zonder ‘waar je was’: de boeken met stempels); de rest is ingeklapt.
     const openBoek = (b, gotB) => (hier ? hier.boek === b : gotB > 0);
@@ -2560,7 +2560,7 @@
     const n = ALLPARTS.reduce((a, d) => a + d.steps.filter((s) => seen.has(s.key)).length, 0);
     $("pasText").textContent = n === total ? `Alle ${total} stempels! Jij hebt de hele reis gemaakt.` : `Je hebt ${n} van de ${total} stempels. Ga verder met de reis om ze allemaal te verzamelen.`;
     const nV = Object.values(verhaalStore).filter((v) => v.q != null).length, nG = Object.keys(verhaalStore).length;
-    $("vPasText").textContent = nG ? `${nG} van de ${G.length} geschiedenissen gelezen, ${nV} gestempeld (vragen gemaakt).` : "Lees een geschiedenis bij ‘Verhalen’ en maak de vragen om een stempel te krijgen.";
+    $("vPasText").textContent = nG ? `${nG} van de ${G.length} verhalen gelezen, ${nV} afgerond (vragen gemaakt).` : "Lees een geschiedenis bij ‘Verhalen’ en maak de vragen om een stempel te krijgen.";
     $("vGrid").innerHTML = Array.from({ length: G.length }, (_, i) => { const nr = G[i].nr, v = verhaalStore[nr], g = GBYNR.get(nr); return `<button type="button" class="vcel${v && v.q != null ? " klaar" : v ? " gezien" : ""}" ${g ? `data-v="${nr}"` : "disabled"} aria-label="Geschiedenis ${nr}${g ? ": " + esc(g.t) : " (nog niet beschikbaar)"}${v && v.q != null ? ", gestempeld" : v ? ", gelezen" : ""}">${nr}</button>`; }).join("");
     // Beste scores van alle niveaus; een speurtocht over hetzelfde deel telt één keer mee.
     const bests = [], gedaan = new Set();
@@ -2570,12 +2570,12 @@
     })));
     $("bestText").textContent = bests.length ? "Beste scores speurtocht: " + bests.join(" · ") : "Je hebt de speurtocht nog niet gedaan.";
     const pct = (x, t) => `<div class="prog" aria-hidden="true"><div style="width:${t ? ((x / t) * 100).toFixed(1) : 0}%"></div></div>`;
-    $("pasStats").innerHTML = `<div><b>${fmt(n)}</b><span>van ${fmt(total)} reisstempels</span>${pct(n, total)}</div><div><b>${nV}</b><span>van ${G.length} geschiedenissen gestempeld</span>${pct(nV, G.length)}</div><div><b>${gedaan.size}</b><span>${gedaan.size === 1 ? "speurtocht gedaan" : "speurtochten gedaan"}</span></div>`;
+    $("pasStats").innerHTML = `<div><b>${fmt(n)}</b><span>van ${fmt(total)} reisstappen bezocht</span>${pct(n, total)}</div><div><b>${nV}</b><span>van ${G.length} verhalen afgerond</span>${pct(nV, G.length)}</div><div><b>${gedaan.size}</b><span>${gedaan.size === 1 ? "speurtocht gedaan" : "speurtochten gedaan"}</span></div>`;
     // Voorlezen: dezelfde stempels (niets per niveau, niets dubbel), maar eenvoudiger: twee getallen, de verhalen
     // die je al gelezen hebt, en de stempelbladen dicht.
     if (niveau === "a") {
       const samenG = G.filter((g) => verhaalStore[g.nr]);
-      $("pasStats").innerHTML = `<div><b>${nV}</b><span>${nV === 1 ? "verhaal" : "verhalen"} met een stempel</span></div><div><b>${fmt(n)}</b><span>reisstempels</span></div>`;
+      $("pasStats").innerHTML = `<div><b>${nV}</b><span>${nV === 1 ? "verhaal" : "verhalen"} afgerond</span></div><div><b>${fmt(n)}</b><span>reisstappen bezocht</span></div>`;
       $("pasText").textContent = nV ? "Mooi! Maak de vragen bij een verhaal, dan krijg je een stempel." : "Lees samen een verhaal en maak de vragen. Dan krijg je een stempel.";
       $("vPasText").textContent = samenG.length ? "Tik op een verhaal om het nog eens te lezen." : "Hier komen de verhalen die je samen gelezen hebt.";
       $("vGrid").innerHTML = samenG.map((g) => { const v = verhaalStore[g.nr]; return `<button type="button" class="vcel groot${v && v.q != null ? " klaar" : v ? " gezien" : ""}" data-v="${g.nr}" aria-label="Geschiedenis ${g.nr}: ${esc(g.t)}${v && v.q != null ? ", gestempeld" : v ? ", gelezen" : ""}"><span>${g.nr}</span><small>${esc(g.t)}</small></button>`; }).join("");

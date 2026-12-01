@@ -111,7 +111,7 @@
     const atlas = pk.keuze.soort === "verhaal" ? "#v" + pk.keuze.nr : pk.keuze.soort === "deel" ? "#" + pk.keuze.deel + (pk.keuze.van ? "/" + pk.keuze.van : "") : "";
     speler.extra.innerHTML = `<button type="button" class="bk-knop" id="downloadBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Download als bestand</span></button>
       <button type="button" class="bk-knop" id="deelBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.9 7.6-4.4M8.2 13.1l7.6 4.4"/></svg><span>Deel de link</span></button>
-      <a class="bk-knop" href="/bijbelreis${atlas}">In de atlas</a>
+      <a class="bk-knop" href="/bijbelreis${atlas}">Bekijk op de kaart</a>
       <a class="bk-knop" href="#" id="andereBtn">Iets anders kiezen</a>`;
     $("downloadBtn").addEventListener("click", download);
     $("deelBtn").addEventListener("click", deel);
