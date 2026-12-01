@@ -17,14 +17,18 @@ export const MODELLEN = {
   prent: "@cf/black-forest-labs/flux-2-klein-4b",
 } as const;
 
-export const ACCOUNT_PLAFOND = 10000;
+// Besluit Martijn 01-12-2026: 10.000 neurons per dag (het gratis deel van het account) is een HARDE grens. Intern stoppen we
+// bij 9.500: ruimte voor de onzekerheid in de schattingen (zie FLUX_MARGE en de meting in kwaliteitscontrole-2026-12-01.md).
+export const HARDE_GRENS = 10000;
+export const ACCOUNT_PLAFOND = 9500;
 /** Veiligheidsmarge op de schatting van het tekenmodel (zie schat.prent). */
 export const FLUX_MARGE = 1.5;
 export const tokensVan = (tekst: string) => Math.ceil(tekst.length / 3.4);
 export const schat = {
-  transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63,
+  // Whisper: Cloudflare telde op 01-12 3% meer dan deze formule; 5% marge.
+  transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63 * 1.05,
   generatie: (invoerTokens: number, uitvoerTokens: number) => (invoerTokens * 31818 + uitvoerTokens * 68182) / 1e6,
-  kleurplaat: (stappen = 4) => 4 * 4.8 + stappen * 9.6, // 1024×1024 = vier tegels
+  kleurplaat: (stappen = 4) => (4 * 4.8 + stappen * 9.6) * FLUX_MARGE, // 1024×1024 = vier tegels (FLUX.1; zelfde marge)
   // FLUX.2 [klein]: tarief 26,05 per uitvoertegel en 5,37 per invoerbeeld, maar het werkelijke verbruik volgens Cloudflare
   // (GraphQL aiInferenceAdaptiveGroups) lag op 29-11, 30-11 en 01-12 1,22–1,43 × hoger dan deze formule; whisper en
   // gpt-oss klopten op ±1%. Daarom een vaste marge van 1,5: de eigen boekhouding ligt zo boven het werkelijke verbruik en
@@ -43,17 +47,44 @@ export async function verbruikVandaag(db: D1Database, kerk: string | null, nuSec
 
 export class BudgetOp extends Error {}
 
-/** Mag een aanroep met deze geschatte kosten nog? Gooit BudgetOp met een begrijpelijke melding. */
-export async function reserveer(db: D1Database, kerk: string, dagbudget: number, geschat: number, nuSec: number): Promise<void> {
+/**
+ * Reserveert vooraf de geschatte neurons, in één databasestap: de regel wordt alleen toegevoegd als het dagbudget van de
+ * kerk én het plafond van het account het toelaten. Zo kunnen gelijktijdige aanroepen (drie tekeningen tegelijk, de cron
+ * en het beheer) de grens samen niet overschrijden. De regel (ok = 2, ‘bezig’) telt meteen mee; boek() werkt hem bij met
+ * het werkelijke verbruik. Blijft een reservering hangen (afgebroken aanroep), dan blijft ze meetellen: voorzichtig.
+ * Gooit BudgetOp met een begrijpelijke melding. Geeft het id van de reservering.
+ */
+export async function reserveer(db: D1Database, kerk: string, dagbudget: number, geschat: number, nuSec: number, soort = "", model = ""): Promise<number> {
+  const d = dag(nuSec), n = Math.round(geschat * 100) / 100, grens = Math.min(dagbudget, ACCOUNT_PLAFOND);
+  const r = await db
+    .prepare(
+      "INSERT INTO gm_ai_log (kerk, dag, soort, model, neurons, ok, detail, tijd, dollar) " +
+        "SELECT ?1, ?2, ?3, ?4, ?5, 2, 'gereserveerd', ?6, 0 " +
+        "WHERE (SELECT COALESCE(SUM(neurons), 0) FROM gm_ai_log WHERE dag = ?2 AND kerk = ?1) + ?5 <= ?7 " +
+        "AND (SELECT COALESCE(SUM(neurons), 0) FROM gm_ai_log WHERE dag = ?2) + ?5 <= ?8 RETURNING id",
+    )
+    .bind(kerk, d, soort || "reservering", model, n, nuSec, dagbudget, ACCOUNT_PLAFOND)
+    .first<{ id: number }>();
+  if (r?.id) return r.id;
   const [eigen, totaal] = await Promise.all([verbruikVandaag(db, kerk, nuSec), verbruikVandaag(db, null, nuSec)]);
-  if (eigen + geschat > dagbudget) throw new BudgetOp(`Het AI-dagbudget van ${dagbudget} neurons is bereikt (vandaag ${Math.round(eigen)}). Morgen (na 01:00 uur) kan het weer.`);
-  if (totaal + geschat > ACCOUNT_PLAFOND) throw new BudgetOp(`Het AI-plafond van vandaag (${ACCOUNT_PLAFOND} neurons, alle kerken samen) is bereikt. Morgen (na 01:00 uur) kan het weer.`);
+  if (eigen + n > dagbudget) throw new BudgetOp(`Het AI-dagbudget van ${dagbudget} neurons is bereikt (vandaag ${Math.round(eigen)}). Morgen (na 01:00 uur) kan het weer.`);
+  throw new BudgetOp(`Het AI-plafond van vandaag (${grens} neurons, alle kerken samen; harde grens ${HARDE_GRENS}) is bereikt (vandaag ${Math.round(totaal)}). Morgen (na 01:00 uur) kan het weer.`);
 }
 
-export async function boek(db: D1Database, kerk: string, soort: string, model: string, neurons: number, ok: boolean, detail: string, nuSec: number, dollar = 0): Promise<void> {
+/**
+ * Boekt een aanroep. Met `reservering` (het id uit reserveer/reserveerTegoed) wordt die regel bijgewerkt met het werkelijke
+ * verbruik; zonder een nieuwe regel.
+ */
+export async function boek(db: D1Database, kerk: string, soort: string, model: string, neurons: number, ok: boolean, detail: string, nuSec: number, dollar = 0, reservering = 0): Promise<void> {
+  const n = Math.round(neurons * 100) / 100, $ = Math.round(dollar * 1e6) / 1e6;
+  if (reservering) {
+    await db.prepare("UPDATE gm_ai_log SET soort = ?1, model = ?2, neurons = ?3, ok = ?4, detail = ?5, dollar = ?6 WHERE id = ?7 AND kerk = ?8")
+      .bind(soort, model, n, ok ? 1 : 0, detail.slice(0, 300), $, reservering, kerk).run();
+    return;
+  }
   await db
     .prepare("INSERT INTO gm_ai_log (kerk, dag, soort, model, neurons, ok, detail, tijd, dollar) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
-    .bind(kerk, dag(nuSec), soort, model, Math.round(neurons * 100) / 100, ok ? 1 : 0, detail.slice(0, 300), nuSec, Math.round(dollar * 1e6) / 1e6)
+    .bind(kerk, dag(nuSec), soort, model, n, ok ? 1 : 0, detail.slice(0, 300), nuSec, $)
     .run();
 }
 
@@ -64,10 +95,20 @@ export async function tegoedDezeMaand(db: D1Database, kerk: string, nuSec: numbe
   return r?.d ?? 0;
 }
 
-/** Mag een betaalde aanroep (tegoed van AI Gateway) met deze geschatte kosten nog binnen het maandbudget? */
-export async function reserveerTegoed(db: D1Database, kerk: string, maandbudget: number, geschat: number, nuSec: number): Promise<void> {
+/** Reserveert tegoed (dollar) binnen het maandbudget, net als reserveer(): in één stap, telt meteen mee. Geeft het id. */
+export async function reserveerTegoed(db: D1Database, kerk: string, maandbudget: number, geschat: number, nuSec: number, soort = "", model = ""): Promise<number> {
+  const maand = dag(nuSec).slice(0, 7), d = Math.round(geschat * 1e6) / 1e6;
+  const r = await db
+    .prepare(
+      "INSERT INTO gm_ai_log (kerk, dag, soort, model, neurons, ok, detail, tijd, dollar) " +
+        "SELECT ?1, ?2, ?3, ?4, 0, 2, 'gereserveerd', ?5, ?6 " +
+        "WHERE (SELECT COALESCE(SUM(dollar), 0) FROM gm_ai_log WHERE kerk = ?1 AND dag LIKE ?7) + ?6 <= ?8 RETURNING id",
+    )
+    .bind(kerk, dag(nuSec), soort || "reservering", model, nuSec, d, maand + "-%", maandbudget)
+    .first<{ id: number }>();
+  if (r?.id) return r.id;
   const al = await tegoedDezeMaand(db, kerk, nuSec);
-  if (al + geschat > maandbudget) throw new BudgetOp("Het maandbudget voor tegoed (" + maandbudget.toFixed(2) + " dollar) is bereikt (deze maand " + al.toFixed(2) + " dollar). Verhoog het in Beheer → Instellingen, of wacht tot volgende maand.");
+  throw new BudgetOp("Het maandbudget voor tegoed (" + maandbudget.toFixed(2).replace(".", ",") + " dollar) is bereikt (deze maand " + al.toFixed(2).replace(".", ",") + " dollar). Verhoog het in Beheer → Instellingen, of wacht tot volgende maand.");
 }
 
 /** Tekst uit het antwoord van een tekstmodel halen (Workers AI geeft per model een andere vorm). */
@@ -106,13 +147,14 @@ export function haalJson(tekst: string): unknown {
 export async function transcribeer(env: GmEnv, db: D1Database, kerk: string, dagbudget: number, audio: string, seconden: number, nuSec: number): Promise<string> {
   if (!env.AI) throw new Error("Workers AI is niet gekoppeld aan deze Worker.");
   const geschat = schat.transcriptie(seconden);
-  await reserveer(db, kerk, dagbudget, geschat, nuSec);
+  const res = await reserveer(db, kerk, dagbudget, geschat, nuSec, "transcriptie", MODELLEN.transcriptie);
   try {
     const r = (await env.AI.run(MODELLEN.transcriptie, { audio, language: "nl", task: "transcribe", vad_filter: true })) as { text?: string };
-    await boek(db, kerk, "transcriptie", MODELLEN.transcriptie, geschat, true, `${Math.round(seconden)} s`, nuSec);
+    await boek(db, kerk, "transcriptie", MODELLEN.transcriptie, geschat, true, `${Math.round(seconden)} s`, nuSec, 0, res);
     return (r?.text ?? "").trim();
   } catch (e) {
-    await boek(db, kerk, "transcriptie", MODELLEN.transcriptie, 0, false, String(e), nuSec);
+    // Voorzichtig: ook een mislukte aanroep kan worden geteld.
+    await boek(db, kerk, "transcriptie", MODELLEN.transcriptie, geschat, false, String(e), nuSec, 0, res);
     throw e;
   }
 }
@@ -149,8 +191,9 @@ export async function genereerMet(
   const inTokens = tokensVan(instructies + invoer);
   const prijs = (i: number, u: number) => (i * m.in + u * m.uit) / 1e6; // neurons of dollar, afhankelijk van het model
   const soort = opt.soort ?? "generatie";
-  if (m.soort === "neurons") await reserveer(db, kerk, budget.dagbudget, prijs(inTokens, maxUit), nuSec);
-  else await reserveerTegoed(db, kerk, budget.maandbudget, prijs(inTokens, maxUit), nuSec);
+  const res = m.soort === "neurons"
+    ? await reserveer(db, kerk, budget.dagbudget, prijs(inTokens, maxUit), nuSec, soort, model)
+    : await reserveerTegoed(db, kerk, budget.maandbudget, prijs(inTokens, maxUit), nuSec, soort, model);
   const invoerVoor =
     m.vorm === "responses" ? { instructions: instructies, input: invoer, reasoning: { effort: "medium" }, max_output_tokens: maxUit }
     : m.vorm === "chat" ? { messages: [{ role: "system", content: instructies }, { role: "user", content: invoer }], max_tokens: maxUit, temperature: 0.4 }
@@ -159,7 +202,8 @@ export async function genereerMet(
   try {
     r = await env.AI.run(model, invoerVoor, m.soort === "tegoed" ? { gateway: { id: "default" } } : undefined);
   } catch (e) {
-    await boek(db, kerk, soort, model, 0, false, String(e), nuSec);
+    // Mislukt: neurons voorzichtig laten staan (gereserveerd maximum); tegoed wordt alleen bij succes gerekend.
+    await boek(db, kerk, soort, model, m.soort === "neurons" ? prijs(inTokens, maxUit) : 0, false, String(e), nuSec, 0, res);
     throw e;
   }
   const tekst = antwoordTekst(r);
@@ -168,7 +212,7 @@ export async function genereerMet(
   const inW = u?.input_tokens ?? u?.prompt_tokens ?? inTokens;
   const uitW = u?.output_tokens ?? u?.completion_tokens ?? tokensVan(tekst) * 2; // zonder telling: denkstappen meetellen
   const kosten = prijs(inW, uitW);
-  await boek(db, kerk, soort, model, m.soort === "neurons" ? kosten : 0, !!tekst, `${inW} in, ${uitW} uit`, nuSec, m.soort === "tegoed" ? kosten : 0);
+  await boek(db, kerk, soort, model, m.soort === "neurons" ? kosten : 0, !!tekst, `${inW} in, ${uitW} uit`, nuSec, m.soort === "tegoed" ? kosten : 0, res);
   if (!tekst) throw new Error("Het model gaf geen antwoord.");
   return { json: haalJson(tekst), tekst, kosten };
 }
@@ -200,17 +244,17 @@ export function beeldOpdracht(woorden: string[]): string | null {
 export async function tekenKleurplaat(env: GmEnv, db: D1Database, kerk: string, dagbudget: number, opdracht: string, nuSec: number): Promise<Uint8Array> {
   if (!env.AI) throw new Error("Workers AI is niet gekoppeld aan deze Worker.");
   const geschat = schat.kleurplaat(4);
-  await reserveer(db, kerk, dagbudget, geschat, nuSec);
+  const res = await reserveer(db, kerk, dagbudget, geschat, nuSec, "kleurplaat", MODELLEN.kleurplaat);
   try {
     const r = (await env.AI.run(MODELLEN.kleurplaat, { prompt: opdracht, steps: 4 })) as { image?: string };
     if (!r?.image) throw new Error("Geen afbeelding ontvangen.");
-    await boek(db, kerk, "kleurplaat", MODELLEN.kleurplaat, geschat, true, "", nuSec);
+    await boek(db, kerk, "kleurplaat", MODELLEN.kleurplaat, geschat, true, "", nuSec, 0, res);
     const bin = atob(r.image);
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   } catch (e) {
-    await boek(db, kerk, "kleurplaat", MODELLEN.kleurplaat, 0, false, String(e), nuSec);
+    await boek(db, kerk, "kleurplaat", MODELLEN.kleurplaat, geschat, false, String(e), nuSec, 0, res);
     throw e;
   }
 }
@@ -241,7 +285,7 @@ export async function tekenPrent(
   if (!env.AI) throw new Error("Workers AI is niet gekoppeld aan deze Worker.");
   const W = opt.breedte ?? 1024, H = opt.hoogte ?? 768, refs = (opt.referenties ?? []).slice(0, 2);
   const geschat = schat.prent(W, H, refs.length);
-  await reserveer(db, kerk, dagbudget, geschat, nuSec);
+  const res = await reserveer(db, kerk, dagbudget, geschat, nuSec, opt.soort ?? "prent", MODELLEN.prent);
   const form = new FormData();
   form.append("prompt", opdracht);
   form.append("width", String(W));
@@ -252,11 +296,11 @@ export async function tekenPrent(
   try {
     const r = await env.AI.run(MODELLEN.prent, { multipart: { body: vorm.body, contentType: vorm.headers.get("content-type") } });
     const beeld = await beeldBytes(r);
-    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, true, `${W}×${H}${refs.length ? ` +${refs.length} ref` : ""}`, nuSec);
+    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, true, `${W}×${H}${refs.length ? ` +${refs.length} ref` : ""}`, nuSec, 0, res);
     return { beeld, mime: beeldMime(beeld), neurons: geschat };
   } catch (e) {
     // Ook een mislukte aanroep kan in rekening worden gebracht: voorzichtig boeken met de schatting.
-    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, false, String(e), nuSec);
+    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, false, String(e), nuSec, 0, res);
     throw e;
   }
 }

@@ -230,7 +230,21 @@ describe("gemeente: AI-dagbudget", () => {
     // Accountplafond (besluit 01-12-2026: voorlopig 10.000, het gratis deel): alle kerken samen.
     await boek(env.GDB, "andere", "generatie", "m", ACCOUNT_PLAFOND - 1000, true, "", nu);
     await expect(reserveer(env.GDB, "derde", 10000, 200, nu)).rejects.toBeInstanceOf(BudgetOp);
-    expect(ACCOUNT_PLAFOND).toBe(10000);
+    expect(ACCOUNT_PLAFOND).toBe(9500); // intern, onder de harde grens van 10.000 (besluit 01-12)
+  });
+
+  it("reserveert in één stap: gelijktijdige aanroepen overschrijden samen het budget niet; de reservering telt meteen mee", async () => {
+    // 20 gelijktijdige aanroepen van 100 neurons tegen een budget van 1.000: precies 10 mogen.
+    const uitkomst = await Promise.allSettled(Array.from({ length: 20 }, () => reserveer(env.GDB, "sionkerk", 1000, 100, nu, "prent", "m")));
+    expect(uitkomst.filter((u) => u.status === "fulfilled")).toHaveLength(10);
+    expect(uitkomst.filter((u) => u.status === "rejected" && (u as PromiseRejectedResult).reason instanceof BudgetOp)).toHaveLength(10);
+    const som = await env.GDB.prepare("SELECT SUM(neurons) AS n, COUNT(*) AS c FROM gm_ai_log WHERE kerk = 'sionkerk'").first<{ n: number; c: number }>();
+    expect([som!.n, som!.c]).toEqual([1000, 10]);
+    // boek() werkt de reservering bij in plaats van een tweede regel te maken.
+    const id = (uitkomst[0] as PromiseFulfilledResult<number>).value;
+    await boek(env.GDB, "sionkerk", "prent", "m", 80, true, "klaar", nu, 0, id);
+    const na = await env.GDB.prepare("SELECT SUM(neurons) AS n, COUNT(*) AS c FROM gm_ai_log WHERE kerk = 'sionkerk'").first<{ n: number; c: number }>();
+    expect([na!.n, na!.c]).toEqual([980, 10]);
   });
 
   it("kleurplaat met AI staat standaard uit", async () => {

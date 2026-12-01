@@ -120,15 +120,15 @@ export async function spreek(
   const uitgesproken = voorUitspraak(tekst, opt.woordenboek).slice(0, MAX_TEKENS);
   if (!uitgesproken) throw new Error("Er is geen tekst om voor te lezen.");
   const tekens = uitgesproken.length, dollar = kostenVan(stem.model, tekens);
-  await reserveerTegoed(db, kerk, maandbudget, dollar, nuSec);
+  const res = await reserveerTegoed(db, kerk, maandbudget, dollar, nuSec, opt.soort ?? "stem", stem.model);
   try {
     const r = await env.AI.run(stem.model, invoerVoor(stem, uitgesproken, { vorige: opt.vorige, volgende: opt.volgende }), { gateway: { id: GATEWAY } });
     const audio = await audioUit(r);
     if (audio.length < 2000) throw new Error("De audio is te kort.");
-    await boek(db, kerk, opt.soort ?? "stem", stem.model, 0, true, `${stem.naam}: ${tekens} tekens`, nuSec, dollar);
+    await boek(db, kerk, opt.soort ?? "stem", stem.model, 0, true, `${stem.naam}: ${tekens} tekens`, nuSec, dollar, res);
     return { audio, tekens, dollar, uitgesproken };
   } catch (e) {
-    await boek(db, kerk, opt.soort ?? "stem", stem.model, 0, false, `${stem.naam}: ${String((e as Error)?.message ?? e)}`, nuSec, 0);
+    await boek(db, kerk, opt.soort ?? "stem", stem.model, 0, false, `${stem.naam}: ${String((e as Error)?.message ?? e)}`, nuSec, 0, res);
     throw e;
   }
 }
@@ -141,14 +141,15 @@ export async function luisterTerug(env: GmEnv, db: D1Database, kerk: string, dag
   if (!env.AI) return null;
   const seconden = Math.max(5, audio.length / 16000); // 128 kbit/s ≈ 16 kB per seconde
   const geschat = schat.transcriptie(seconden);
+  let res = 0;
   try {
-    await reserveer(db, kerk, dagbudget, geschat, nuSec);
+    res = await reserveer(db, kerk, dagbudget, geschat, nuSec, "terugluisteren", MODELLEN.transcriptie);
     const r = (await env.AI.run(MODELLEN.transcriptie, { audio: b64(audio), language: "nl", task: "transcribe" })) as { text?: string };
-    await boek(db, kerk, "terugluisteren", MODELLEN.transcriptie, geschat, true, `${Math.round(seconden)} s`, nuSec);
+    await boek(db, kerk, "terugluisteren", MODELLEN.transcriptie, geschat, true, `${Math.round(seconden)} s`, nuSec, 0, res);
     const gehoord = String(r?.text ?? "");
     return { ...vergelijkUitspraak(tekst, gehoord), gehoord: gehoord.slice(0, 1500) };
   } catch (e) {
-    if (!(e instanceof BudgetOp)) await boek(db, kerk, "terugluisteren", MODELLEN.transcriptie, 0, false, String(e), nuSec);
+    if (!(e instanceof BudgetOp)) await boek(db, kerk, "terugluisteren", MODELLEN.transcriptie, geschat, false, String(e), nuSec, 0, res);
     return null;
   }
 }
