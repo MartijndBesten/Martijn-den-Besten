@@ -20,8 +20,36 @@ export type Storyboard = { beschrijving?: string; personen?: string; omgeving?: 
 /** De opdracht voor één bladzijde. ‘prompt’ (Engels, uit het storyboard) heeft voorrang; anders de Nederlandse velden. */
 export function prentOpdracht(plaat: Storyboard, tekenstijl: string): string {
   const kern = plaat.prompt?.trim() || [plaat.beschrijving, plaat.personen && `People: ${plaat.personen}`, plaat.omgeving && `Setting: ${plaat.omgeving}`, plaat.sfeer && `Mood: ${plaat.sfeer}`].filter(Boolean).join(". ");
-  const personages = tekenstijl.trim() && plaat.referentie ? ` Keep exactly the same characters as in reference image 0: ${tekenstijl.trim()}` : "";
+  // Alleen de vaste personages die op déze bladzijde horen. Zonder die beperking neemt het beeldmodel iedereen van de
+  // personageplaat over (praktijktest 01-12-2026: oma in de werkplaats van Paulus, Paulus bij de bus).
+  const op = plaat.referentie ? personagesOpPlaat(plaat, tekenstijl) : [];
+  const personages = op.length
+    ? ` Draw ${op.map((p) => p.naam).join(" and ")} exactly as in reference image 0: ${op.map((p) => `${p.naam}: ${p.beschrijving}`).join("; ")}. ` +
+      `Of the people in reference image 0, only ${op.map((p) => p.naam).join(" and ")} ${op.length === 1 ? "appears" : "appear"} in this picture; do not copy anyone else from it.`
+    : "";
   return `${kern.trim()}.${personages} ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
+}
+
+export type Personage = { naam: string; beschrijving: string };
+
+/** De vaste personages uit de tekenstijl (‘Naam: beschrijving; Naam: beschrijving’). Zonder namen: één personage. */
+export function personages(tekenstijl: string): Personage[] {
+  return tekenstijl
+    .split(/;\s*(?=[A-Z][\p{L}'’ -]{0,30}:)/u)
+    .map((d) => d.trim())
+    .filter(Boolean)
+    .map((d) => {
+      const m = /^([A-Z][\p{L}'’ -]{0,30}):\s*(.+)$/u.exec(d);
+      return m ? { naam: m[1].trim(), beschrijving: m[2].trim() } : { naam: "the main character", beschrijving: d };
+    });
+}
+
+/** Welke vaste personages op deze plaat staan: hun naam komt voor in het Engelse prompt of in ‘personen’. */
+export function personagesOpPlaat(plaat: Storyboard, tekenstijl: string): Personage[] {
+  const tekst = `${plaat.prompt ?? ""} ${plaat.personen ?? ""}`.toLowerCase();
+  const alle = personages(tekenstijl);
+  if (alle.length === 1 && alle[0].naam === "the main character") return alle;
+  return alle.filter((p) => tekst.includes(p.naam.toLowerCase()));
 }
 
 /** Kleurplaat: één samenhangend tafereel als lijntekening (staand, A4-achtig). Vaste regels voor elke preek. */
@@ -43,5 +71,7 @@ export function kleurplaatOpdracht(sc: KleurplaatScene): string {
 
 /** Referentieplaat met de vaste personages (klein, voor gebruik als input_image_0 bij de bladzijden). */
 export function referentieOpdracht(tekenstijl: string): string {
-  return `Character reference illustration on a plain warm cream background, all characters standing side by side, full body, front view, evenly lit: ${tekenstijl.trim()}. ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
+  const p = personages(tekenstijl);
+  const wie = p.length === 1 ? `exactly one person: ${p[0].naam === "the main character" ? p[0].beschrijving : `${p[0].naam}: ${p[0].beschrijving}`}` : `exactly ${p.length} people standing side by side, from left to right: ${p.map((x) => `${x.naam}: ${x.beschrijving}`).join("; ")}`;
+  return `Character reference illustration on a plain warm cream background with ${wie}. Nobody else, no other people, no crowd. Full body, front view, evenly lit. ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }

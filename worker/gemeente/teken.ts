@@ -4,7 +4,7 @@
 
 import { tekenPrent } from "./ai";
 import { blobBytes } from "./basis";
-import { kleurplaatOpdracht, prentOpdracht, referentieOpdracht } from "./prent";
+import { kleurplaatOpdracht, personagesOpPlaat, prentOpdracht, referentieOpdracht } from "./prent";
 
 /** Een fout in de vraag (verkeerde bladzijde, leeg storyboard): de beheerder moet eerst iets aanvullen. */
 export class InvoerFout extends Error {}
@@ -38,7 +38,8 @@ export async function tekenVoorPreek(
       if (!blad) throw new InvoerFout("Onbekende bladzijde.");
       if (!blad.plaat?.prompt && !blad.plaat?.beschrijving) throw new InvoerFout("Vul eerst het storyboard van deze bladzijde in.");
       opdracht = prentOpdracht(blad.plaat, kind.tekenstijl || "");
-      if (blad.plaat?.referentie && kind.referentie_id) {
+      // Het voorbeeld alleen meegeven als er een vast personage op deze bladzijde staat.
+      if (blad.plaat?.referentie && kind.referentie_id && personagesOpPlaat(blad.plaat, kind.tekenstijl || "").length) {
         const ref = await db.prepare("SELECT beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3").bind(kerk, kind.referentie_id, preekId).first<{ beeld: ArrayBuffer }>();
         if (ref?.beeld) refs = [blobBytes(ref.beeld)];
       }
