@@ -32,6 +32,9 @@ const VEILIG = js(`
   const cs = getComputedStyle(p);
   const inz = { boven: parseFloat(cs.paddingTop), rechts: parseFloat(cs.paddingRight), onder: parseFloat(cs.paddingBottom), links: parseFloat(cs.paddingLeft) };
   p.remove();
+  // Meldt iOS de randen als 0, dan gebruikt de app de onthouden randen (app-laag.js, deel 0): daarmee controleren.
+  const vast = document.documentElement.hasAttribute("data-rand-vast");
+  if (vast) { const st = getComputedStyle(document.documentElement); for (const n of ["boven", "rechts", "onder", "links"]) inz[n] = parseFloat(st.getPropertyValue("--rand-" + n)) || 0; inz.vangnet = true; }
   const H = innerHeight, B = innerWidth, mis = [];
   const zijwaarts = (e) => { for (let a = e.parentElement; a; a = a.parentElement) { const st = getComputedStyle(a); if (/(auto|scroll)/.test(st.overflowX) && a.scrollWidth > a.clientWidth + 1) return true; } return false; };
   const scrollers = (e) => { const s = []; for (let a = e.parentElement; a; a = a.parentElement) { const st = getComputedStyle(a); if (/(auto|scroll)/.test(st.overflowY + st.overflowX)) s.push(a); if (st.position === "fixed") return { s, vast: true }; } return { s, vast: false }; };
@@ -67,13 +70,18 @@ const veilig = (waar) => ({ naam: `veilige zones: ${waar}`, js: VEILIG });
 const BAND = js(`
   const p = document.createElement("div");
   p.style.cssText = "position:fixed;top:0;left:0;width:1px;visibility:hidden;height:env(safe-area-inset-top,0px)";
-  document.body.appendChild(p); const boven = p.getBoundingClientRect().height; p.remove();
+  document.body.appendChild(p); let boven = p.getBoundingClientRect().height; p.remove();
   const b = getComputedStyle(document.documentElement, "::before");
-  if (boven < 1) return "FOUT geen veilige rand bovenaan gemeten (" + boven + ")";
+  const vangnet = boven < 1 && document.documentElement.hasAttribute("data-rand-vast");
+  if (vangnet) boven = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--rand-boven")) || 0;
+  if (boven < 1) return "FOUT geen veilige rand bovenaan, ook niet uit het vangnet (" + boven + ")";
+  // De kop van de pagina (vóór het wegschuiven) staat onder de band, niet achter de klok.
+  const kop = document.querySelector(".bk-kopbalk, .kop");
+  if (kop && document.scrollingElement.scrollTop < 2) { const eerste = kop.querySelector("a, h1, span, b") || kop; const y = eerste.getBoundingClientRect().top; if (y < boven - 1) return "FOUT de kop staat achter de statusbalk: " + Math.round(y) + " < " + boven + (vangnet ? " (vangnet)" : ""); }
   if (b.position !== "fixed" || Math.abs(parseFloat(b.height) - boven) > 1) return "FOUT statusband: " + b.position + " " + b.height + " bij rand " + boven;
   const d = document.scrollingElement; d.scrollTop = Math.min(420, d.scrollHeight - innerHeight);
   await slaap(400);
-  return "band " + b.height + ", pagina " + Math.round(d.scrollTop) + " px weggeschoven";
+  return (vangnet ? "VANGNET " : "") + "band " + b.height + ", pagina " + Math.round(d.scrollTop) + " px weggeschoven";
 `);
 const band = (waar, foto) => ({ naam: `statusbalk: vaste band, ook na wegschuiven (${waar})`, js: BAND, foto });
 // De kaart heeft de maat van haar vak (geen lege vlakken boven of onder): Leaflet tekent voor de maat die het kent.
@@ -181,6 +189,8 @@ export const SCENARIOS = {
       setTimeout(() => { location.href = "/"; }, 50);
       return "ok";`), wacht: `location.pathname === "/" && !!document.querySelector('.bronlink a[href="/bijbelreis/hulp#bronnen"]')`, ms: 30000 },
     { naam: "hulp: de link opent de hulppagina in de app (#bronnen)", js: js(`setTimeout(() => document.querySelector('.bronlink a').click(), 50); return "ok";`), wacht: `location.pathname === "/bijbelreis/hulp.html" && location.hash === "#bronnen" && !!window.bijbelreisApp`, ms: 20000 },
+    veilig("hulp"),
+    band("hulp", "veilig-hulp-weggeschoven"),
     { naam: "hulp: de licentie van Leaflet opent in een venster in de app", js: js(`klik('a[href$="LICENSE-leaflet.txt"]'); return "ok";`), wacht: `${ZICHT("#appTekst")} && /Leaflet|BSD|Copyright/i.test(document.querySelector("#appTekst pre").textContent) && location.pathname === "/bijbelreis/hulp.html"`, foto: "09b-licentie" },
     { naam: "geen verzoeken buiten de app", js: NETWERK },
   ],

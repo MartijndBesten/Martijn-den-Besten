@@ -119,3 +119,17 @@ html[data-app-nav] body.vs-open { padding-bottom: 0; }
 .as-held-tekst small { color: #e8cf8f; font-size: 0.8rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; }
 .as-held-tekst b { font-size: 1.25rem; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
 .as-held-knop { align-self: stretch; margin-top: 12px; min-height: 48px; display: grid; place-items: center; border-radius: 12px; background: #e3c478; color: #16254a; font-weight: 700; }
+
+/* ---------- Vangnet: iOS meldt de veilige randen als 0 (app-laag.js, deel 0) ---------- */
+html[data-rand-vast]::before { height: var(--rand-boven, 0px); }
+/* Pagina's met een kop in de tekststroom (lesmateriaal, hulp, privacy, gemeente): de hele pagina begint onder de band. */
+html[data-rand-vast] body:not([data-modus]) { padding-top: var(--rand-boven, 0px); }
+html[data-rand-vast] body:not([data-modus]) .kop { top: var(--rand-boven, 0px); }
+/* De atlas: de kop krijgt de rand zelf, zoals hij dat met de waarde van iOS doet. */
+html[data-rand-vast] body[data-modus] .kop { padding-top: var(--rand-boven, 0px); }
+@media (max-width: 900px) { html[data-rand-vast] body[data-modus] .kop { height: calc(var(--kop-h) + var(--rand-boven, 0px)); } }
+html[data-rand-vast] .as-in { padding-top: calc(var(--rand-boven, 0px) + 28px); }
+html[data-rand-vast] .app-nav { padding-bottom: var(--rand-onder, 0px); }
+html[data-rand-vast][data-app-nav] body { padding-bottom: calc(58px + var(--rand-onder, 0px)); }
+html[data-rand-vast][data-app-nav] body.vs-open { padding-bottom: 0; }
+html[data-rand-vast] .voorscherm.app-scherm { bottom: calc(58px + var(--rand-onder, 0px)); }
