@@ -89,6 +89,12 @@ Bron: de uitrolhulp-sessie (Cloudflare-API, alleen gelezen), 01-12 07:43 UTC.
 - **Hersteld (commit a1431c0):** de schatting van het tekenmodel krijgt een marge van 1,5. De eigen boekhouding ligt
   daarmee boven het werkelijke verbruik, zodat het plafond van 10.000 (besluit Martijn 01-12: alleen het gratis deel) het
   gratis accounttegoed echt beschermt.
+- **Meting 01-12 09:31 UTC (na de verwerkingen):** account 10.900 neurons (FLUX.2 8.482 in 85 aanroepen, whisper 2.419 in
+  58), eigen boekhouding ±9.975. **Het gratis dagdeel is vandaag met ±900 neurons overschreden: ±$0,01.** Oorzaak: het grootste
+  deel van de tekeningen van vandaag (vooral de eigen testrondes) liep vóór de uitrol van de marge (±07:54 UTC) en werd te laag
+  geboekt; ook mislukte aanroepen worden door Cloudflare geteld (85 = 85). Zonder marge is de werkelijke factor van het
+  tekenmodel over de hele dag ±1,38 (3.202 + 2.947 geboekt zonder marge tegen 8.482 werkelijk); de marge van 1,5 ligt daar
+  net boven. Sinds 1c811c8 worden mislukte aanroepen ook geboekt. Vanaf morgen beschermt het plafond het gratis deel dus.
 - Meldingen: Cloudflare heeft geen melding voor het gratis Workers AI-dagtegoed. Actief is de standaardmelding bij $10
   totale kosten per factuurperiode. ‘Billing Usage Alert’ bestaat; of Workers AI daar kiesbaar is, is niet geverifieerd.
 
