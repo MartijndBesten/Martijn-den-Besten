@@ -1008,11 +1008,11 @@
       k.appendChild(el("p", { tekst: "Alle stemmen lezen hetzelfde stuk voor: vier bladzijden uit het prentenboek van 29 november (middagdienst) en een zin met moeilijke namen. Luister op je telefoon, met en zonder oortjes, en kies de stem die je kinderen wilt laten horen. Niets wordt openbaar tot je kiest én een preek publiceert." }));
       k.appendChild(el("p", { klas: "hint", tekst: "Kosten (ElevenLabs via Cloudflare, betaald uit het AI Gateway-tegoed): ±" + geld(kost.fragment) + " per luisterfragment, ±" + geld(kost.prentenboek) + " per prentenboek, ±" + geld(kost.maand) + " per maand bij elke week twee prentenboeken. Tegoed gebruikt deze maand: " + geld(j.tegoed.deze_maand) + " van " + geld(j.tegoed.maandbudget) + " (instelbaar bij Instellingen)." }));
       k.appendChild(el("details", {}, [el("summary", { tekst: "Waar laad ik het tegoed?" }), el("ol", {}, [
-        el("li", { tekst: "Log in op dash.cloudflare.com (het account waar bijbelreis.nl op draait)." }),
-        el("li", { tekst: "Ga naar AI → AI Gateway. Rechtsboven staat de kaart ‘Credits Available’: klik op Manage." }),
+        el("li", {}, ["Open ", el("a", { href: "https://dash.cloudflare.com/?to=/:account/ai/ai-gateway", target: "_blank", rel: "noopener", tekst: "Cloudflare → AI → AI Gateway" }), " en log in met het account waar bijbelreis.nl op draait."]),
+        el("li", { tekst: "Rechtsboven staat de kaart ‘Credits Available’: klik op Manage." }),
         el("li", { tekst: "Nog geen betaalkaart? Voeg bij Billing een creditcard of debitcard toe (geen prepaidkaart, PayPal of Apple Pay)." }),
         el("li", { tekst: "Kies Top-up credits, vul 10 dollar in en bevestig. Cloudflare rekent 5% toeslag: je betaalt $10,50." }),
-        el("li", { tekst: "Laat ‘auto top-up’ uit. Kom terug en klik hieronder op ‘Maak de luisterfragmenten’." }),
+        el("li", { tekst: "Laat ‘auto top-up’ uit en verander niets aan ‘Workers AI Billing’ van de gateway (die blijft ‘Standard’): het tegoed is alleen voor de voorleesstem. Kom terug en klik hieronder op ‘Maak de luisterfragmenten’." }),
       ])]));
       var maak = el("button", { type: "button", klas: "knop", tekst: werkt.length ? "Maak ontbrekende fragmenten" : "Maak de luisterfragmenten", onclick: function () {
         maak.disabled = true; leeg(m);
