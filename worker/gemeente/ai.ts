@@ -18,12 +18,18 @@ export const MODELLEN = {
 } as const;
 
 export const ACCOUNT_PLAFOND = 10000;
+/** Veiligheidsmarge op de schatting van het tekenmodel (zie schat.prent). */
+export const FLUX_MARGE = 1.5;
 export const tokensVan = (tekst: string) => Math.ceil(tekst.length / 3.4);
 export const schat = {
   transcriptie: (seconden: number) => (Math.max(1, seconden) / 60) * 46.63,
   generatie: (invoerTokens: number, uitvoerTokens: number) => (invoerTokens * 31818 + uitvoerTokens * 68182) / 1e6,
   kleurplaat: (stappen = 4) => 4 * 4.8 + stappen * 9.6, // 1024×1024 = vier tegels
-  prent: (breedte: number, hoogte: number, referenties = 0) => Math.ceil((breedte * hoogte) / (512 * 512)) * 26.05 + referenties * 5.37,
+  // FLUX.2 [klein]: tarief 26,05 per uitvoertegel en 5,37 per invoerbeeld, maar het werkelijke verbruik volgens Cloudflare
+  // (GraphQL aiInferenceAdaptiveGroups) lag op 29-11, 30-11 en 01-12 1,22–1,43 × hoger dan deze formule; whisper en
+  // gpt-oss klopten op ±1%. Daarom een vaste marge van 1,5: de eigen boekhouding ligt zo boven het werkelijke verbruik en
+  // het plafond (10.000 = het gratis deel) wordt niet ongemerkt overschreden. Kwaliteitscontrole 01-12-2026.
+  prent: (breedte: number, hoogte: number, referenties = 0) => (Math.ceil((breedte * hoogte) / (512 * 512)) * 26.05 + referenties * 5.37) * FLUX_MARGE,
 };
 
 const dag = (nuSec: number) => new Date(nuSec * 1000).toISOString().slice(0, 10);
