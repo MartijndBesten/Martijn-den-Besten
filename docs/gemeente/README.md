@@ -3,6 +3,21 @@
 Eerste gemeente: **Sionkerk Houten** op `https://bijbelreis.nl/sionkerk`, beheer op `https://bijbelreis.nl/sionkerk/beheer`.
 Ontwikkeld door Denckh. Begonnen 29 november 2026 (eerste adventszondag). Status en open punten: [HANDOFF.md](HANDOFF.md).
 
+## Besluiten 1 december 2026 (kort)
+
+- **Eén preek per zondag** als voorkeurswerkwijze (bij voorkeur de eigen predikant; Martijn kiest). Eén centrale preek
+  en één weekthema; het woensdagmoment hoort bij de centrale preek. Meerdere preken blijven technisch mogelijk.
+  Zie [automatisering.md](automatisering.md#voorkeurswerkwijze-één-preek-per-zondag-besluit-martijn-1-december-2026).
+- **Preekverwerking:** de uitwerking blijft via Martijns eigen Claude-abonnement; terugplaatsen met één knop.
+  Automatisch herkennen van kerkdienstopnamen is voorbereid en staat uit tot de kerk toestemming geeft. De redactionele
+  eindcontrole blijft bij Martijn.
+- **Illustraties:** Johannes de Doper met een vast eigen uiterlijk; geen moderne voorwerpen in Bijbelse taferelen; de
+  plaat toont wat de bladzijde vertelt; gepubliceerde platen alleen vervangen als de nieuwe aantoonbaar beter zijn
+  (zie [kwaliteitscontrole-2026-12-01.md](kwaliteitscontrole-2026-12-01.md)).
+- **Voorleesstem:** de zeven kandidaten blijven in de Luisterstudio; Martijn laadt het tegoed
+  ([voorleesstem.md](voorleesstem.md#wat-er-nodig-is)) en kiest zelf de stem.
+- **AI-budget:** 10.000 neurons per dag is een harde grens (zie Kosten).
+
 ## Wat het is
 
 De zondagse preek, door de week uitgewerkt voor vier groepen: **Kinderen** (4–7 en 8–11), **Tieners**, **Volwassenen**
@@ -261,10 +276,13 @@ verkleinen.
 ## Kosten
 
 - Hosting, Worker, D1: binnen het bestaande Cloudflare-account (Workers Paid). Geen nieuwe diensten.
-- Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. De code weigert boven het
-  dagbudget per kerk en boven het accountplafond (nu 10.000, `ACCOUNT_PLAFOND` in ai.ts). **Besluit Martijn 01-12-2026: voorlopig maximaal 10.000 (plafond in de code); het eerdere plan van 15.000 gaat pas door na een nieuw besluit.** Eerder: dagbudget Sionkerk 15.000
-  (was 8.000); meerkosten hoogstens 6.000 × $0,011/1.000 = $0,066 per dag, alleen op dagen dat het nodig is. Schatting per aanroep: transcriptie 46,6
-  per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat (bezoeker, standaard uit) ≈ 58, prentenboekplaat ≈ 80, kleurplaatscène ≈ 105. Zichtbaar onder Beheer → AI-verbruik.
+- Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. **Besluit Martijn
+  01-12-2026: 10.000 per dag is een harde grens, geen streefwaarde; geen aanvullende kosten zonder toestemming.** De code
+  stopt intern bij 9.500 (`ACCOUNT_PLAFOND` in ai.ts, alle kerken samen; dagbudget Sionkerk ook 9.500), reserveert elke
+  aanroep vooraf in één stap (ook bij parallelle aanroepen en herhaalpogingen) en boekt mislukte aanroepen voluit.
+  Schatting per aanroep (gemeten 01-12-2026): transcriptie 46,6 per audiominuut + 5%, elke tekening 104,2 (ook klein)
+  + ±3,7 per voorbeeldbeeld + 5%. Details en de controle tegen het accountverbruik:
+  [automatisering.md](automatisering.md#modellen-en-kosten). Zichtbaar onder Beheer → AI-verbruik.
 - **Gemeten (29 en 30-11-2026):** uitschrijven van 45 minuten 1.984 neurons, snelle opzet 441–878 per keer, plaat 79–84,
   referentieplaat 26, kleurplaatscène 104. Eén volledige preek (uitschrijven, 12 platen, 4 kleurplaten) kost dus
   ongeveer 3.500–4.300 neurons; twee preken op één dag ongeveer 8.000. Dat past net binnen het dagbudget, maar laat

@@ -11,13 +11,31 @@ Code: `worker/gemeente/verwerking.ts` (stappen), `teken.ts` (platen), `stem.ts` 
 budget), migratie `migrations-gemeente/0002_verwerking.sql`. Beheer: kaart ‘Automatisch verwerken’ bij elke preek en
 het veld ‘Link naar de opname’ bij een nieuwe preek. Tests: `tests/gemeente-verwerking.test.ts`.
 
+## Voorkeurswerkwijze: één preek per zondag (besluit Martijn, 1 december 2026)
+
+- Standaard wordt **één preek per zondag** verwerkt, bij voorkeur die van de eigen predikant. **Martijn bepaalt zelf
+  welke preek** (bij afwezigheid van de eigen predikant eventueel een andere). Geen verplichting om twee diensten te
+  verwerken.
+- **Eén centrale preek en één weekthema.** Zijn er toch meer preken op één zondag, dan wijst Martijn bij de preek de
+  centrale preek aan (beheer → preek → ‘Maak dit de centrale preek’; opgeslagen in `gm_waarde` als
+  `centraal:JJJJ-MM-DD`, geen nieuwe versie). Zonder aanwijzing geldt de eerste dienst van de dag.
+- De startpagina toont de centrale preek als ‘De preek van deze week’; een tweede preek blijft bereikbaar als ‘Ook deze
+  zondag’. Het **woensdagmoment hoort bij de centrale preek** (heeft die er geen, dan dat van de andere dienst).
+- Technisch blijven meerdere preken per zondag mogelijk; niets is verwijderd. Dit is een **voorkeurswerkwijze, geen
+  technische beperking**.
+- De ruimte die dit in het AI-budget geeft (±2.300–3.800 neurons per preek in plaats van ±6.100 voor twee), gaat vooral
+  naar betere illustraties en inhoudelijke kwaliteit (bijvoorbeeld twee kandidaten per plaat waar dat nodig is).
+
+Code: `worker/gemeente/api.ts` (`centralePreken`, route `preek/:id/centraal`), `public/bijbelreis/gemeente/weekbeeld.js`
+(`opCentraal`), tests in `tests/gemeente.test.ts` en `tests/gemeente-voorkant.test.ts`.
+
 ## Wat Martijn doet (actieve tijd)
 
 | Stap | Wie | Tijd |
 | --- | --- | --- |
 | Nieuwe preek: datum, dienst, Schriftgedeelte, en de link naar de MP3 ‘alleen preek’ van de kerkwebsite plakken | Martijn | 1–2 min |
 | Uitschrijven (±5 min voor 25 min preek) | server | – |
-| Uitwerking: opdracht kopiëren naar Claude, antwoord terugplakken (alleen bij ‘Ik zelf via Claude’, de standaard) | Martijn | ±5 min |
+| Uitwerking (standaard ‘Ik zelf via Claude’): bij ‘Jouw beurt’ drie knoppen: **1. Kopieer de opdracht**, **2. Open Claude, plak en verstuur**, daarna in Claude de kopieerknop onder het antwoord en hier **Plak het antwoord en lees in** (leest het klembord en leest meteen in; stopte Claude halverwege, dan ‘ga verder’ en **Plak het volgende deel erbij**) | Martijn | ±5 min |
 | Platen, kleurplaten, voorlezen, automatische controles (±45–75 min) | server | – |
 | Eindcontrole: uitwerking lezen tegen de preek, controlelijst afvinken, platen bekijken (zo nodig één opnieuw), voorlezen beluisteren | Martijn | 15–25 min |
 | Goedkeuren en publiceren (of inplannen) | Martijn | 1 min |
@@ -56,11 +74,31 @@ Volledig onderzoek met bronnen: [bronnen-opnamen.md](bronnen-opnamen.md). Alleen
 
 | Bron | Wat kan | Wat niet | Status |
 | --- | --- | --- | --- |
-| **Kerkwebsite** (hervormdhouten.nl → Beluister diensten) | Per dienst een MP3 ‘alleen preek’ (±20 MB) met voorganger, Schriftlezing en YouTube-link; ophalen in delen werkt | Geen RSS of API; de MP3 komt 1–8 dagen na de dienst; `robots.txt` weert automatische bezoekers | **Gekozen route**: Martijn plakt de link; de Worker haalt alleen dat ene bestand op. Automatisch nieuwe diensten zoeken (de lijst op de site uitlezen) alleen met toestemming van de kerk (VRAGEN 14) |
-| **Kerkdienstgemist** (station van de Sionkerk) | Per kerk een RSS-feed met MP3 (`?media=audio`), ook als privéfeed met sleutel | Stationpagina scrapen of de stream opnemen | Niet gebouwd: vraagt de feedlink (en eventueel privésleutel) van de beheerder van het station (VRAGEN 14). Snelste route: de opname staat er direct na de dienst |
+| **Kerkwebsite** (hervormdhouten.nl → Beluister diensten) | Per dienst een MP3 ‘alleen preek’ (±20 MB) met voorganger, Schriftlezing en YouTube-link; ophalen in delen werkt | Geen RSS of API; de MP3 komt 1–8 dagen na de dienst; `robots.txt` weert automatische bezoekers | **Gekozen route**: Martijn plakt de link; de Worker haalt alleen dat ene bestand op. **Automatisch herkennen is voorbereid** (zie hieronder) en staat uit tot de kerk toestemming geeft (Martijn regelt dat) |
+| **Kerkdienstgemist** (station van de Sionkerk) | Per kerk een RSS-feed met MP3 (`?media=audio`), ook als privéfeed met sleutel | Stationpagina scrapen of de stream opnemen | **Voorbereid** als bron ‘Podcastfeed (RSS)’: werkt zodra de kerk de feedlink aanlevert. Snelste route: de opname staat er direct na de dienst |
 | **Kerkomroep** | RSS per kerk | Geen station van de Sionkerk gevonden | Valt af |
 | **YouTube** | Link bewaren om terug te kijken; nieuwe diensten signaleren via de kanaalfeed; insluiten met begin- en eindtijd | Audio of ondertitels downloaden (verboden in de voorwaarden van YouTube); ondertitels via de API alleen met inlog van de kanaaleigenaar | Link wordt bewaard bij de preek; een YouTube-link als audiobron wordt geweigerd met uitleg |
 | **Eigen bestand / transcriptie** | Uploaden in het beheer (in de browser uitgeschreven) of plakken | – | Blijft als terugval |
+
+## Automatisch herkennen van nieuwe opnamen (voorbereid 1 december 2026; staat uit)
+
+Opdracht Martijn: ‘Bereid automatische verwerking van kerkdienstopnamen technisch voor. Ik regel de benodigde
+toestemming met de kerk. Behoud mijn redactionele eindcontrole.’
+
+- **Beheer → Instellingen → Nieuwe opnamen van de kerk herkennen:** bron (uit, kerkwebsite of podcastfeed), adres,
+  naam van de eigen predikant, schakelaar ‘Aan’. **Standaard uit.** Alleen aanzetten met schriftelijke toestemming van
+  de kerk.
+- Staat de bron aan, dan kijkt de Worker (cron, elke twee minuten aangeroepen) **hoogstens eens per zes uur** bij de
+  bron: alleen de lijst, geen audio. Herkenbare afzender: `Bijbelreis/1.0 (+https://bijbelreis.nl; …)`.
+- **Beheer → Preken → Nieuwe opnamen van de kerk:** de opnamen van de laatste twee weken met per zondag een **voorstel**
+  (de eigen predikant, anders de eerste dienst) en per opname **Verwerk deze preek** (maakt de preek aan en start de
+  verwerking) of **Open preek** als die er al is. **Er wordt niets vanzelf verwerkt of gepubliceerd.**
+- Lukt het kijken niet (bron weg, opbouw veranderd), dan blijft de vorige lijst staan met een duidelijke melding.
+- Na toestemming: één keer ‘Nu kijken’ en de lijst nalopen (de opbouw van de kerkwebsite is op 30-11-2026 bekeken; de
+  lezer is ruim opgezet en getest met fictieve gegevens).
+
+Code: `worker/gemeente/opnamen.ts`, routes `opnamen`, `opnamebron`, `opnamen/zoek` in `api.ts`, cron in
+`worker/bijbelreis-app.ts`. Tests: `tests/gemeente-opnamen.test.ts` (fictieve pagina en feed, nagebootste fetch).
 
 ## Modellen en kosten
 
@@ -68,13 +106,35 @@ Volledig onderzoek met bronnen: [bronnen-opnamen.md](bronnen-opnamen.md). Alleen
 | --- | --- | --- |
 | Uitschrijven | Workers AI whisper-large-v3-turbo | 46,63 neurons per minuut: 25 min ≈ 1.150 |
 | Uitwerking | Claude (eigen abonnement of tegoed), zie hieronder | – |
-| Platen (±14) en kleurplaten (3–4) | Workers AI FLUX.2 [klein] 4B | ±80–105 per tekening: ±1.500 |
+| Platen (±14), personageplaten en kleurplaten (3–4) | Workers AI FLUX.2 [klein] 4B | gemeten 104,2 per tekening (ook klein) + ±3,7 per voorbeeldbeeld; geboekt ±110–115: ±2.000 |
 | Voorlezen | ElevenLabs via AI Gateway (tegoed) | ±2.200 tekens ≈ $0,22 |
 | Terugluisteren | whisper | ±25 per bladzijde |
 
-**Besluit Martijn 01-12-2026: voorlopig maximaal 10.000 neurons per dag (alleen het gratis deel); plafond in de code 10.000.** Eerder voorgesteld: dagbudget 15.000 neurons, accountplafond 16.000: hoogstens $0,066 per dag boven het gratis
-deel, alleen op dagen dat het nodig is. Eén volledige verwerking past binnen één dag; twee preken op één dag lopen door
-tot na middernacht.
+**Besluit Martijn 01-12-2026: maximaal 10.000 neurons per dag is een harde grens, geen streefwaarde. Geen aanvullende
+kosten zonder toestemming.** Uitwerking in de code (`ai.ts`):
+
+- **Intern plafond 9.500** (`ACCOUNT_PLAFOND`) voor alle kerken samen; het dagbudget van de kerk staat ook op 9.500.
+  De 500 ruimte is voor onzekerheid in schattingen en verbruik buiten deze administratie.
+- **Vooraf reserveren in één stap** (`reserveer`): elke AI-aanroep boekt eerst zijn schatting met één SQL-opdracht die
+  alleen slaagt als het totaal daarna onder de grens blijft. Parallelle aanroepen (drie platen tegelijk) en
+  automatische herhaalpogingen (hoogstens drie per tekening) kunnen de grens daardoor niet samen overschrijden: wie
+  niet meer past, wacht tot na middernacht UTC. Getest met twintig gelijktijdige aanvragen.
+- **Mislukte aanroepen tellen voluit** (Cloudflare rekent ze soms ook).
+- **Schatting per tekening gemeten** (01-12-2026, per aanroep via GraphQL `aiInferenceAdaptive`): FLUX.2 kost altijd
+  minstens vier uitvoertegels (104,2 neurons), ook bij een kleine personageplaat, plus ±3,7 per voorbeeldbeeld. De
+  eerdere vaste marge van 1,5 op de tarief-formule was **niet voldoende** voor de kleine personageplaten (geschat 39,
+  werkelijk 104) en te ruim voor de grote. Nu: `(max(4, tegels) × 26,05 + 5,37 × voorbeelden) × 1,05`, 5–7% boven het
+  werkelijke verbruik bij alle gemeten formaten (test in `tests/gemeente.test.ts`). Whisper: werkelijk 3% boven de
+  formule, geboekt met 5% marge.
+- **Controle tegen het account:** de uitrolhulp leest na een verwerkingsdag het werkelijke verbruik per model
+  (GraphQL `aiInferenceAdaptiveGroups`) en vergelijkt dat met `gm_ai_log`. Resultaat 01-12: account 10.900, eigen
+  administratie 9.975 (oorzaak: platen van vóór de correctie; ±$0,01 boven het gratis deel). Vanaf 02-12 zou de eigen
+  administratie steeds boven het werkelijke verbruik moeten liggen; elke afwijking wordt vastgelegd in de
+  kwaliteitscontrole.
+- **Per preek** (één preek, besluit één preek per zondag): ±1.150 uitschrijven + ±2.000 tekenen + ±100 terugluisteren
+  ≈ 3.300 neurons. Ruimte binnen 9.500 voor extra kandidaten van platen.
+
+Eerder voorgesteld en niet doorgevoerd: dagbudget 15.000 met plafond 16.000 (vraagt een nieuw besluit).
 
 
 ## Wie schrijft de uitwerking (instelling ‘Schrijver’)

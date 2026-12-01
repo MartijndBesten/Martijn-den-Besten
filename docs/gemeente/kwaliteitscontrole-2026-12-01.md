@@ -170,3 +170,64 @@ geeft nu alleen de verschijntijd terug (inhoud verborgen) — correct. Live cont
 | fef7e0d | Luisterstudio: vier extra Nederlandse kandidaat-stemmen | 1977f4a0 |
 | 1c811c8 | Mislukte tekenaanroep voorzichtig boeken | bbe6721d |
 | cf76a65 | Label ‘Uitwerking schrijven’ | 25d81d05 |
+
+## Vervolg 1 december (besluiten Martijn, middag)
+
+### Illustraties: vaste regels (live sinds f4889281)
+
+- **Johannes de Doper** heeft één eigen, vast uiterlijk (`JOHANNES_DE_DOPER` in `worker/gemeente/prent.ts`): slank en
+  sterk, ±30 jaar, verweerd gebruind gezicht, **kort, ongetemd donkerbruin krullend haar boven de oren, volle ruige
+  baard**, alleen een ruig knielang kleed van kameelhaar met een brede leren riem, blote armen, sandalen, geen mantel.
+  Dat vervangt elke andere beschrijving van Johannes in de tekenstijl, wordt toegevoegd waar hij zonder voorbeeldplaat
+  op een plaat of kleurplaat staat, en afwijkende beschrijvingen in het storyboard (‘long wild hair’, ‘short beard’)
+  worden weggehaald. Zo lijkt hij niet meer op gangbare afbeeldingen van de Heere Jezus.
+- **Geen moderne voorwerpen in Bijbelse taferelen:** een Bijbels tafereel (herkend aan het storyboardveld `tijd` of aan
+  duidelijke woorden; ‘modern’, ‘Dutch’, ‘school’ e.d. gaan voor) krijgt een vaste omschrijving van de omgeving uit die
+  tijd (steen en leem, olielampjes, kruiken, daglicht of vuur) en expliciet geen elektrisch licht, lampen met kap,
+  stopcontacten, klokken, glazen ramen, brillen of moderne kleding.
+- **De plaat toont wat de bladzijde vertelt:** de redactieopdracht vraagt nu een storyboard dat begint met de handeling
+  van de bladzijde met alle genoemde personen en voorwerpen. De automatische controle waarschuwt als de tekst een
+  Bijbelse persoon noemt die het storyboard mist, en bij moderne voorwerpen in een Bijbels storyboard. Het
+  controlepunt ‘Prentenboek’ noemt deze punten.
+- God, de Heere Jezus en engelen worden nooit afgebeeld (ongewijzigd).
+
+### Gepubliceerde illustraties nagelopen (preek 1 en 3, 29-11)
+
+Overzichtsvellen in de werkmap: `qa/shots/platen-preek1.jpg`, `qa/shots/platen-preek3.jpg`.
+
+| Preek | Plaat | Bevinding | Voorstel |
+| --- | --- | --- | --- |
+| 3 (middag) | 4–7 bladzijde 1, 2, 3, 6; 8–11 bladzijde 1, 2; kleurplaat 2 | **Johannes lijkt op afbeeldingen van de Heere Jezus** (lang golvend haar, korte baard) | Opnieuw tekenen met het vaste uiterlijk |
+| 3 | 4–7 bladzijde 2 | Tekst: Johannes zegt koning Herodes eerlijk wat niet goed is; plaat: Johannes alleen in de cel | Opnieuw: Johannes spreekt Herodes rustig toe in de paleiszaal |
+| 3 | 4–7 bladzijde 2 en 6 | Raam met kozijn en ruitjes in de cel (te modern) | Wordt meegenomen bij het opnieuw tekenen (opening in de muur) |
+| 3 | 4–7 voorbeeldplaat | Gezamenlijke plaat met drie personen, Johannes met lang haar | Eigen voorbeeldplaat per personage (Johannes, jonge en oudere leerling) |
+| 1 (ochtend) | kleurplaat 3 (Petrus schrijft) | **Zandloper** op tafel: zandlopers bestaan pas sinds de middeleeuwen | Opnieuw zonder zandloper (olielampje en kruik) |
+| 1 | 8–11 bladzijde 2 | Huizen met rechthoekige ramen met roeden (twijfelgeval) | Laten staan: vervangen alleen als een nieuwe plaat aantoonbaar beter is |
+| 1 | 8–11 bladzijde 4 (zandloper op een rots) | Symbolisch beeld bij ‘één dag is als duizend jaar’, geen Bijbels tafereel | Laten staan |
+| 1 en 3 | overige platen | Passen bij de tekst, geen tekst in beeld, geen afbeelding van God, de Heere Jezus of engelen | – |
+
+**Werkwijze vervanging (besluit: alleen als de nieuwe aantoonbaar beter is):** de nieuwe platen worden getekend zodra het
+gratis dagbudget beschikbaar is (02-12 na 01:00 NL; ±2.000 neurons inclusief tweede kandidaten), naast de oude gelegd
+op één overzichtsvel en alleen gekozen als ze op de punten hierboven beter zijn en nergens slechter. De gepubliceerde
+versie blijft zichtbaar tot de verbeterde versie opnieuw is gepubliceerd. Uitkomst wordt hier aangevuld.
+
+### Antwoord op ‘is de veiligheidsmarge van 1,5 voldoende?’
+
+Nee, niet voor alle opdrachten. Per aanroep gemeten (71 aanroepen, 01-12): het tekenmodel rekent altijd minstens vier
+uitvoertegels (104,2 neurons), ook voor de kleine personageplaat (496×368). Die werd met de formule × 1,5 op 39 geschat:
+2,7 keer te laag. Grote platen werden juist 13% te hoog geschat. De schatting is nu de gemeten kostprijs met 5% reserve
+(zie `automatisering.md`, Modellen en kosten); daarmee ligt de boeking bij alle gemeten formaten 5–7% boven het
+werkelijke verbruik. Samen met reserveren in één stap (ook parallel en bij herhaalpogingen) en het interne plafond van
+9.500 blijft het verbruik onder de harde grens van 10.000.
+
+### Ook live gezet of klaar voor uitrol
+
+| Commit | Wat | Live |
+| --- | --- | --- |
+| 20da041 | Harde grens: reserveren in één stap, intern plafond 9.500 | f4889281 |
+| ad54398, cb7a73d | Illustratieregels (Johannes, Bijbelse tijd, plaat = bladzijde), tekenkosten per aanroep | f4889281 |
+| d9876af, ff0cb3e | Luisterstudio: directe tegoedlink; voorbeeldplaat per personage in het beheer | f4889281 |
+| bbac634 | Antwoord van Claude met één knop terugplaatsen; tolerant inlezen | uitrol aangevraagd |
+| a9d7386 | Eén centrale preek per zondag; herkennen van opnamen voorbereid (uit) | uitrol aangevraagd |
+
+Productie: dagbudget Sionkerk op 9.500 gezet (01-12, 10:30 UTC).

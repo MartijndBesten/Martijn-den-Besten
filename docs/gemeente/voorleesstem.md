@@ -16,6 +16,12 @@ verwerking elke bladzijde in (`audio_id`, zelfde plek als eigen opnamen); Safari
 **Nog niets gegenereerd:** wacht op de uitrol en op het tegoed. Niet getest tegen de echte dienst (zonder tegoed
 geeft AI Gateway een fout): de stem-ID's en de vorm van het antwoord zijn pas zeker na de eerste fragmenten.
 
+**Stand 01-12-2026 (besluiten Martijn):** de **zeven kandidaten** in de Luisterstudio blijven (Ruth, Melanie, Jennifer,
+Roos, Marianne, Bella en Noa uit de Nederlandse bibliotheek; daarna standaardstemmen als terugval). Martijn laadt zelf
+het tegoed (instructie hieronder, ook in de Luisterstudio met directe link). Daarna: beschikbaarheid van de stemmen
+controleren en vergelijkbare fragmenten maken (dezelfde tekst, dezelfde instellingen); **Martijn kiest de definitieve
+stem**. Een proef op 01-12 mislukte zonder kosten (‘Insufficient unified billing credits’: nog geen tegoed).
+
 ## Uitgangssituatie
 
 - De site leest nu voor met de stem van het apparaat (Web Speech API, `public/bijbelreis/gemeente/voorlezen.js`). Die
@@ -112,9 +118,17 @@ Advent, wederkomst, gerechtigheid.*
 
 ## Wat er nodig is
 
-- ~~Kostenakkoord van Martijn~~ (gegeven 30-11). **Tegoed laden:** dash.cloudflare.com → AI → AI Gateway → kaart
-  ‘Credits Available’ → Manage → (zo nodig eerst bij Billing een credit- of debitcard toevoegen; geen prepaid, PayPal
-  of Apple Pay) → Top-up credits → $10 → bevestigen (5% toeslag: $10,50). Auto top-up uit laten. Vereist dat de gateway
-  ‘default’ authenticatie aan heeft; zo niet, dan meldt de studio dat met uitleg.
+- ~~Kostenakkoord van Martijn~~ (gegeven 30-11, $10 starttegoed). **Tegoed laden** (Cloudflare-documentatie Unified
+  Billing, geraadpleegd 01-12-2026):
+  1. Open **https://dash.cloudflare.com/?to=/:account/ai/ai-gateway** en log in met het account waar bijbelreis.nl op
+     draait.
+  2. Rechtsboven de kaart **Credits Available** → **Manage**.
+  3. Heb je nog geen betaalkaart in Cloudflare: eerst bij **Billing** een credit- of debitcard (geen prepaid) als
+     hoofdbetaalmethode toevoegen. PayPal, Apple Pay en Google Pay werken hiervoor niet.
+  4. **Top-up credits** → bedrag **$10** → **Confirm and pay** (5% toeslag: $10,50 in totaal).
+  5. **Auto top-up uit laten.** Verander niets aan ‘Workers AI Billing’ van de gateway: die blijft op *Standard*, zodat
+     Workers AI de gratis neurons blijft gebruiken. Het tegoed is alleen voor de voorleesstem (ElevenLabs).
+  Vereist dat de gateway ‘default’ authenticatie aan heeft; zo niet, dan meldt de studio dat met uitleg. Foutcodes
+  2021/2052 betekenen: (nog) geen tegoed.
 - Daarna: de luisterstudio vullen (vijf stemmen), Martijn kiest, en de gekozen stem met instellingen en
   uitspraakregels wordt hier vastgelegd.
