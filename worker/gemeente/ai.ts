@@ -255,7 +255,8 @@ export async function tekenPrent(
     await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, true, `${W}×${H}${refs.length ? ` +${refs.length} ref` : ""}`, nuSec);
     return { beeld, mime: beeldMime(beeld), neurons: geschat };
   } catch (e) {
-    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, 0, false, String(e), nuSec);
+    // Ook een mislukte aanroep kan in rekening worden gebracht: voorzichtig boeken met de schatting.
+    await boek(db, kerk, opt.soort ?? "prent", MODELLEN.prent, geschat, false, String(e), nuSec);
     throw e;
   }
 }
