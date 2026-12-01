@@ -28,8 +28,8 @@ export type Stem = { sleutel: string; naam: string; voice_id: string; model: str
 export type Kandidaat = Stem & { omschrijving: string; soort: "bibliotheek" | "standaard" };
 
 /**
- * Kandidaten voor de luisterstudio, in volgorde van voorkeur. De studio maakt fragmenten tot er vijf werkende stemmen
- * zijn. Nederlandse stemmen uit de bibliotheek van ElevenLabs (stem-ID's uit een openbare catalogus, niet door ons
+ * Kandidaten voor de luisterstudio, in volgorde van voorkeur: eerst zeven Nederlandse stemmen, daarna standaardstemmen
+ * als terugval. De studio maakt fragmenten tot er vijf werkende stemmen zijn. Nederlandse stemmen uit de bibliotheek van ElevenLabs (stem-ID's uit een openbare catalogus, niet door ons
  * geverifieerd) werken alleen als AI Gateway ze kent; de standaardstemmen van ElevenLabs werken altijd en spreken
  * Nederlands via de meertalige modellen. Wat niet werkt, valt vanzelf af.
  */
@@ -37,6 +37,12 @@ export const KANDIDATEN: Kandidaat[] = [
   { sleutel: "ruth", naam: "Ruth", voice_id: "yO6w2xlECAQRFP6pX7Hw", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse stem, ‘vriendelijke kinderverhalenverteller’, middelbare leeftijd." },
   { sleutel: "melanie", naam: "Melanie", voice_id: "SXBL9NbvTrjsJQYay2kT", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse vertelstem, jong en levendig." },
   { sleutel: "jennifer", naam: "Jennifer", voice_id: "D6MRWCKoavI2xUJXmaCb", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse stem, rustig en helder." },
+  // Aangevuld 01-12-2026 (kwaliteitscontrole): Nederlandse vrouwenstemmen uit de openbare catalogus van json2video.com
+  // (derde partij; de stemmenbibliotheek van ElevenLabs zelf is zonder account niet te lezen). Niet geverifieerd.
+  { sleutel: "roos", naam: "Roos", voice_id: "7qdUFMklKPaaAVMsBTBt", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse stem: fris, jong, warm en opgewekt (volgens de catalogus)." },
+  { sleutel: "marianne", naam: "Marianne", voice_id: "tfweP7lGJyLeNV9dH1Rm", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse stem: zacht, rustig en warm, wat ouder (volgens de catalogus; naam en ID niet zeker)." },
+  { sleutel: "bella", naam: "Bella", voice_id: "XJa38TJgDqYhj5mYbSJA", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse vrouwenstem (omschrijving onbekend)." },
+  { sleutel: "noa", naam: "Noa", voice_id: "94W4cf0CMSgymY1uoRiX", model: "elevenlabs/eleven-multilingual-v2", soort: "bibliotheek", omschrijving: "Nederlandse vrouwenstem (omschrijving onbekend)." },
   { sleutel: "sarah", naam: "Sarah", voice_id: "EXAVITQu4vr4xnSDxMaL", model: "elevenlabs/eleven-v3", soort: "standaard", omschrijving: "Standaardstem van ElevenLabs: zacht en warm. Spreekt Nederlands via het nieuwste meertalige model (v3)." },
   { sleutel: "matilda", naam: "Matilda", voice_id: "XrExE9yKIg1WjnnlVkGX", model: "elevenlabs/eleven-v3", soort: "standaard", omschrijving: "Standaardstem van ElevenLabs: vriendelijk en vertellend (v3)." },
   { sleutel: "alice", naam: "Alice", voice_id: "Xb7hH8MSUJpSbSDYk0k2", model: "elevenlabs/eleven-v3", soort: "standaard", omschrijving: "Standaardstem van ElevenLabs: helder en zelfverzekerd (v3)." },
