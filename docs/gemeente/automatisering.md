@@ -108,4 +108,32 @@ opdracht als de verwerking): samenvatting 25 s, prentenboek 4–7 jaar 71 s.
 Eerder gemeten (30-11): plaat 2,5–4 min (80–85 neurons), kleurplaat ±4 min (±105), uitschrijven 45 min ≈ 1.984
 neurons.
 
-_Volledige praktijktest met een echte opname (link naar de MP3 van 22-11, ochtend) volgt zodra deze versie live staat._
+**Praktijktest 01-12-2026 met een echte opname** (live, Worker 6fe052b7; testpreek id 6 ‘TEST praktijktest automatische
+verwerking’, 22-11 ochtend, 2 Korinthe 4:16–5:10, niet gepubliceerd). Bron: de link naar de MP3 ‘alleen preek’ van
+hervormdhouten.nl (20,0 MB). Schrijver: ‘Ik zelf via Claude’ (de uitwerking is geschreven met de vaste opdracht, zoals
+Martijn dat in zijn eigen Claude doet).
+
+| Stap | Tijd (gemeten) | Verbruik |
+| --- | --- | --- |
+| Link plakken en starten → eerste cronrun | 1 min 57 s (cron elke 2 min) | – |
+| Uitschrijven: 22 minuten preek, 22 brokken, 2.676 woorden | 3 min 21 s | 1.019 neurons |
+| Pauze ‘jouw beurt’: opdracht → Claude → antwoord inlezen | 3 min 34 s in deze test; voor Martijn ±5 min | – |
+| Na inlezen → volgende cronrun | 1 min 4 s | – |
+| 16 tekeningen (2 personageplaten, 11 bladzijden, 3 kleurplaten), drie tegelijk, alle gekozen | 55 s | 1.268 neurons |
+| Voorlezen | overgeslagen (nog geen stem gekozen) | – |
+| **Totaal van link tot ‘klaar voor eindcontrole’** | **10 min 51 s** | **2.287 neurons** (binnen 10.000) |
+
+Bevindingen:
+- Uitschrijven via de link werkt betrouwbaar; de transcriptie is goed bruikbaar met de bekende fouten van
+  spraakherkenning (‘MBV 21’ voor NBV21, een onverstaanbare zin, ‘ZANG EN MUZIEK’ als markering). Duur: ±15% van de
+  preekduur.
+- De automatische controles deden hun werk: ‘De kerntekst ontbreekt’ (2 Korinthe 4:16 staat niet in de geverifieerde
+  HSV-lijst, dus er is geen tekst verzonnen).
+- **Platen: 5 à 6 van de 11 bladzijden niet bruikbaar** door één fout in de opdracht aan het beeldmodel: alle personages
+  van de personageplaat kwamen op elke bladzijde met dat voorbeeld (oma in de werkplaats van Paulus, Paulus bij de bus),
+  en de personageplaat voor 8–11 kreeg vier verzonnen personen. Eén plaat had tekst op een bord. Kleurplaten,
+  landschappen en bladzijden met één personage waren goed. Opgelost in commit d1e4ffb (alleen de personages van de
+  bladzijde; geen voorbeeld zonder vast personage; exact aantal op de personageplaat); hertest hieronder.
+- Actieve tijd Martijn bij deze route: link plakken (1 min) + opdracht naar Claude en terug (±5 min) + eindcontrole
+  (15–20 min) = **±21–26 minuten**, mits de platen in één keer goed zijn.
+
