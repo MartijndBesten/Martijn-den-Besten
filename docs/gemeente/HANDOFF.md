@@ -1,10 +1,5 @@
 # HANDOFF — Bijbelreis × Sionkerk (‘Reis met ons mee’)
 
-**Stand:** 29 november 2026, 15:00. **Volgende actor:** Martijn (goedkeuren en openbaar zetten), daarna AI voor de volgende preek.
-Projectkennis, vragen en de (onbewerkte) bron: workbench `projects/bijbelreis-sionkerk/` (privé). Techniek: [README.md](README.md).
-
-# HANDOFF — Bijbelreis × Sionkerk (‘Reis met ons mee’)
-
 **Actuele stand: 2 december 2026, 11:15 NL.** De 1.1.0-website-uitrol en het vereenvoudigde beheer zijn afgerond. TestFlight-toegang is door Martijn bevestigd als werkend. Geen verdere handeling van Martijn nodig om de huidige release te gebruiken.
 
 Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technische bron en productiecode: `MartijndBesten/Martijn-den-Besten`, branch `main`. De repo `MartijndBesten/Bijbelreis` is private maar leeg; hij is niet de actieve bron en wordt voor deze release niet gebruikt.
