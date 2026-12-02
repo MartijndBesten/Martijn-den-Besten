@@ -449,7 +449,8 @@ def tester_toevoegen(app):
     """Zet de beheerders van het team (accounthouder/admin) als interne testers in de groep ‘Bijbelreis intern’."""
     app = app["id"]
     kop("TestFlight: interne testers toevoegen aan ‘Bijbelreis intern’")
-    grp = eerst(f"/v1/apps/{app}/betaGroups?" + urllib.parse.urlencode({"filter[name]": "Bijbelreis intern"}))
+    st, g = api(f"/v1/apps/{app}/betaGroups?limit=50")
+    grp = next((x for x in (g.get("data") or []) if x["attributes"].get("name") == "Bijbelreis intern"), None)
     if not grp:
         sys.exit("::error::Groep ‘Bijbelreis intern’ niet gevonden.")
     st, u = api("/v1/users?limit=50&fields[users]=roles,username,firstName,lastName")
