@@ -28,6 +28,18 @@ export function isTestPreek(titel: string | null | undefined): boolean {
   return /^\s*[\[(]?\s*(testpreek|test|qa|proefpreek)\b/i.test(titel ?? "");
 }
 
+/** Expliciete markering (gm_waarde ‘test:<preek-id>’): de betrouwbare bron. De titel blijft een vangnet voor preken die
+ *  nog niet gemarkeerd zijn. Een gemarkeerde preek wordt nooit meegepubliceerd en staat nooit in de bezoekersnavigatie. */
+export async function testIds(db: D1Database, kerk: string): Promise<Set<number>> {
+  const { results } = await db.prepare("SELECT sleutel FROM gm_waarde WHERE kerk = ?1 AND sleutel LIKE 'test:%' AND waarde = '1'").bind(kerk).all<{ sleutel: string }>();
+  return new Set(results.map((r) => Number(r.sleutel.slice(5))));
+}
+export const isTest = (p: { id: number; titel: string }, markering: Set<number>): boolean => markering.has(p.id) || isTestPreek(p.titel);
+export async function zetTestMarkering(db: D1Database, kerk: string, id: number, aan: boolean, nu: number): Promise<void> {
+  if (aan) await db.prepare("INSERT INTO gm_waarde (kerk, sleutel, waarde, tijd) VALUES (?1, ?2, '1', ?3) ON CONFLICT (kerk, sleutel) DO UPDATE SET waarde = '1', tijd = excluded.tijd").bind(kerk, `test:${id}`, nu).run();
+  else await db.prepare("DELETE FROM gm_waarde WHERE kerk = ?1 AND sleutel = ?2").bind(kerk, `test:${id}`).run();
+}
+
 // ---- vergelijken met de gepubliceerde versie -------------------------------------------------------------------------
 
 const MEDIA_SLEUTELS = new Set(["beeld_id", "audio_id", "referentie_id"]);
@@ -130,7 +142,7 @@ export function harde_platenproblemen(c: PlatenControle): string[] {
   return c.problemen.filter((x) => !/snelle versie/i.test(x));
 }
 
-export async function beoordeelPreek(db: D1Database, kerk: string, p: WeekPreekRij, centraal: boolean, nu: number): Promise<WeekPreek> {
+export async function beoordeelPreek(db: D1Database, kerk: string, p: WeekPreekRij, centraal: boolean, nu: number, test: boolean): Promise<WeekPreek> {
   const inhoud = lees(p.inhoud);
   const gepubliceerd = p.gepubliceerd_inhoud ? lees(p.gepubliceerd_inhoud) : null;
   const heeftInhoud = !!inhoud.thema;
@@ -160,9 +172,9 @@ export async function beoordeelPreek(db: D1Database, kerk: string, p: WeekPreekR
 
   const soort: WeekPreek["soort"] = !gepubliceerd ? "nieuw" : verschilUit && (verschilUit.tekst.length || verschilUit.platen.length || verschilUit.voorlezen) ? "wijziging" : "ongewijzigd";
   const ingetrokken = p.status === "ingetrokken";
-  const zichtbaar = !ingetrokken && !!gepubliceerd && (!p.publiceer_op || p.publiceer_op <= nu);
+  const zichtbaar = !ingetrokken && !test && !!gepubliceerd && (!p.publiceer_op || p.publiceer_op <= nu);
   const blokkade = aandacht.some((a) => a.soort === "fout" || a.soort === "actie");
-  const klaar = heeftInhoud && !loopt && !blokkade && !ingetrokken && (soort === "nieuw" || soort === "wijziging");
+  const klaar = heeftInhoud && !loopt && !blokkade && !ingetrokken && !test && (soort === "nieuw" || soort === "wijziging");
 
   let fase: WeekPreek["fase"];
   let tekst: string;
@@ -177,7 +189,7 @@ export async function beoordeelPreek(db: D1Database, kerk: string, p: WeekPreekR
 
   return {
     id: p.id, slug: p.slug, datum: p.datum, dienst: p.dienst, titel: p.titel, schrift: p.schrift, predikant: p.predikant,
-    centraal, status: p.status, test: isTestPreek(p.titel), fase, fase_tekst: tekst, soort,
+    centraal, status: p.status, test, fase, fase_tekst: tekst, soort,
     verwerking: v ? { stap: v.stap, status: v.status, sinds: v.bijgewerkt } : null,
     aandacht: aandacht.slice(0, MAX_AANDACHT), verschil: soort === "wijziging" || soort === "nieuw" ? verschilUit : null,
     klaar, met_aandacht: klaar && aandacht.some((a) => a.soort === "let"),
@@ -190,8 +202,9 @@ export async function beoordeelPreek(db: D1Database, kerk: string, p: WeekPreekR
 export async function weekOverzicht(db: D1Database, kerk: string, centraal: Map<string, number>, nu: number, weken = 10) {
   const vanaf = new Date((nu - weken * 7 * 86400) * 1000).toISOString().slice(0, 10);
   const rijen = (await db.prepare("SELECT id, slug, datum, dienst, titel, schrift, predikant, status, publiceer_op, gepubliceerd_op, versie, gewijzigd, inhoud, bron, gepubliceerd_inhoud FROM gm_preek WHERE kerk = ?1 AND (datum >= ?2 OR status NOT IN ('gepubliceerd','ingetrokken')) ORDER BY datum DESC, dienst").bind(kerk, vanaf).all<WeekPreekRij>()).results;
+  const markering = await testIds(db, kerk);
   const alle: WeekPreek[] = [];
-  for (const p of rijen) alle.push(await beoordeelPreek(db, kerk, p, centraal.get(p.datum) === p.id, nu));
+  for (const p of rijen) alle.push(await beoordeelPreek(db, kerk, p, centraal.get(p.datum) === p.id, nu, isTest(p, markering)));
   const echt = alle.filter((p) => !p.test && p.status !== "ingetrokken");
   const zondagen: { datum: string; preken: WeekPreek[] }[] = [];
   for (const p of echt) {
@@ -212,37 +225,60 @@ export async function weekOverzicht(db: D1Database, kerk: string, centraal: Map<
 
 export type PubliceerUitkomst = { id: number; ok: boolean; titel: string; melding: string };
 
+const STAPPEN = ["gecontroleerd", "goedgekeurd", "gepubliceerd"] as const;
+
 /**
- * Keurt goed en publiceert een preek in één handeling: de automatische controles zijn de controle (markering
+ * Keurt goed en publiceert preken in één handeling: de automatische controles zijn de controle (markering
  * ‘gecontroleerd’ volgt uit geslaagde controles), daarna goedgekeurd en gepubliceerd. Dezelfde technische controle van
- * illustraties als de handmatige route; er wordt niets gepubliceerd waar een blokkerend punt openstaat.
+ * illustraties als de handmatige route; er wordt niets gepubliceerd waar een blokkerend punt openstaat en nooit een
+ * test-/QA-preek.
+ *
+ * Atomair (één D1-batch = één transactie): eerst wordt elke preek beoordeeld (alleen lezen); alle preken die door de
+ * controle komen worden daarna in één transactie weggeschreven, elk met de drie versieregels. Mislukt het wegschrijven,
+ * dan is er niets gewijzigd. Elke schrijfstap geldt alleen als de preek sinds de beoordeling niet is aangepast
+ * (versie en wijzigingstijd ongewijzigd): wie intussen een tekst bewerkt, publiceert dus nooit ongecontroleerde inhoud.
  * `bewust`: de preek heeft alleen aandachtspunten van soort ‘let’ en Martijn publiceert die tóch.
  */
-export async function publiceerKlaar(db: D1Database, kerk: string, ids: number[], bewust: boolean, nu: number, log: (actie: string, detail: string) => Promise<void>, centraal: Map<string, number>): Promise<PubliceerUitkomst[]> {
-  const uit: PubliceerUitkomst[] = [];
-  for (const id of [...new Set(ids)].slice(0, 20)) {
+export async function publiceerKlaar(db: D1Database, kerk: string, ids: number[], bewust: boolean, nu: number, log: (actie: string, detail: string) => Promise<void>, centraal: Map<string, number>, markering: Set<number>): Promise<PubliceerUitkomst[]> {
+  const uit = new Map<number, PubliceerUitkomst>();
+  type Klaar = { p: WeekPreekRij; soort: WeekPreek["soort"]; inhoud: Inhoud };
+  const klaar: Klaar[] = [];
+  const lijst = [...new Set(ids)].slice(0, 20);
+  for (const id of lijst) {
     const p = await db.prepare("SELECT id, slug, datum, dienst, titel, schrift, predikant, status, publiceer_op, gepubliceerd_op, versie, gewijzigd, inhoud, bron, gepubliceerd_inhoud FROM gm_preek WHERE kerk = ?1 AND id = ?2").bind(kerk, id).first<WeekPreekRij>();
-    if (!p) { uit.push({ id, ok: false, titel: "", melding: "Preek niet gevonden." }); continue; }
-    const b = await beoordeelPreek(db, kerk, p, centraal.get(p.datum) === p.id, nu);
-    if (!b.klaar) { uit.push({ id, ok: false, titel: p.titel, melding: b.aandacht.find((a) => a.soort !== "let")?.tekst ?? "Deze preek is niet klaar om te publiceren." }); continue; }
-    if (b.met_aandacht && !bewust) { uit.push({ id, ok: false, titel: p.titel, melding: "Er zijn aandachtspunten; bevestig bewust om toch te publiceren." }); continue; }
-    if (b.snelle_versies) { uit.push({ id, ok: false, titel: p.titel, melding: "De snelle versies van de illustraties zijn nog niet gemaakt; open het weekoverzicht in de browser en probeer opnieuw." }); continue; }
+    if (!p) { uit.set(id, { id, ok: false, titel: "", melding: "Preek niet gevonden." }); continue; }
+    const test = isTest(p, markering);
+    if (test) { uit.set(id, { id, ok: false, titel: p.titel, melding: "Test- of QA-preek: wordt nooit via het weekoverzicht gepubliceerd. Haal eerst de markering weg als dit een echte preek is." }); continue; }
+    const b = await beoordeelPreek(db, kerk, p, centraal.get(p.datum) === p.id, nu, test);
+    if (!b.klaar) { uit.set(id, { id, ok: false, titel: p.titel, melding: b.aandacht.find((a) => a.soort !== "let")?.tekst ?? "Deze preek is niet klaar om te publiceren." }); continue; }
+    if (b.met_aandacht && !bewust) { uit.set(id, { id, ok: false, titel: p.titel, melding: "Er zijn aandachtspunten; bevestig bewust om toch te publiceren." }); continue; }
+    if (b.snelle_versies) { uit.set(id, { id, ok: false, titel: p.titel, melding: "De snelle versies van de illustraties zijn nog niet gemaakt; open het weekoverzicht in de browser en probeer opnieuw." }); continue; }
     const inhoud = lees(p.inhoud);
     // Dezelfde harde controle als de handmatige route.
     const platen = await controleerPlaten(db, kerk, p.id, inhoud);
-    if (platen.problemen.length) { uit.push({ id, ok: false, titel: p.titel, melding: `${platen.problemen.length} illustratie(s) niet in orde.` }); continue; }
-    // gecontroleerd → goedgekeurd → gepubliceerd, met een versieregel per stap (herstel blijft mogelijk).
-    for (const stap of ["gecontroleerd", "goedgekeurd", "gepubliceerd"] as const) {
-      if (stap === "gepubliceerd") {
-        await db.prepare("UPDATE gm_preek SET status = 'gepubliceerd', gewijzigd = ?1, gepubliceerd_inhoud = inhoud, gepubliceerd_op = ?1, publiceer_op = ?1 WHERE id = ?2").bind(nu, id).run();
-      } else {
-        await db.prepare("UPDATE gm_preek SET status = ?1, gewijzigd = ?2 WHERE id = ?3").bind(stap, nu, id).run();
-      }
-      await db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, ?1, inhoud, ?2, ?3 FROM gm_preek WHERE id = ?4").bind(stap, `status: ${stap} (weekoverzicht)`, nu, id).run();
-    }
-    await log("status gepubliceerd", `${p.slug} (weekoverzicht${b.soort === "wijziging" ? ", wijziging" : ""})`);
-    await ruimVariantenOp(db, kerk, id, [inhoud]).catch(() => 0);
-    uit.push({ id, ok: true, titel: p.titel, melding: b.soort === "wijziging" ? "Wijziging gepubliceerd." : "Gepubliceerd." });
+    if (platen.problemen.length) { uit.set(id, { id, ok: false, titel: p.titel, melding: `${platen.problemen.length} illustratie(s) niet in orde.` }); continue; }
+    klaar.push({ p, soort: b.soort, inhoud });
   }
-  return uit;
+  if (klaar.length) {
+    const stmts: D1PreparedStatement[] = [];
+    for (const { p } of klaar) {
+      stmts.push(db.prepare("UPDATE gm_preek SET status = 'gepubliceerd', gewijzigd = ?1, gepubliceerd_inhoud = inhoud, gepubliceerd_op = ?1, publiceer_op = ?1 WHERE kerk = ?2 AND id = ?3 AND versie = ?4 AND gewijzigd = ?5 AND status = ?6").bind(nu, kerk, p.id, p.versie, p.gewijzigd, p.status));
+      // Versieregels alleen als de wijziging hierboven is gelukt (de rij is dan precies op dit moment gepubliceerd).
+      for (const stap of STAPPEN) stmts.push(db.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud, notitie, tijd) SELECT id, versie, ?1, inhoud, ?2, ?3 FROM gm_preek WHERE id = ?4 AND status = 'gepubliceerd' AND gepubliceerd_op = ?3 AND gewijzigd = ?3 AND versie = ?5").bind(stap, `status: ${stap} (weekoverzicht)`, nu, p.id, p.versie));
+    }
+    let resultaten: { meta?: { changes?: number } }[] | null = null;
+    try { resultaten = await db.batch(stmts); } catch { resultaten = null; }
+    for (let n = 0; n < klaar.length; n++) {
+      const { p, soort, inhoud } = klaar[n];
+      const gelukt = !!resultaten && (resultaten[n * 4]?.meta?.changes ?? 0) === 1;
+      if (!resultaten) uit.set(p.id, { id: p.id, ok: false, titel: p.titel, melding: "Publiceren is mislukt; er is niets gewijzigd. Probeer het opnieuw." });
+      else if (!gelukt) uit.set(p.id, { id: p.id, ok: false, titel: p.titel, melding: "Deze preek is tussendoor aangepast; controleer de nieuwe stand en publiceer opnieuw." });
+      else {
+        await log("status gepubliceerd", `${p.slug} (weekoverzicht${soort === "wijziging" ? ", wijziging" : ""})`).catch(() => undefined);
+        await ruimVariantenOp(db, kerk, p.id, [inhoud]).catch(() => 0);
+        uit.set(p.id, { id: p.id, ok: true, titel: p.titel, melding: soort === "wijziging" ? "Wijziging gepubliceerd." : "Gepubliceerd." });
+      }
+    }
+  }
+  return lijst.map((id) => uit.get(id)!);
 }

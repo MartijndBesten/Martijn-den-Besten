@@ -188,6 +188,14 @@
           cm,
         ]));
       }
+      // Test-/QA-markering (betrouwbaarder dan de titel): gemarkeerde preken staan nooit in de navigatie en worden nooit meegepubliceerd.
+      kop.appendChild(el("p", { klas: "centraal-keuze" }, [
+        p.test ? el("b", { tekst: "Dit is een test-/QA-preek: niet zichtbaar voor bezoekers en niet te publiceren. " }) : el("span", { tekst: "Is dit een test of QA? Dan hoort hij niet in de navigatie en wordt hij nooit meegepubliceerd. " }),
+        el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: p.test ? "Toch een echte preek: markering weghalen" : "Markeer als test-/QA-preek", onclick: function () {
+          function zet(bevestig) { return post("/preek/" + p.id + "/test", { aan: !p.test, bevestig: bevestig }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { if (!p.test && /bevestig/i.test(e.message) && confirm(e.message)) return zet(true); alert(e.message); }); }
+          zet(false);
+        } })
+      ]));
       if (j.waarschuwingen && j.waarschuwingen.length) kop.appendChild(melding("let", "Controleer vóór goedkeuring:", j.waarschuwingen));
       platenMeld = el("div", { id: "platenStatus" });
       kop.appendChild(platenMeld);

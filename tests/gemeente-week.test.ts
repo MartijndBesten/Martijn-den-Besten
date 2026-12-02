@@ -143,6 +143,99 @@ describe("navigatie: alleen echte, gepubliceerde diensten (beheerder en bezoeker
   });
 });
 
+describe("expliciete test-/QA-markering", () => {
+  const dagen = (j: any) => j.preken.map((p: any) => p.slug);
+  it("een gemarkeerde preek verdwijnt uit navigatie en weekoverzicht en wordt nooit gepubliceerd, ook niet met een gewone titel", async () => {
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    const echt = await maakPreek("Psalm 23", basis("Herder"), "2026-11-29", "ochtend");
+    const qa = await maakPreek("Gewone titel", basis("QA-inhoud"), "2026-11-29", "middag");
+    expect((await vraag("POST", `beheer/preek/${qa}/test`, { aan: true })).json).toMatchObject({ ok: true, test: true });
+    const w = await week();
+    expect((w.zondagen as any[]).flatMap((z) => z.preken).map((p) => p.id)).toEqual([echt]);
+    expect((w.test as any[]).map((p) => p.id)).toEqual([qa]);
+    expect(w.klaar).toEqual([echt]);
+    // gezamenlijk publiceren weigert de testpreek, de echte gaat door
+    const r = await vraag("POST", "beheer/week/publiceer", { ids: [echt, qa] });
+    expect(r.json!.uitkomsten.map((u: any) => u.ok)).toEqual([true, false]);
+    expect(r.json!.uitkomsten[1].melding).toMatch(/Test- of QA-preek/);
+    // ook de handmatige route weigert
+    await vraag("POST", `beheer/preek/${qa}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${qa}/status`, { status: "goedgekeurd" });
+    expect((await vraag("POST", `beheer/preek/${qa}/status`, { status: "gepubliceerd" })).status).toBe(409);
+    expect((await vraag("POST", `beheer/preek/${qa}/status`, { status: "ingepland", publiceer_op: nu + 99999 })).status).toBe(409);
+    // zelfs als de preek toch gepubliceerd in de database staat (bijvoorbeeld van vóór de markering): niet in de navigatie
+    await env.GDB.prepare("UPDATE gm_preek SET status = 'gepubliceerd', gepubliceerd_inhoud = inhoud, gepubliceerd_op = ?1 WHERE id = ?2").bind(nu, qa).run();
+    expect(dagen((await vraag("GET", "start")).json!)).toEqual(["2026-11-29-ochtend"]);
+    cookie = "";
+    expect(dagen((await vraag("GET", "start")).json!)).toEqual(["2026-11-29-ochtend"]);
+    expect((await vraag("GET", "preek/2026-11-29-middag")).status).toBe(404);
+  });
+
+  it("markering weghalen maakt de preek weer gewoon; een gepubliceerde preek markeren vraagt bevestiging", async () => {
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    const id = await maakPreek("Psalm 23", basis("Herder"));
+    expect((await vraag("POST", "beheer/week/publiceer", { ids: [id] })).json!.ok).toBe(true);
+    const zonder = await vraag("POST", `beheer/preek/${id}/test`, { aan: true });
+    expect(zonder.status).toBe(409);
+    expect(dagen((await vraag("GET", "start")).json!)).toEqual(["2026-11-29-ochtend"]);
+    expect((await vraag("POST", `beheer/preek/${id}/test`, { aan: true, bevestig: true })).status).toBe(200);
+    expect(dagen((await vraag("GET", "start")).json!)).toEqual([]);
+    expect((await vraag("POST", `beheer/preek/${id}/test`, { aan: false })).status).toBe(200);
+    expect(dagen((await vraag("GET", "start")).json!)).toEqual(["2026-11-29-ochtend"]);
+    expect((await vraag("GET", `beheer/preek/${id}`)).json!.preek.test).toBe(false);
+  });
+});
+
+describe("gecombineerde publicatie: atomair en herstel bij een fout", () => {
+  const stand = async (id: number) => await env.GDB.prepare("SELECT status, versie, gepubliceerd_inhoud AS gi, (SELECT COUNT(*) FROM gm_preek_versie WHERE preek_id = ?1) AS n FROM gm_preek WHERE id = ?1").bind(id).first<{ status: string; versie: number; gi: string | null; n: number }>();
+
+  it("mislukt het wegschrijven, dan is er niets gewijzigd (alles of niets) en lukt een nieuwe poging", async () => {
+    const a = await maakPreek("Een", basis("Eén"), "2026-11-29", "ochtend");
+    const b = await maakPreek("Twee", basis("Twee"), "2026-11-29", "middag");
+    const voorA = await stand(a), voorB = await stand(b);
+    const echt = env.GDB.batch.bind(env.GDB);
+    (env.GDB as any).batch = async () => { throw new Error("D1 onbereikbaar"); };
+    const r = await vraag("POST", "beheer/week/publiceer", { ids: [a, b] });
+    expect(r.json!.uitkomsten.map((u: any) => [u.ok, u.melding])).toEqual([[false, expect.stringMatching(/niets gewijzigd/)], [false, expect.stringMatching(/niets gewijzigd/)]]);
+    expect(await stand(a)).toEqual(voorA);
+    expect(await stand(b)).toEqual(voorB);
+    (env.GDB as any).batch = echt;
+    const nogmaals = await vraag("POST", "beheer/week/publiceer", { ids: [a, b] });
+    expect(nogmaals.json!.ok).toBe(true);
+    expect((await stand(a))!.status).toBe("gepubliceerd");
+  });
+
+  it("een wijziging in een transactie die halverwege faalt laat ook de eerder gepubliceerde versie ongemoeid", async () => {
+    const id = await maakPreek("Een", basis("Eén"));
+    await vraag("POST", "beheer/week/publiceer", { ids: [id] });
+    await vraag("PUT", `beheer/preek/${id}`, { inhoud: basis("Twee") });
+    const voor = await stand(id);
+    const echt = env.GDB.batch.bind(env.GDB);
+    // de laatste versieregel faalt: de hele transactie (ook de publicatie zelf) wordt teruggedraaid
+    (env.GDB as any).batch = async (stmts: any[]) => { stmts[stmts.length - 1] = env.GDB.prepare("INSERT INTO gm_preek_versie (preek_id, versie, status, inhoud) VALUES (-1, 1, 'x', 'x')"); return echt(stmts); };
+    const r = await vraag("POST", "beheer/week/publiceer", { ids: [id] });
+    expect(r.json!.uitkomsten[0].ok).toBe(false);
+    expect(await stand(id)).toEqual(voor);
+    expect(JSON.parse(voor!.gi!).thema).toBe("Eén");
+  });
+
+  it("een preek die tussen beoordeling en wegschrijven is bewerkt wordt niet gepubliceerd; de andere wel", async () => {
+    const a = await maakPreek("Een", basis("Eén"), "2026-11-29", "ochtend");
+    const b = await maakPreek("Twee", basis("Twee"), "2026-11-29", "middag");
+    const echt = env.GDB.batch.bind(env.GDB);
+    (env.GDB as any).batch = async (stmts: any[]) => { await env.GDB.prepare("UPDATE gm_preek SET versie = versie + 1, gewijzigd = gewijzigd + 1 WHERE id = ?1").bind(a).run(); return echt(stmts); };
+    const r = await vraag("POST", "beheer/week/publiceer", { ids: [a, b] });
+    (env.GDB as any).batch = echt;
+    expect(r.json!.uitkomsten.map((u: any) => u.ok)).toEqual([false, true]);
+    expect(r.json!.uitkomsten[0].melding).toMatch(/tussendoor aangepast/);
+    expect((await stand(a))!.status).not.toBe("gepubliceerd");
+    expect((await stand(a))!.gi).toBeNull();
+    expect((await stand(b))!.status).toBe("gepubliceerd");
+    // geen losse versieregels van de afgebroken preek
+    expect((await env.GDB.prepare("SELECT COUNT(*) AS n FROM gm_preek_versie WHERE preek_id = ?1 AND notitie LIKE '%weekoverzicht%'").bind(a).first<{ n: number }>())!.n).toBe(0);
+  });
+});
+
 describe("weekoverzicht: beheer in één handeling", () => {
   it("nieuwe preek: klaar zonder handmatig afvinken; één knop keurt goed en publiceert", async () => {
     const id = await maakPreek("Psalm 23", basis("Herder"));
