@@ -445,11 +445,40 @@ def testflight(app):
         print(f"  {masker(ua.get('username'))}: {','.join(ua.get('roles') or [])} alle_apps={ua.get('allAppsVisible')}")
 
 
+def tester_toevoegen(app):
+    """Zet de beheerders van het team (accounthouder/admin) als interne testers in de groep ‘Bijbelreis intern’."""
+    app = app["id"]
+    kop("TestFlight: interne testers toevoegen aan ‘Bijbelreis intern’")
+    grp = eerst(f"/v1/apps/{app}/betaGroups?" + urllib.parse.urlencode({"filter[name]": "Bijbelreis intern"}))
+    if not grp:
+        sys.exit("::error::Groep ‘Bijbelreis intern’ niet gevonden.")
+    st, u = api("/v1/users?limit=50&fields[users]=roles,username,firstName,lastName")
+    for x in (u.get("data") or []):
+        ua = x["attributes"]
+        if not ({"ACCOUNT_HOLDER", "ADMIN"} & set(ua.get("roles") or [])):
+            continue
+        mail = ua.get("username")
+        st, r = api("/v1/betaTesters", "POST", {"data": {"type": "betaTesters", "attributes": {"email": mail, "firstName": ua.get("firstName") or "Bijbelreis", "lastName": ua.get("lastName") or "Beheer"},
+                    "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": grp["id"]}]}}}}, toegestaan=(409,))
+        if st in (200, 201):
+            print(f"  toegevoegd: {masker(mail)}")
+        else:
+            bestaand = eerst("/v1/betaTesters?" + urllib.parse.urlencode({"filter[email]": mail}))
+            if bestaand:
+                st2, _ = api(f"/v1/betaGroups/{grp['id']}/relationships/betaTesters", "POST", {"data": [{"type": "betaTesters", "id": bestaand["id"]}]}, toegestaan=(409,))
+                print(f"  bestond al; aan de groep gekoppeld ({masker(mail)}), HTTP {st2}")
+            else:
+                print(f"  niet gelukt voor {masker(mail)} (HTTP {st})")
+    testflight({"id": app})
+
+
 if __name__ == "__main__":
     actie = (sys.argv[1] if len(sys.argv) > 1 else "status").strip()
     app, s = status()
     if actie == "testflight":
         testflight(app)
+    if actie == "testflight-tester":
+        tester_toevoegen(app)
     if actie in ("voorbereiden", "indienen"):
         vid = voorbereiden(app, s)
         if vid and actie == "indienen":
