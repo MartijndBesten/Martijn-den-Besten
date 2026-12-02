@@ -18,7 +18,7 @@ button, select, input { font: inherit; }
 .bk-kopbalk { background: var(--nacht); color: #fff; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .bk-kopbalk a { color: #fff; }
 .bk-kopbalk .bk-terug { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; padding: 6px 0; }
-.bk-kopbalk .bk-terug svg { width: 34px; height: 28px; flex: none; }
+.bk-kopbalk .bk-terug svg { width: 27px; height: 30px; flex: none; }
 .bk-kopbalk h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
 .bk-kopbalk h1 em { font-family: var(--font-serif, Georgia, serif); font-weight: 400; color: #f0d9b5; font-size: 1.12em; }
 .bk-main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 36px; }

@@ -1,0 +1,21 @@
+/* Bijbelreis – het beeldmerk op de website. Bron: merk/merk.css; scripts/merk-bouw.mjs zet de merkkleuren en de pas van
+   de dromedaris erboven en schrijft het geheel naar public/bijbelreis/merk.css. Niet in public/ wijzigen. */
+
+/* Het beeldmerk staat op elke plek in twee versies in de pagina: volledig (met de dromedaris) en alleen de ster.
+   Onder de 48 pixels is de dromedaris niet te herkennen: daar toont de pagina de ster (klasse .merk-klein of een
+   mediaregel in de opmaak van de pagina zelf). */
+.merk-vol, .merk-ster { display: block; width: 100%; height: 100%; }
+.merk-ster { display: none; }
+.merk-klein .merk-vol { display: none; }
+.merk-klein .merk-ster { display: block; }
+
+/* De reisgenoot boven een tijdlijn: een dunne lijn waarover de dromedaris één keer komt aanlopen. */
+.merk-reisband { display: block; width: 100%; max-width: 360px; margin: 0 0 14px; }
+.merk-reisband svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Laden: het beeldmerk waarin de dromedaris door de ster loopt. Verschijnt pas na een korte wachttijd, zodat het bij
+   een snelle verbinding niet opflitst. */
+.merk-laden { display: grid; justify-items: center; gap: 14px; padding: 64px 0; text-align: center; animation: merk-laden-op 0.4s ease-out 0.35s both; }
+.merk-laden svg { width: 84px; height: auto; }
+@keyframes merk-laden-op { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .merk-laden { animation: none; } }

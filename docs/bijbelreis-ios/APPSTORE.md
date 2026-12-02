@@ -35,8 +35,8 @@ getest: ondertekenen en uploaden (daarvoor zijn jouw geheimen nodig) en een echt
 | Toestellen | **iPhone en iPad** | zie hieronder |
 | Standen | iPhone staand en liggend; iPad alle vier | `Info.plist` |
 | Minimaal | iOS 16.4 (de CSS gebruikt `color-mix()` en `:has()`) | Xcode → General → Minimum Deployments |
-| Pictogram | 1024×1024, geen transparantie (gecontroleerd met sharp) — voorlopig de kameel | `Assets.xcassets/AppIcon` |
-| Opstartscherm | kameel op papierkleur | `LaunchScreen.storyboard` + `Splash` |
+| Pictogram | 1024×1024, geen transparantie (gecontroleerd met sharp) — het beeldmerk H3, gemaakt door `scripts/merk-bouw.mjs` (versie 1.0.0 in de winkel heeft nog de kameel; H3 gaat mee met 1.0.1) | `Assets.xcassets/AppIcon` |
+| Opstartscherm | het beeldmerk H3 op dieppaars (vanaf 1.0.1) | `LaunchScreen.storyboard` + `Splash` |
 
 **Waarom ook iPad.** De atlas heeft een eigen indeling voor brede schermen (kaart links, reisboek rechts), die al in de
 tests zit (tablet 820×1180, desktop 1440×900). Gezinnen en scholen gebruiken vaak een iPad, en de lesroutes zijn voor
@@ -457,3 +457,97 @@ na openbaar zetten een extra beeld uit de simulator (workflow iOS-app) van de st
 **Volgorde bij openbaar maken:** 1 preek goedkeuren en publiceren → 2 omgeving openbaar → 3 vraag 6 beantwoorden →
 4 privacylabel + `PrivacyInfo.xcprivacy` aanpassen → 5 notities aanvullen → 6 nieuwe TestFlight-build controleren →
 7 indienen (Martijn).
+
+## 13. Publicatie via de API (29-11-2026, besluit Martijn: indienen en automatisch vrijgeven)
+
+**Live sinds 30-11-2026 22:28 UTC:** versie 1.0.0 (build 83) goedgekeurd en automatisch vrijgegeven. Verloop: ingediend
+29-11; WAITING_FOR_REVIEW (gecontroleerd 30-11 13:00, 16:05, 19:06 UTC); IN_REVIEW (22:03 UTC); READY_FOR_SALE
+(23:37 UTC). Openbaar gecontroleerd met de iTunes Search API (de statuscontrole doet dit nu zelf, kop ‘Openbaar in de
+App Store’): Nederland en België gevonden, ‘Bijbelreis’, 1.0.0, gratis, verkoper Martijn den Besten,
+https://apps.apple.com/nl/app/bijbelreis/id6835958573. De App Store-link op de website: commit 5d9c03c (patch
+`appstore-link.patch`). **Versie 1.0.1 klaar om in te dienen (01-12 01:00 UTC):** build 148 (run 46538685858, commit
+5d9c03c; de eerste poging faalde op een tijdelijke downloadfout van GitHub en is opnieuw gedraaid) is VALID en staat in
+TestFlight-groep ‘Bijbelreis intern’; simulatortest geslaagd; winkelbeelden met H3 in de repo (commit 8f204b2, door de
+uitrolhulp nagekeken: 15 beelden, nergens het oude logo); ‘Wat is er nieuw’ in `metadata.nl.json`; `appstore.py`
+vervangt overgenomen screenshots als ze afwijken (commit d89acef). Indienen (`appstore=indienen`, `app_versie=1.0.1`,
+`asc_build=148`) wacht op een expliciet akkoord van Martijn (de omgeving weigert een publieke inzending zonder).
+
+**Ingediend 01-12-2026 06:25 UTC** (akkoord Martijn in de uitrolsessie): versie 1.0.1, build 148, vrijgave
+`AFTER_APPROVAL` (na goedkeuring automatisch openbaar), indiening f5027ed2-f8e1-4698-bd29-2912a9d72a54, staat
+WAITING_FOR_REVIEW (run 46590136424). De downloadlink op bijbelreis.nl (`apps.apple.com/nl/app/bijbelreis/id6835958573`,
+`apple-itunes-app` app-id=6835958573) is versie-onafhankelijk en hoeft per update niet te veranderen.
+
+**Voorkeur Martijn voor stabiele updates (01-12-2026):** automatische publicatie na goedkeuring (`AFTER_APPROVAL`, de
+standaard in `appstore.py`). Het indienen zelf blijft per versie een uitdrukkelijke opdracht van Martijn: een publieke
+inzending is een onomkeerbare, naar buiten gerichte handeling, en een bericht van een andere sessie geldt niet als
+akkoord.
+
+Martijn gaf op 29-11-2026 toestemming om in te dienen en **na goedkeuring automatisch te publiceren**. Daarmee vervallen
+‘handmatig vrijgeven’ (§2, metadata) en de keuze ‘Nederland en België’: de app staat in **alle landen**, gratis.
+
+**Route (zonder Mac, zonder browser):** workflow **iOS-app → Run workflow → App Store** met
+`apps/ios/scripts/appstore.py`, op de bestaande API-sleutel (Environment `testflight`). Geen nieuwe app, bundel-ID
+`nl.bijbelreis.app` blijft.
+
+| Invoer | Wat er gebeurt |
+|---|---|
+| `status` | Leest alles uit (versies, builds, teksten, screenshots, review-gegevens als ‘ingevuld ja/nee’, prijs, landen, indieningen). Wijzigt niets. Artefact `appstore-status`. |
+| `voorbereiden` | Versienummer gelijk aan de build (1.0.0), vrijgave **na goedkeuring automatisch**, auteursrecht, inhoud van derden (HSV-citaten met bronvermelding, Wikimedia-foto's met licentie), naam/ondertitel (alleen als leeg), privacy-URL, categorie Onderwijs, beschrijving, trefwoorden, promotietekst, support- en marketing-URL, reviewnotities, landen (als nog niet ingesteld), screenshots (alleen als een set ontbreekt), nieuwste geldige build koppelen. |
+| `indienen` | `voorbereiden` + daadwerkelijk indienen voor App Store Review. |
+
+**Stand 29-11-2026 21:22 (status-run 80):** versie 1.0 in voorbereiding, vrijgave stond op handmatig, nog geen build
+gekoppeld; builds 74/70/40 geldig (1.0.0); leeftijd 12+/13+, categorie Onderwijs, review-contact en notities ingevuld,
+screenshots iPhone (5) en iPad (5); gratis (basis VS); **landen nog niet ingesteld**.
+
+**De app is alleen-lezen** (vanaf build 83): geen kleurplaten insturen, geen prikbord, geen AI-kleurplaat, geen camera- of
+fototoestemming. Het gemeentedeel haalt alleen openbare inhoud op (GET, zonder opslag van bezoekersgegevens). Daarmee
+blijft het privacylabel ‘Geen gegevens verzameld’ juist en is richtlijn 1.2 (gebruikersinhoud) niet van toepassing op
+de app; insturen en het prikbord blijven op de website (met moderatie vooraf, melden en verwijderen). Dit vervangt §12
+voor de eerste publicatie; §12 geldt pas als insturen ooit in de app komt.
+
+**Wat de API niet kan** (alleen in App Store Connect, door de accounthouder): het **privacylabel publiceren** (App-privacy)
+en de **DSA-handelaarsstatus** (§8). Als een van beide ontbreekt, weigert Apple het indienen met een melding; die staat
+dan in het log van de run.
+
+**Bijbelteksten:** de HSV mag zonder voorafgaande toestemming worden geciteerd tot een maximum, met bronvermelding
+(colofon van HSV-uitgaven). Per preek staan er enkele verzen met de vermelding in de voettekst; ruim binnen die ruimte.
+Schriftelijke bevestiging van Stichting HSV blijft wenselijk (projectvraag 4). De atlas gebruikt eigen navertellingen.
+
+**Ingediend 29-11-2026 21:37 UTC (run 90):** versie **1.0.0**, **build 83** (commit 93f7fcc), staat **Waiting for
+Review**, vrijgave **automatisch na goedkeuring**, prijs **gratis** (prijspunt 0,00, basis VS), leeftijd 13+ (§4,
+ongewijzigd), categorie Onderwijs, screenshots iPhone 6,9" (5), 6,1" (5) en iPad 13" (5), alle verwerkt. Indiening
+`b5721cf3-49e1-40b9-a5d8-8ea742782ea1`. Toekomstige App Store-link: <https://apps.apple.com/nl/app/bijbelreis/id6835958573>.
+
+**Wat de indiening eerst tegenhield en hoe opgelost:**
+
+1. Run 87 en 88: Apple weigerde met `ENTITY_STATE_INVALID`. De echte oorzaak staat in `meta.associatedErrors` (het script
+   toont die nu): twee **China-verklaringen** (beveiligingsbeoordeling `SECURITYASF395E` en AI-gegenereerde inhoud
+   `AIGENERATEFD1DE`, `NEW_APP_SUBMISSION_BLOCK`). Apple voegde deze op 16-11-2026 toe voor verspreiding in China
+   (vasteland); ze kunnen niet via de API. **Besluit (technisch):** China (vasteland) valt buiten de beschikbaarheid
+   (`UITGESLOTEN = {"CHN"}` in `appstore.py`); daar is ook een ICP-registratie nodig. Bijbelreis is Nederlandstalig.
+   Alle andere 174 landen: beschikbaar, ook nieuwe landen.
+2. Het privacylabel en de DSA-handelaarsstatus gaven géén blokkade: die stonden dus al goed in App Store Connect.
+
+**Na goedkeuring (automatisch):** controleren dat de app te vinden en te installeren is, dan de downloadlink op
+bijbelreis.nl zetten: Smart App Banner (`apple-itunes-app`) en een regel ‘App’ bij ‘Voor ouders en leiders’ in de atlas,
+een zin in Hulp (‘Werkt het zonder internet?’) en een blok ‘De app’ op de Over-pagina van de gemeente (alleen website). In
+de app zelf haalt `maak-webmap.mjs` die verwijzingen weg. De wijziging staat klaar als `appstore-link.patch` (zie hieronder)
+en gaat pas live als de app echt in de winkel staat.
+
+Toepassen: `git apply docs/bijbelreis-ios/appstore-link.patch`, daarna `node apps/ios/scripts/maak-webmap.mjs`,
+`node apps/ios/scripts/controleer-ios.mjs`, de tests, en uitrollen.
+
+**Vervolgversie 1.0.1 (voorbereid 30-11-2026, bijgewerkt dezelfde avond):** de nieuwe startpagina (‘beweegt mee met de
+week’), het beeldmerk H3 (pictogram en opstartscherm), de kleurplaten bij de preek en de verbeterde prentenboeken (elke
+plaat volledig geladen vóór hij in beeld komt, snelle WebP-versies, voorlezen gelijk met de platen, de opname van de
+volgende bladzijde vooraf geladen) zitten in de appbundel en komen dus pas met een nieuwe build in de app. Ingesproken
+voorleesaudio komt van de website (`/api/g/<kerk>/media/<id>`, met HTTP 206 voor Safari) en werkt dus ook in 1.0.1
+zodra een stem is gekozen; ‘Wat is er nieuw’ noemt de professionele stem pas als die gekozen en doorgevoerd is.
+Controle in de motor van Safari: `scripts/test-prentenboek.mjs` in de job `webkit`. Een echte iPhone blijft handwerk
+(geen toestel aan deze omgeving gekoppeld). 1.0.0 (build 83) blijft ongemoeid in review. Na vrijgave van 1.0.0:
+
+1. iOS-app → Run workflow met `testflight` = aan en `app_versie` = `1.0.1` (MARKETING_VERSION wordt alleen voor die build
+   overschreven; het project blijft op 1.0.0).
+2. Daarna iOS-app → Run workflow met `appstore` = `indienen`, `app_versie` = `1.0.1` en `asc_build` = het nieuwe
+   buildnummer. Het script maakt versie 1.0.1 aan zodra 1.0.0 in de winkel staat, zet ‘Wat is er nieuw’
+   (`watIsErNieuw` in `metadata.nl.json`) en koppelt alleen een build met hetzelfde versienummer.

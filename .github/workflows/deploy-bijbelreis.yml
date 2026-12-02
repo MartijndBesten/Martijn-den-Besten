@@ -1,0 +1,73 @@
+name: Uitrol bijbelreis.nl
+
+# Handmatig starten (Actions → Uitrol bijbelreis.nl → Run workflow, branch main). Gebruikt het bestaande geheim
+# CLOUDFLARE_API_TOKEN en de bestaande omgeving ‘production’. Volgorde: herstelpunt vastleggen → alleen-lezen controle op een
+# kopie van de echte gemeentedatabase → uitrol → livecontrole als bezoeker → bij een afwijking automatisch terugdraaien.
+# De logboeken van deze repository zijn openbaar: de controles schrijven alleen id's, slugs en categorieën, geen titels of inhoud.
+on:
+  workflow_dispatch:
+    inputs:
+      test_slugs:
+        description: "Diensten (slugs, komma-gescheiden) die na de uitrol bewust uit de bezoekersnavigatie verdwijnen (test/QA)"
+        required: false
+        default: ""
+
+concurrency:
+  group: productie
+  cancel-in-progress: false
+
+jobs:
+  uitrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: c5472db2163a42a463916a6a525d8353
+    steps:
+      - name: Token aanwezig?
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::Secret CLOUDFLARE_API_TOKEN ontbreekt (zie docs/DEPLOYMENT.md). Niets uitgerold."; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Herstelpunt vastleggen (Worker-versie en D1 Time Travel)
+        id: herstel
+        run: |
+          npx wrangler whoami
+          npx wrangler deployments list -c wrangler.bijbelreis.jsonc --json > deployments.json
+          VORIGE=$(node -e 'const d=JSON.parse(require("fs").readFileSync("deployments.json","utf8"));const l=Array.isArray(d)?d:d.deployments||[];const x=l[l.length-1]||l[0];console.log((x.versions&&x.versions[0]&&x.versions[0].version_id)||x.id||"")')
+          echo "vorige=$VORIGE" >> "$GITHUB_OUTPUT"
+          BOOKMARK=$(npx wrangler d1 time-travel info bijbelreis-gemeente -c wrangler.bijbelreis.jsonc 2>&1 | grep -o '0000[0-9a-f-]*' | head -1 || true)
+          { echo "### Herstelpunt"; echo "- Worker-versie vóór uitrol: \`$VORIGE\`"; echo "- D1 Time Travel-bladwijzer (bijbelreis-gemeente): \`$BOOKMARK\`"; echo "- Terugdraaien: \`npx wrangler rollback $VORIGE -c wrangler.bijbelreis.jsonc\`"; } >> "$GITHUB_STEP_SUMMARY"
+          test -n "$VORIGE"
+      - name: Basislijn van de live site (bezoeker)
+        run: node scripts/bijbelreis-livecontrole.mjs voor > voor.json && cat voor.json | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log("live diensten:", j.preken.map(p=>p.slug).join(", ")||"(leeg)")'
+      - name: Alleen-lezen controle op een kopie van de echte database
+        run: |
+          npx wrangler d1 export bijbelreis-gemeente --remote --output "$RUNNER_TEMP/gemeente.sql" -c wrangler.bijbelreis.jsonc
+          PROD_DB_SQL="$RUNNER_TEMP/gemeente.sql" npx vitest run tests/prod-controle.test.ts --reporter=verbose 2>&1 | tee prod-controle.log
+          grep -E "^(#|—)" prod-controle.log >> "$GITHUB_STEP_SUMMARY" || true
+          rm -f "$RUNNER_TEMP/gemeente.sql"
+      - name: Typecheck, tests en build
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+          node scripts/embed-assets.mjs
+          npx tsc -p worker/tsconfig.embedded.json --noEmit
+      - name: Uitrollen (geen schemawijzigingen; bestaande Worker-secrets blijven behouden)
+        run: npx wrangler deploy -c wrangler.bijbelreis.jsonc
+      - name: Livecontrole als bezoeker
+        id: live
+        env:
+          LIVE_TEST_SLUGS: ${{ inputs.test_slugs }}
+        run: |
+          sleep 20
+          node scripts/bijbelreis-livecontrole.mjs na voor.json
+      - name: Automatisch terugdraaien bij een afwijking
+        if: failure() && steps.live.outcome == 'failure'
+        run: |
+          npx wrangler rollback "${{ steps.herstel.outputs.vorige }}" -c wrangler.bijbelreis.jsonc --message "Automatisch terug: livecontrole mislukt" -y
+          echo "::error::Livecontrole mislukt; teruggedraaid naar ${{ steps.herstel.outputs.vorige }}."

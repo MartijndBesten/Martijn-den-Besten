@@ -23,8 +23,9 @@
   // Workers AI voor de gemeenteomgeving (transcriptie, uitwerking, kleurplaat). Hard dagbudget in worker/gemeente/ai.ts,
   // binnen de 10.000 gratis neurons per dag van het account.
   "ai": { "binding": "AI" },
-  // Dagelijks opruimen van verlopen inzendingen en sessies (worker/gemeente/api.ts → ruimGemeenteOp).
-  "triggers": { "crons": ["23 2 * * *"] },
+  // Dagelijks opruimen van verlopen inzendingen en sessies (worker/gemeente/api.ts → ruimGemeenteOp) en elke twee
+  // minuten de automatische preekverwerking (worker/gemeente/verwerking.ts; doet niets als er niets te doen is).
+  "triggers": { "crons": ["23 2 * * *", "*/2 * * * *"] },
   // Elke aanvraag van een bezoeker (POST /api/aanvraag) gaat ook als e-mail naar de maker. Dit vraagt Email Routing op
   // de zone bijbelreis.nl en info@denckh.nl als geverifieerd bestemmingsadres (docs/bijbelreis-aanvraag/README.md §6).
   "send_email": [{ "name": "MAIL", "destination_address": "info@denckh.nl" }],

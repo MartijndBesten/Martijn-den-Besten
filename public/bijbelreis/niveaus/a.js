@@ -405,7 +405,7 @@ BR.niveaus.voegToe("a", {
       { t: "Jakob krijgt nog meer zonen, en een dochter: Dina.", stap: "genesis:jakob:3" },
       { t: "Als laatste denkt God ook aan Rachel. Zij krijgt een zoon: Jozef.", stap: "genesis:jakob:3" },
     ],
-    samen: "Weggelaten: Rachel en Lea gaven ook hun slavinnen Bilha en Zilpa aan Jakob, en ook zij kregen zonen (Genesis 30:3–13). De Bijbel vertelt eerlijk over de jaloezie tussen de zussen (30:1, 15). Dat Jakob meer vrouwen had, vertelt de Bijbel zoals het ging. Wijs Haran aan op de kaart: daar woont Laban. Vraag samen: wie gaf Rachel toch een zoon (30:22–24)?",
+    samen: "Weggelaten: Rachel en Lea gaven ook hun slavinnen Bilha en Zilpa aan Jakob, en ook zij kregen zonen (Genesis 30:3–13). De Bijbel vertelt eerlijk over de jaloezie tussen de zussen (30:1, 15). Dat Jakob meer vrouwen had, vertelt de Bijbel zoals het ging. Wijs Haran aan op de kaart: daar woont Laban. Vraag samen: wat had God in Bethel aan Jakob beloofd (28:15)? En doet God wat Hij belooft? Wie gaf Rachel toch een zoon (30:22–24)?",
     vragen: [
       { q: "Jakob praat bij een put met herders. Wie komt er met de schapen?", a: ["Rachel", "Lea"], why: "Genesis 29:9" },
       { q: "Hoe lang werkt Jakob eerst voor Rachel?", a: ["Zeven jaar", "Twee jaar"], why: "Genesis 29:20" },
@@ -4154,10 +4154,10 @@ BR.niveaus.voegToe("a", {
       { t: "Rhode hoort Petrus aan de deur. Ze is zo blij dat ze niet opendoet, maar naar binnen rent om het te vertellen." },
       { t: "Petrus blijft kloppen. Als ze opendoen, zien ze hem echt staan. Wat zijn ze verbaasd!" },
     ],
-    samen: "Aan het eind van Handelingen 12 sterft koning Herodes in Caesarea: een engel van de Heere slaat hem, ‘daarom dat hij Gode de eer niet gaf’ (Handelingen 12:23). Dat is hier weggelaten. De dood van Jakobus vertelt de Bijbel in één zin (12:2); meer hoeft u er ook niet over te zeggen. Vraag samen: wat deed de gemeente terwijl Petrus gevangen zat? (12:5, 12)",
+    samen: "Aan het eind van Handelingen 12 sterft koning Herodes in Caesarea: een engel van de Heere slaat hem, ‘daarom dat hij Gode de eer niet gaf’ (Handelingen 12:23). Dat is hier weggelaten. De dood van Jakobus vertelt de Bijbel in één zin (12:2); meer hoeft u er ook niet over te zeggen. Vraag samen: wat deed de gemeente terwijl Petrus gevangenzat? (12:5, 12)",
     vragen: [
       {
-        q: "Wat doet de gemeente als Petrus gevangen zit?",
+        q: "Wat doet de gemeente als Petrus gevangenzit?",
         a: ["Ze bidden tot God voor hem", "Ze gaan naar de koning"],
         why: "Handelingen 12:5",
       },

@@ -445,7 +445,7 @@ BR.boeken.push({
   ],
   quiz: {
     tap: [{ id: "nt_malta", q: "Tik op Malta, waar het schip strandde.", v: [[33.0, 11.5], [42.5, 36.5]] }, { id: "nt_rome", q: "Tik op Rome.", v: [[33.0, 11.5], [42.5, 36.5]] },
-      { id: "nt_caesarea", q: "Tik op Caesarea, waar Paulus twee jaar gevangen zat.", v: "kanaan" }],
+      { id: "nt_caesarea", q: "Tik op Caesarea, waar Paulus twee jaar gevangenzat.", v: "kanaan" }],
     mc: [{ q: "Wat deed Agabus met de gordel van Paulus?", a: ["Hij bond er zijn eigen handen en voeten mee", "Hij verbrandde hem", "Hij gaf hem aan Filippus"], why: "Handelingen 21:11" },
       { q: "In welke taal sprak Paulus het volk toe op de trappen?", a: ["In het Hebreeuws", "In het Latijn", "In het Egyptisch"], why: "Handelingen 21:40" },
       { q: "Wie hoorde van het plan om Paulus te doden?", a: ["De zoon van Paulus’ zus", "De hogepriester", "Felix"], why: "Handelingen 23:16" },

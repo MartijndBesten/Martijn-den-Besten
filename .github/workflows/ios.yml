@@ -34,6 +34,19 @@ on:
         description: "Alleen een bestaande build (buildnummer) in TestFlight-groep ‘Bijbelreis intern’ zetten; niets bouwen of uploaden"
         type: string
         default: ""
+      appstore:
+        description: "App Store (apps/ios/scripts/appstore.py): status lezen, TestFlight-groepen en testers lezen, productpagina voorbereiden of indienen voor review"
+        type: choice
+        options: [geen, status, voorbereiden, indienen, testflight, testflight-tester]
+        default: geen
+      asc_build:
+        description: "App Store: dit buildnummer koppelen (leeg = nieuwste geldige build)"
+        type: string
+        default: ""
+      app_versie:
+        description: "Versienummer voor TestFlight-build en App Store (leeg = 1.0.0 uit het project), bijv. 1.0.1"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -54,9 +67,11 @@ jobs:
   bouw:
     name: Bouwen en testen in de simulator (macOS)
     # Niet bij een run die alleen een bestaande build in de TestFlight-groep zet.
-    if: inputs.groep_build == ''
+    if: inputs.groep_build == '' && (github.event_name != 'workflow_dispatch' || inputs.appstore == 'geen' || inputs.testflight)
     runs-on: macos-26
     timeout-minutes: 75
+    permissions:
+      contents: write # alleen voor de branch met simulatorbeelden (laatste stap)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: inputs.groep_build == ''
@@ -143,11 +158,23 @@ jobs:
           path: ${{ runner.temp }}/simulator
           if-no-files-found: ignore
           retention-days: 30
+      # De beelden uit de echte iOS-weergave ook als branch (alleen beelden, geen code): zo zijn ze te bekijken en over te
+      # nemen in apps/ios/store/screenshots zonder een artefact te downloaden. Elke run overschrijft zijn eigen branch.
+      - name: Simulatorbeelden naar branch ios-beelden/run-<nummer>
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/simulator" 2>/dev/null || { echo "geen beelden"; exit 0; }
+          git init -q -b beelden
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Simulatorbeelden van run ${GITHUB_RUN_ID} (${GITHUB_SHA})" || { echo "niets te bewaren"; exit 0; }
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "beelden:refs/heads/ios-beelden/run-${GITHUB_RUN_ID}"
 
   webkit:
     # WebKit van Playwright met iPhone-maat: dichter bij WKWebView dan Chromium, en snel op Linux.
     name: Webmap in Playwright-WebKit (iPhone-maat)
-    if: inputs.groep_build == ''
+    if: inputs.groep_build == '' && (github.event_name != 'workflow_dispatch' || inputs.appstore == 'geen' || inputs.testflight)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -172,6 +199,11 @@ jobs:
         run: |
           npm run webmap
           BROWSER=webkit node scripts/test-webmap.mjs 8906 "$RUNNER_TEMP/webkit"
+      # Het prentenboek op de echte website in de motor van Safari: platen volledig geladen vóór ze in beeld komen,
+      # bladeren, Voorlezen, en audio in delen (206). Hangt af van bijbelreis.nl; zie scripts/test-prentenboek.mjs.
+      - name: Prentenboek op bijbelreis.nl in WebKit
+        working-directory: apps/ios
+        run: BROWSER=webkit node scripts/test-prentenboek.mjs "$RUNNER_TEMP/webkit"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -306,7 +338,10 @@ jobs:
             -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Bijbelreis.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILDNUMMER"
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILDNUMMER" \
+            ${APP_VERSIE:+MARKETING_VERSION="$APP_VERSIE"}
+        env:
+          APP_VERSIE: ${{ inputs.app_versie }}
 
       - name: Exporteren en uploaden naar App Store Connect
         if: inputs.groep_build == ''
@@ -389,3 +424,35 @@ jobs:
       - name: Sleutel verwijderen
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/venv"
+
+  appstore:
+    # App Store-productpagina en indienen via de App Store Connect API. Alleen met de hand (Run workflow → ‘App Store’).
+    # Bouwt niets: koppelt een build die al in App Store Connect staat. Uitleg: docs/bijbelreis-ios/APPSTORE.md §13.
+    name: App Store (${{ inputs.appstore }})
+    if: github.event_name == 'workflow_dispatch' && inputs.appstore != 'geen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: testflight
+    concurrency:
+      group: appstore
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: App Store Connect (${{ inputs.appstore }})
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          ASC_BUILD: ${{ inputs.asc_build }}
+          ASC_VERSIE: ${{ inputs.app_versie }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" apps/ios/scripts/appstore.py "${{ inputs.appstore }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: appstore-status
+          path: appstore-status.json
+          if-no-files-found: ignore
+

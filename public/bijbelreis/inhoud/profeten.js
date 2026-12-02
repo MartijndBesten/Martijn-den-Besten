@@ -88,7 +88,7 @@ BR.boeken.push({
     fact: "Gedalja was een kleinzoon van Safan, de schrijver die het wetboek aan koning Josia voorlas (2 Koningen 22:10). Zijn vader Ahikam had Jeremia eerder beschermd tegen mensen die hem wilden doden (Jeremia 26:24).", fs: "b" },
   { ref: "Jeremia 39:15–18", t: "Een belofte voor Ebed-Melech", stamp: "Belofte", at: ["salem"], zoom: 9,
     who: [["Ebed-Melech", "de Moorman"], ["Jeremia"]],
-    txt: "Toen Jeremia nog gevangen zat, gaf de HEERE hem een boodschap voor Ebed-Melech, de Moorman. Ebed-Melech had Jeremia eerder uit de put gehaald. God zegt: ‘Zie, Ik zal Mijn woorden brengen over deze stad, ten kwade en niet ten goede.’ Maar Ebed-Melech zal niet in de handen vallen van de mannen voor wie hij bang is. ‘Want Ik zal u zekerlijk bevrijden, en gij zult door het zwaard niet vallen.’ En waarom? ‘Omdat gij op Mij vertrouwd hebt, spreekt de HEERE.’",
+    txt: "Toen Jeremia nog gevangenzat, gaf de HEERE hem een boodschap voor Ebed-Melech, de Moorman. Ebed-Melech had Jeremia eerder uit de put gehaald. God zegt: ‘Zie, Ik zal Mijn woorden brengen over deze stad, ten kwade en niet ten goede.’ Maar Ebed-Melech zal niet in de handen vallen van de mannen voor wie hij bang is. ‘Want Ik zal u zekerlijk bevrijden, en gij zult door het zwaard niet vallen.’ En waarom? ‘Omdat gij op Mij vertrouwd hebt, spreekt de HEERE.’",
     fact: "‘Moorman’ betekent: iemand uit Cusj, het land ten zuiden van Egypte. Ebed-Melech was een kamerling in het paleis van de koning (Jeremia 38:7).", fs: "u" },
   { ref: "Jeremia 40:1–5", t: "In ketenen naar Rama", stamp: "Ketenen", at: ["salem", "rama"],
     r: [{ w: "grijs", p: ["salem", "rama"], recon: 1 }],

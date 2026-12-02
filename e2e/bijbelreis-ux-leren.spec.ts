@@ -8,7 +8,7 @@ zonderVoorscherm(test);
 // geschiedenis te begrijpen en te onthouden, niet alleen punten verzamelen.
 // - Speurtocht: de punten kloppen meteen na het antwoord; bij elke vraag staat uit welk verhaal (of deel) hij komt; na
 //   een antwoord ‘Lees het in je Bijbel: …’; op het eindscherm hoe de score is opgebouwd en ‘Lees nog eens na’.
-// - Paspoort: ‘Hier was je’ met de laatste stempel en een knop naar de volgende stap; per deel ingeklapt met ‘5 van 7’;
+// - Paspoort: ‘Ga verder waar je was’ met de laatste stempel en een knop naar de volgende stap; per deel ingeklapt met ‘5 van 7’;
 //   alleen het boek en deel waar je was staan open; de stempels komen er bij het openklappen.
 // - Wie is wie: Sara staat bij Abraham één keer (‘Getrouwd met’, ook zijn halfzuster, Genesis 20:12), niet ook bij
 //   ‘Broers en zussen’.
@@ -138,7 +138,7 @@ test("paspoort: hier was je, verder naar de volgende stap, per deel ingeklapt", 
   expect(f).toEqual([]);
 });
 
-test("paspoort zonder voortgang: geen ‘Hier was je’, toegankelijk", async ({ page }) => {
+test("paspoort zonder voortgang: geen ‘Ga verder waar je was’, toegankelijk", async ({ page }) => {
   const f = fouten(page);
   await open(page, "", "b");
   await page.getByRole("tab", { name: "Paspoort" }).click();

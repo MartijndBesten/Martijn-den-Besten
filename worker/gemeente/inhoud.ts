@@ -3,6 +3,8 @@
 // vallen weg, teksten worden begrensd, activiteiten worden technisch gecontroleerd. De voorkant zet alles als tekst
 // (textContent), nooit als HTML.
 
+import { bijbelsTafereel } from "./prent";
+
 export const BIJBELBOEKEN = [
   "Genesis", "Exodus", "Leviticus", "Numeri", "Deuteronomium", "Jozua", "Richteren", "Ruth", "1 Samuël", "2 Samuël",
   "1 Koningen", "2 Koningen", "1 Kronieken", "2 Kronieken", "Ezra", "Nehemia", "Esther", "Job", "Psalm", "Psalmen",
@@ -18,7 +20,7 @@ export const geldigeVerwijzing = (ref: string) => BOEK_RE.test(ref.trim());
 
 export type Activiteit =
   | { type: "woordzoeker"; titel: string; woorden: string[]; grootte?: number }
-  | { type: "memory"; titel: string; paren: [string, string][] }
+  | { type: "memory"; titel: string; paren: [string, string][]; plaatjes?: boolean }
   | { type: "quiz"; titel: string; vragen: { vraag: string; opties: string[]; goed: number; uitleg: string; ref: string }[] }
   | { type: "volgorde"; titel: string; items: string[]; uitleg: string }
   | { type: "aanvullen"; titel: string; ref: string; tekst: string; extra: string[] }
@@ -36,6 +38,14 @@ const tekstRef = (v: unknown) => {
   const ref = s(o.ref, 80);
   const tekst = s(o.tekst, 700);
   return ref || tekst ? { ref, tekst, vertaling: s(o.vertaling, 10) || "HSV" } : null;
+};
+// De kerntekst mag een heel gedeelte zijn (tot 1.500 tekens) met één vers dat centraal staat (‘nadruk’).
+const kernTekst = (v: unknown) => {
+  const o = obj(v);
+  const basis = tekstRef(o);
+  if (!basis) return null;
+  const nadruk = tekstRef(o.nadruk);
+  return { ...basis, tekst: s(o.tekst, 1500), ...(nadruk ? { nadruk } : {}) };
 };
 const kopTekst = (v: unknown) => {
   const o = obj(v);
@@ -61,7 +71,8 @@ function activiteit(v: unknown, fouten: string[]): Activiteit | null {
     case "memory": {
       const paren = arr(o.paren, 10, (p) => (Array.isArray(p) && s(p[0], 60) && s(p[1], 60) ? ([s(p[0], 60), s(p[1], 60)] as [string, string]) : null));
       if (paren.length < 3) return fouten.push(`Memory ‘${titel}’: minstens drie paren.`), null;
-      return { type: "memory", titel, paren };
+      // plaatjes: elk paar is twee keer hetzelfde plaatje uit de tekenset (voor kinderen die nog niet lezen).
+      return { type: "memory", titel, paren, ...(o.plaatjes === true ? { plaatjes: true } : {}) };
     }
     case "quiz": {
       const vragen = arr(o.vragen, 12, (x) => {
@@ -122,9 +133,37 @@ function kind(v: unknown, fouten: string[]) {
   const o = obj(v);
   return {
     titel: s(o.titel, 120),
+    // Personages en stijl die op alle platen van dit verhaal gelijk blijven (voor herkenbare, consistente illustraties).
+    tekenstijl: s(o.tekenstijl, 600),
+    referentie_id: Number.isInteger(o.referentie_id) && (o.referentie_id as number) > 0 ? (o.referentie_id as number) : 0,
+    // Eén voorbeeldplaat per vast personage (naam uit de tekenstijl → beeld-id); een bladzijde krijgt alleen die van wie erop staat.
+    referenties: (() => {
+      const r: Record<string, number> = {};
+      for (const [k, v] of Object.entries(obj(o.referenties))) if (/^[\p{L}'’ -]{1,32}$/u.test(k) && Number.isInteger(v) && (v as number) > 0) r[k] = v as number;
+      return Object.keys(r).length ? r : undefined;
+    })(),
     verhaal: arr(o.verhaal, 8, (x) => {
       const p = obj(x);
-      return s(p.tekst) ? { tekst: s(p.tekst, 700), beeld: s(p.beeld, 40) } : null;
+      if (!s(p.tekst)) return null;
+      // Storyboard per bladzijde: wat er op de plaat moet staan (voor de illustratie en de controle), en de gekozen
+      // illustratie (id in gm_kleurplaat, soort 'prent'). ‘voorlees’ is de tekst voor de voorleesstem als die afwijkt
+      // van de getoonde tekst (uitspraak); nooit interface-tekst.
+      const pl = obj(p.plaat);
+      const plaat = {
+        beschrijving: s(pl.beschrijving, 600),
+        personen: s(pl.personen, 300),
+        omgeving: s(pl.omgeving, 300),
+        sfeer: s(pl.sfeer, 200),
+        verband: s(pl.verband, 300),
+        prompt: s(pl.prompt, 1200),
+        referentie: pl.referentie === true,
+        // ‘bijbel’ (tafereel uit de Bijbelse tijd: geen moderne voorwerpen) of ‘nu’; leeg = herkennen aan de woorden.
+        ...(pl.tijd === "bijbel" || pl.tijd === "nu" ? { tijd: pl.tijd as string } : {}),
+        beeld_id: Number.isInteger(pl.beeld_id) && (pl.beeld_id as number) > 0 ? (pl.beeld_id as number) : 0,
+        alt: s(pl.alt, 200),
+      };
+      const audio = Number(p.audio_id);
+      return { tekst: s(p.tekst, 700), beeld: s(p.beeld, 40), voorlees: s(p.voorlees, 900), plaat, ...(Number.isInteger(audio) && audio > 0 ? { audio_id: audio } : {}) };
     }),
     kern: s(o.kern, 300),
     onthoudtekst: tekstRef(o.onthoudtekst),
@@ -159,10 +198,12 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
       const y = obj(x);
       return s(y.ref, 80) ? { ref: s(y.ref, 80), hoofd: !!y.hoofd } : null;
     }),
-    kerntekst: tekstRef(o.kerntekst),
+    kerntekst: kernTekst(o.kerntekst),
     uitspraken: arr(o.uitspraken, 8, (x) => {
       const y = obj(x);
-      return s(y.tekst, 300) ? { tekst: s(y.tekst, 300), herkomst: y.herkomst === "predikant" ? "predikant" : "samenvatting" } : null;
+      if (!s(y.tekst, 300)) return null;
+      const t = Number(y.t);
+      return { tekst: s(y.tekst, 300), herkomst: y.herkomst === "predikant" ? "predikant" : "samenvatting", ...(Number.isFinite(t) && t >= 0 ? { t: Math.round(t) } : {}) };
     }),
     samenvatting: { kort: s(obj(o.samenvatting).kort, 2400), lang: arr(obj(o.samenvatting).lang, 10, kopTekst) },
     opbouw: arr(o.opbouw, 8, (x) => {
@@ -223,14 +264,42 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
       groepen: { kinderen: woensdagGroep(wg.kinderen), tieners: woensdagGroep(wg.tieners), volwassenen: woensdagGroep(wg.volwassenen), verdieping: woensdagGroep(wg.verdieping) },
     },
     kleurplaat: {
-      woorden: [...new Set(tekstLijst(obj(o.kleurplaat).woorden, 12, 30))],
+      woorden: [...new Set(tekstLijst(obj(o.kleurplaat).woorden, 24, 30))],
       onderschrift: s(obj(o.kleurplaat).onderschrift, 160),
       sets: arr(obj(o.kleurplaat).sets, 6, (x) => { const l = tekstLijst(x, 4, 30); return l.length ? l : null; }),
+      // Kleurplaatscènes: één samenhangend tafereel per scène uit kernwoorden van de preek (storyboard + Engelse opdracht
+      // voor het beeldmodel). ‘beeld_id’ is de in het beheer gekozen lijntekening (gm_kleurplaat, soort 'prent').
+      scenes: arr(obj(o.kleurplaat).scenes, 6, (x) => {
+        const sc = obj(x);
+        const titel = s(sc.titel, 80), prompt = s(sc.prompt, 900);
+        if (!titel && !prompt) return null;
+        const id = Number(sc.beeld_id);
+        return { titel, woorden: tekstLijst(sc.woorden, 8, 30), beschrijving: s(sc.beschrijving, 400), prompt, ...(sc.tijd === "bijbel" || sc.tijd === "nu" ? { tijd: sc.tijd as string } : {}), ...(Number.isInteger(id) && id > 0 ? { beeld_id: id } : {}) };
+      }),
     },
     tijdlijn: { punten: tekstLijst(obj(o.tijdlijn).punten, 12, 40), toelichting: s(obj(o.tijdlijn).toelichting, 600) },
+    // Controlelijst van de redactie (vaste punten in het beheer): per punt afgevinkt, bij welke versie en wanneer.
+    controle: (() => {
+      const uit: Record<string, { ok: boolean; versie: number; tijd: number }> = {};
+      for (const [k, v] of Object.entries(obj(o.controle)).slice(0, 20)) {
+        if (!/^[a-z_]{2,30}$/.test(k)) continue;
+        const x = obj(v);
+        uit[k] = { ok: x.ok === true, versie: Number.isInteger(x.versie) ? (x.versie as number) : 0, tijd: Number.isInteger(x.tijd) ? (x.tijd as number) : 0 };
+      }
+      return uit;
+    })(),
   };
   return { inhoud, fouten };
 }
+
+/** Vaste controlepunten vóór goedkeuren (kwaliteitsronde 29-11-2026). Sleutels moeten gelijk zijn aan die in beheer.js. */
+export const CONTROLEPUNTEN = ["theologie", "verwijzingen", "predikant", "herkomst", "taal", "kinderen", "ouderen", "woensdag", "prentenboek", "kleurplaat"] as const;
+
+// Engelse woorden die in Nederlandse kerkelijke tekst niet thuishoren (taalregel); losse leenwoorden als ‘quiz’ mogen.
+const ENGELS = /\b(challenge|mindset|feedback|takeaway|reminder|journaling|highlights?|awesome|stuff|nice)\b/i;
+
+// Moderne voorwerpen die in een Bijbels tafereel niet thuishoren (in het storyboard).
+const MODERN = /\b(electric\w*|light ?bulbs?|lampshades?|(?:wall )?sockets?|switch(?:es)?|cables?|clocks?|glasses|spectacles|television|phones?|cars?|bus|bicycles?|plastic|stopcontact|lamp(?:en)? met kap|klok|bril|telefoon|auto|fiets)\b/i;
 
 /** Inhoudelijke waarschuwingen voor de redactie (blokkeren niets). */
 export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""): string[] {
@@ -263,6 +332,56 @@ export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""
   const vermeden = new Set<string>();
   loopTeksten(inhoud, (t) => { for (const [re, , naam] of VERMEDEN) if (re.test(t)) vermeden.add(naam); re0(); return t; });
   if (vermeden.size) w.push("De tekst bevat een woord dat we binnen Bijbelreis bewust niet gebruiken (zie de taalregels in docs/gemeente/README.md). Kies gewone kerkelijke taal: ‘deze zondag’, ‘deze week’, ‘samen verder’.");
+  // ‘Here’ in plaats van ‘Heere’ (bijvoorbeeld na handmatig bewerken)
+  let here = 0;
+  loopNederlands(structuredClone(inhoud), (t) => { here += (t.match(/\bHere\b/g) || []).length; return t; });
+  if (here) w.push(`Er staat ${here} keer ‘Here’ in de tekst. Schrijf altijd ‘Heere’.`);
+  // Engelse woorden
+  const engels = new Set<string>();
+  // (niet in de Engelse opdrachten aan het beeldmodel)
+  const engelsIn = (x: unknown, sleutel = ""): void => {
+    if (sleutel === "prompt" || sleutel === "tekenstijl") return;
+    if (typeof x === "string") { const m = ENGELS.exec(x); if (m) engels.add(m[1].toLowerCase()); }
+    else if (Array.isArray(x)) x.forEach((y) => engelsIn(y, sleutel));
+    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) engelsIn(v, k);
+  };
+  engelsIn(inhoud);
+  if (engels.size) w.push(`Engels woord in de tekst: ${[...engels].map((x) => `‘${x}’`).join(", ")}. Gebruik een Nederlands woord.`);
+  // Prentenboek: elke bladzijde een gekozen plaat; voor 4–7 korte bladzijden (voorlezen).
+  const kinderen = (obj(obj(inhoud.groepen).kinderen)) as Record<string, { verhaal?: { tekst?: string; plaat?: { beeld_id?: number } }[] }>;
+  for (const [niveau, naam] of [["jong", "4–7"], ["oud", "8–11"]] as const) {
+    const verhaal = kinderen[niveau]?.verhaal ?? [];
+    const zonder = verhaal.map((b, n) => (b.plaat && !b.plaat.beeld_id ? n + 1 : 0)).filter(Boolean);
+    if (zonder.length) w.push(`Prentenboek ${naam}: nog geen gekozen plaat bij bladzijde ${zonder.join(", ")} (de site toont dan een eenvoudige tekening).`);
+    if (niveau === "jong") {
+      const lang = verhaal.map((b, n) => ((b.tekst ?? "").split(/\s+/).filter(Boolean).length > 45 ? n + 1 : 0)).filter(Boolean);
+      if (lang.length) w.push(`Prentenboek 4–7: bladzijde ${lang.join(", ")} heeft meer dan 45 woorden. Houd het kort om voor te lezen.`);
+    }
+  }
+  // Illustraties (besluit Martijn 01-12-2026): de plaat laat zien wat de bladzijde vertelt, en in een Bijbels tafereel staat
+  // niets moderns. Waarschuwingen op basis van het storyboard; de plaat zelf bekijkt de redactie (controlepunt prentenboek).
+  for (const [niveau, naam] of [["jong", "4–7"], ["oud", "8–11"]] as const) {
+    const verhaal = (kinderen[niveau]?.verhaal ?? []) as { tekst?: string; plaat?: Record<string, unknown> }[];
+    verhaal.forEach((b, n) => {
+      const pl = b.plaat ?? {};
+      const sb = `${pl.prompt ?? ""} ${pl.personen ?? ""} ${pl.beschrijving ?? ""}`;
+      if (!sb.trim()) return;
+      // Besluit Martijn 02-12-2026: niet iedere persoon in de verhaaltekst hoeft op de plaat te staan (een plaat toont
+      // het beeldmoment, niet elke naam); daarom geen waarschuwing meer op ontbrekende personen in het storyboard.
+      // ‘No lamps, no electric light’ is juist goed: ontkenningen tellen niet mee.
+      const modern = bijbelsTafereel(sb, pl.tijd as string | undefined) && MODERN.exec(sb.replace(/\b(no|not|without|nothing|geen|zonder|niets)\s+(?:[\w-]+\s+){0,2}?[\w-]+/gi, " "));
+      if (modern) w.push(`Prentenboek ${naam}, bladzijde ${n + 1}: Bijbels tafereel met iets moderns in het storyboard (‘${modern[1]}’). Haal het weg.`);
+    });
+  }
+  // Kleurplaatscènes zonder gekozen tekening
+  const scenes = (obj(inhoud.kleurplaat).scenes as { titel?: string; beeld_id?: number }[] | undefined) ?? [];
+  if (scenes.length && !scenes.some((x) => x.beeld_id)) w.push("Er is nog geen kleurplaat gekozen bij deze preek (Beheer → Kleurplaten bij de preek).");
+  // Volwassenen en verdieping mogen geen gelijke teksten hebben.
+  const g = obj(inhoud.groepen);
+  const tekstenVan = (x: unknown) => { const l: string[] = []; loopTeksten(x, (t) => { if (t.length >= 60) l.push(t.trim()); return t; }); return new Set(l); };
+  const vol = tekstenVan(g.volwassenen), ver = tekstenVan(g.verdieping);
+  const dubbel = [...vol].filter((t) => ver.has(t));
+  if (dubbel.length) w.push(`Volwassenen en Verdieping hebben ${dubbel.length === 1 ? "een gelijke tekst" : `${dubbel.length} gelijke teksten`} (‘${dubbel[0].slice(0, 50)}…’). Maak ze verschillend.`);
   return w;
 }
 
@@ -279,13 +398,26 @@ function loopTeksten(x: unknown, f: (t: string) => string): unknown {
   if (x && typeof x === "object") { for (const k of Object.keys(x)) (x as Record<string, unknown>)[k] = loopTeksten((x as Record<string, unknown>)[k], f); return x; }
   return x;
 }
+/** Teksten in Nederlandse velden (niet de Engelse opdrachten aan het beeldmodel). */
+function loopNederlands(x: unknown, f: (t: string) => string, sleutel = ""): unknown {
+  if (sleutel === "prompt" || sleutel === "tekenstijl") return x;
+  if (typeof x === "string") return f(x);
+  if (Array.isArray(x)) { for (let n = 0; n < x.length; n++) x[n] = loopNederlands(x[n], f, sleutel); return x; }
+  if (x && typeof x === "object") { for (const k of Object.keys(x)) (x as Record<string, unknown>)[k] = loopNederlands((x as Record<string, unknown>)[k], f, k); return x; }
+  return x;
+}
 /** Vervangt vermeden woorden in alle teksten van een (gegenereerde) uitwerking; geeft meldingen voor het beheer. */
 export function zuiverTaal(inhoud: Record<string, unknown>): string[] {
-  let aantal = 0;
+  let aantal = 0, heere = 0;
   loopTeksten(inhoud, (t) => {
     let u = t;
     for (const [re, door] of VERMEDEN) u = u.replace(re, (_m, h: string) => { aantal++; return (h === "E" ? door[0].toUpperCase() : door[0]) + door.slice(1); });
     return u;
   });
-  return aantal ? [`Taal: ${aantal} woord(en) die we binnen Bijbelreis niet gebruiken zijn vervangen door ‘stap’ of ‘stappen’. Lees die zinnen even na of ze natuurlijk lopen.`] : [];
+  // Altijd ‘Heere’, nooit ‘Here’ (besluit Martijn 30-11-2026; ook de HSV en de Statenvertaling schrijven ‘Heere’).
+  loopNederlands(inhoud, (t) => t.replace(/\bHere\b/g, () => { heere++; return "Heere"; }));
+  const uit: string[] = [];
+  if (aantal) uit.push(`Taal: ${aantal} woord(en) die we binnen Bijbelreis niet gebruiken zijn vervangen door ‘stap’ of ‘stappen’. Lees die zinnen even na of ze natuurlijk lopen.`);
+  if (heere) uit.push(`Taal: ${heere} keer ‘Here’ vervangen door ‘Heere’.`);
+  return uit;
 }

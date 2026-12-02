@@ -158,11 +158,15 @@
     a.paren.forEach(function (p, i) { kaarten.push({ paar: i, tekst: p[0] }); kaarten.push({ paar: i, tekst: p[1] }); });
     kaarten = schud(kaarten, r);
     var wrap = el("section", { klas: "act act-memory" });
-    wrap.appendChild(kop(a, "Draai twee kaarten om. Horen ze bij elkaar? Dan blijven ze liggen."));
+    wrap.appendChild(kop(a, a.plaatjes ? "Draai twee kaarten om. Zijn het dezelfde plaatjes? Dan blijven ze liggen." : "Draai twee kaarten om. Horen ze bij elkaar? Dan blijven ze liggen."));
     var grid = el("div", { klas: "mem-grid" });
     var meld = melder(), open = [], klaar = 0, beurten = 0, slot = false;
     kaarten.forEach(function (k, i) {
-      var b = el("button", { type: "button", klas: "mem-kaart", "aria-label": "Kaart " + (i + 1) + ", omgedraaid" }, [el("span", { klas: "mem-voor", tekst: k.tekst }), el("span", { klas: "mem-achter", "aria-hidden": "true" })]);
+      // Plaatjesmemory (4–7 jaar): op de kaart een tekening uit de tekenset in plaats van een woord.
+      var voor = el("span", { klas: "mem-voor" + (a.plaatjes ? " mem-plaatje" : ""), tekst: a.plaatjes ? "" : k.tekst });
+      if (a.plaatjes && GM.teken && GM.teken.kent(k.tekst)) voor.innerHTML = GM.teken.motief(GM.teken.motiefVan(k.tekst), "kleur");
+      else if (a.plaatjes) voor.textContent = k.tekst;
+      var b = el("button", { type: "button", klas: "mem-kaart", "aria-label": "Kaart " + (i + 1) + ", omgedraaid" }, [voor, el("span", { klas: "mem-achter", "aria-hidden": "true" })]);
       b.addEventListener("click", function () {
         if (slot || b.classList.contains("open") || b.classList.contains("paar")) return;
         b.classList.add("open"); b.setAttribute("aria-label", k.tekst); open.push({ b: b, k: k });
@@ -404,7 +408,24 @@
       meld.textContent = (z.label || id) + ": " + (z.uitleg || "gevonden!");
       if (Object.keys(gevonden).length === a.zoek.length) feest(wrap);
     }
-    hulp.addEventListener("click", function (e) { var g = e.target.closest && e.target.closest("[data-id]"); if (g) vind(g.getAttribute("data-id")); });
+    // Welk voorwerp bedoelt het kind? Eerst wat er precies is aangetikt; ligt daar een ander tekenelement bovenop (een
+    // vlak, of een ander voorwerp), dan het kleinste nog niet gevonden voorwerp waarvan de omtrek het tikpunt bevat (met
+    // een kleine marge voor vingers). Zonder dit reageerden kaars, sterren, maan en weg niet op een tik in het midden.
+    function bedoeld(e) {
+      var g = e.target.closest && e.target.closest("[data-id]");
+      var direct = g && namen.indexOf(g.getAttribute("data-id")) >= 0 ? g.getAttribute("data-id") : null;
+      if (direct && !gevonden[direct]) return direct;
+      var x = e.clientX, y = e.clientY, beste = null, opp = Infinity;
+      if (typeof x !== "number") return direct;
+      namen.forEach(function (id) {
+        var v = hulp.querySelector('[data-id="' + id + '"]');
+        if (!v || gevonden[id] || !v.getBoundingClientRect) return;
+        var r = v.getBoundingClientRect(), m = 8, o = r.width * r.height;
+        if (x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m && o < opp) { opp = o; beste = id; }
+      });
+      return beste || direct;
+    }
+    hulp.addEventListener("click", function (e) { var id = bedoeld(e); if (id) vind(id); });
     hulp.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute("data-id")) { e.preventDefault(); vind(e.target.getAttribute("data-id")); } });
     // De motieven heten op de plaat zoals in de tekenset; koppel het label aan het motief voor schermlezers.
     a.zoek.forEach(function (z) { var g = hulp.querySelector('[data-id="' + z.id + '"]'); if (g) g.setAttribute("aria-label", z.label || z.id); });

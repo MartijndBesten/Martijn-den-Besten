@@ -531,7 +531,7 @@ BR.geschiedenissen.push(
     ["Gij zijt die man!", "Nathan", ["Joab", "Uria"]],
     ["Ik heb gezondigd tegen den HEERE!", "David", ["Uria", "Joab"]]] },
   quiz: [{ q: "Welke stad belegerde het leger terwijl David in Jeruzalem bleef?", a: ["Rabba, de stad van de Ammonieten", "Gath, de stad van Goliath", "Jericho, de oude stad bij de Jordaan"], why: "2 Samuël 11:1" },
-    { q: "Hoe zorgde David ervoor dat Uria sneuvelde?", a: ["Hij schreef Joab dat Uria vooraan moest staan", "Hij stuurde hem alleen de woestijn in", "Hij liet hem gevangen zetten"], why: "2 Samuël 11:14–15" },
+    { q: "Hoe zorgde David ervoor dat Uria sneuvelde?", a: ["Hij schreef Joab dat Uria vooraan moest staan", "Hij stuurde hem alleen de woestijn in", "Hij liet hem gevangenzetten"], why: "2 Samuël 11:14–15" },
     { q: "Wat pakte de rijke man in het verhaal van Nathan af?", a: ["Het enige ooilam van de arme man", "Het huis van de arme man", "De akker van de arme man"], why: "2 Samuël 12:4" },
     { q: "Welke naam gaf de HEERE via Nathan aan Salomo?", a: ["Jedid-Jah", "Ikabod", "Eben-Haëzer"], why: "2 Samuël 12:25" }],
   cross: [["Psalm 51:3–4", "‘Wees mij genadig, o God! … Was mij wel van mijn ongerechtigheid.’"],

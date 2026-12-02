@@ -3,6 +3,37 @@
 **Stand:** 29 november 2026, 15:00. **Volgende actor:** Martijn (goedkeuren en openbaar zetten), daarna AI voor de volgende preek.
 Projectkennis, vragen en de (onbewerkte) bron: workbench `projects/bijbelreis-sionkerk/` (privé). Techniek: [README.md](README.md).
 
+## Stand 2 december 2026 (vereenvoudigd beheer; uitrol wacht op Cloudflare-toegang)
+
+**Code:** branch `claude/bijbelreis-1.1.0-integratie` (pull request 115: 1.1.0 + Sionkerk-stand 2-12 + `main` + vereenvoudigd
+beheer). Werkwijze: [beheer-week.md](beheer-week.md).
+
+- **Test-/QA-markering:** expliciet in `gm_waarde` (`test:<preek-id>`, geen schemawijziging); de titel (TEST, TESTPREEK, QA,
+  PROEFPREEK) blijft vangnet. Gemarkeerde preken staan nooit in de bezoekersnavigatie, worden door het weekoverzicht en de
+  handmatige statusroute nooit gepubliceerd of ingepland, en staan alleen onder ‘Test- en QA-preken’ en Geavanceerd beheer
+  (knop op de preekpagina). Een gepubliceerde preek markeren vraagt bevestiging.
+- **Atomair publiceren:** `week/publiceer` beoordeelt eerst alle preken (alleen lezen) en schrijft daarna alles weg in één
+  D1-batch (één transactie), met per preek een guard op versie en wijzigingstijd (tussentijds bewerkt = niet gepubliceerd).
+  Getest: uitval van de database (niets gewijzigd, nieuwe poging lukt), uitval halverwege (ook de eerder gepubliceerde
+  versie ongemoeid), tussentijdse bewerking (die preek niet, de andere wel).
+- **Uitrol bijbelreis.nl:** CI deployt alleen de hoofdsite; bijbelreis.nl gaat met `npm run deploy:bijbelreis`. Nieuw:
+  workflow `.github/workflows/deploy-bijbelreis.yml` (handmatig starten): herstelpunt (Worker-versie en D1 Time
+  Travel-bladwijzer), alleen-lezen controle op een kopie van de echte gemeentedatabase (`tests/prod-controle.test.ts`,
+  alleen id's en categorieën in het openbare logboek), uitrol, livecontrole als bezoeker (`scripts/bijbelreis-livecontrole.mjs`:
+  gepubliceerde diensten, titels, schrift en woensdagmoment ongewijzigd; niets nieuws zichtbaar) en automatisch terugdraaien.
+  **Nog niet gedraaid:** de bouwsessie heeft geen Cloudflare-toegang en kon de GitHub-geheimen niet inzien.
+- **TestFlight (2-12):** build 190 staat in groep ‘Bijbelreis intern’. De groep had **geen testers**; het
+  accounthouder-account is toegevoegd (staat: INVITED: de uitnodiging per e-mail accepteren in de TestFlight-app).
+  Hulpmiddelen in `apps/ios/scripts/appstore.py` en ios.yml (`appstore`: `testflight` leest alleen, `testflight-tester`
+  voegt de beheerders van het team als interne testers toe).
+- **App Store (2-12):** 1.1.0 (build 190) WAITING_FOR_REVIEW; 1.0.1 (build 148) READY_FOR_SALE en openbaar; 1.0.0 READY_FOR_SALE.
+- **Repositorymigratie:** `MartijndBesten/Bijbelreis` is aangemaakt en nu **private** (leeg). De voorbereide migratie
+  (workbench-branch `claude/bijbelreis-migration-release-fqmr0i`, `projects/bijbelreis/migratie/`) moet na het mergen van
+  pull request 115 opnieuw worden gemaakt vanaf `main` (de patch raakt bestanden die dit werk ook wijzigt); daarna de
+  geheimen (Cloudflare, App Store Connect) en omgevingen (`production`, `testflight`) in de nieuwe repository zetten.
+- **Wijzigingen aan stabiliteit:** e2e-test ‘levertoelichting’ (Strooizout) was wisselvallig (faalde ook op `main`) en wacht
+  nu tot de indeling stilstaat.
+
 ## Live
 
 | | |

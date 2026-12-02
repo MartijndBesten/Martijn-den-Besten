@@ -133,7 +133,8 @@ dus nooit herordenen, invoegen of verwijderen; alleen aan het eind toevoegen.
 
 ## De reiziger op de kaart
 
-De kameel (in het Nieuwe Testament een wandelaar) loopt bij elke stap langs de lijn van de route, door alle
+De reiziger is de dromedaris uit het beeldmerk (tekening en pas uit `merk/`, zie docs/bijbelreis-beeldmerk/README.md; in het
+Nieuwe Testament een stip). Hij loopt bij elke stap langs de lijn van de route, door alle
 tussenpunten (`reis()` in `app.js`, instellingen in `REIS`). Eerst komt de kaart tot rust, dan loopt hij; de lijn groeit
 met hem mee. De duur volgt uit de lengte van de lijn **op het scherm**, niet uit de kilometers: per route 400 ms +
 4,5 ms per pixel, minstens 0,6 s en hoogstens 5,5 s (op een lange route is dat ruim 200 pixels per seconde), met een
@@ -248,8 +249,8 @@ hoe oud je bent.
 
 ## Lichte kop (21 november 2026)
 
-Keuze van Martijn (‘licht, als app’, overal): de kop is papierkleurig met een dunne lijn eronder, de kameel staat in een
-donkerblauw tegeltje, de merknaam is **Bijbelreis** (Engels: Bible Journey) en de niveauknop is donkerblauw. Op de
+Keuze van Martijn (‘licht, als app’, overal): de kop is papierkleurig met een dunne lijn eronder, het beeldmerk staat in een
+tegeltje (sinds 30-11-2026 het beeldmerk H3 in dieppaars; daarvoor de kameel in donkerblauw), de merknaam is **Bijbelreis** (Engels: Bible Journey) en de niveauknop is donkerblauw. Op de
 computer krijgen de tabbladen hun eigen kleur in de -diep-tint (contrast op licht). `theme-color` en het manifest zijn
 `#f5f0e5`; `apple-mobile-web-app-status-bar-style` is `default` (donkere tekst). In de iOS-app is de statusbalktekst
 donker (`UIStatusBarStyleDarkContent`). Het thema Kerst houdt op de website zijn sterrenhemel in de kop; in de app is ook

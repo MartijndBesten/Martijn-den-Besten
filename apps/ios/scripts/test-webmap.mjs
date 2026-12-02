@@ -121,12 +121,51 @@ try {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, "1-start.png") });
   });
 
-  await stap("eerste start: het welkomstscherm (voorscherm) ligt over de atlas en ‘Naar de atlas’ sluit het", async () => {
-    await page.waitForSelector("#voorscherm", { state: "visible", timeout: 5000 });
-    verwacht(await page.evaluate(() => /Begin de reis/.test(document.querySelector("#voorscherm .vs-hoofd").textContent)), "geen ‘Begin de reis’ op het voorscherm");
-    await page.click("#voorscherm [data-vs-sluit]");
+  await stap("eerste start: ‘Wat lees je vandaag?’ met de vier hoofdonderdelen; geen tabs van de website", async () => {
+    await page.waitForSelector("#voorscherm.app-scherm", { state: "visible", timeout: 5000 });
+    verwacht(await page.evaluate(() => document.querySelector("#voorscherm .as-titel").textContent === "Wat lees je vandaag?"), "de startvraag ontbreekt");
+    verwacht(await page.evaluate(() => [...document.querySelectorAll(".app-nav button")].map((b) => b.textContent).join("|") === "Start|Ontdekken|Gemeente|Bewaard"), "de vier hoofdonderdelen kloppen niet");
+    verwacht(await page.evaluate(() => getComputedStyle(document.querySelector(".tabs")).display === "none"), "de tabs van de website staan nog in beeld");
+    verwacht(await page.evaluate(() => document.querySelector('.app-nav [aria-current="page"]').dataset.appTab === "start"), "Start is niet het actieve onderdeel");
+  });
+
+  await stap("zoeken op een Bijbelgedeelte: suggesties, treffers per soort, en een eerlijk antwoord als er niets is", async () => {
+    await page.fill("#asZoek", "gen");
+    await page.waitForSelector("#asSugg li");
+    verwacht(await page.evaluate(() => document.querySelector("#asSugg li span").textContent === "Genesis"), "Genesis is niet de eerste suggestie");
+    await page.fill("#asZoek", "gen 12:1-9");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".as-uitkop h3");
+    verwacht(await page.evaluate(() => document.querySelector(".as-uitkop h3").textContent === "Genesis 12:1–9"), "de verwijzing is niet netjes weergegeven");
+    verwacht(await page.evaluate(() => !!document.querySelector("#asOnder .as-item[data-v]") && !!document.querySelector("#asOnder .as-item[data-go]") && !!document.querySelector("#asOnder [data-mens]")), "verhaal, reisstap of persoon ontbreekt bij Genesis 12:1–9");
+    await page.fill("#asZoek", "Spreuken 3");
+    await page.click("[data-as-ga]");
+    await page.waitForSelector(".as-melding");
+    verwacht(await page.evaluate(() => /nog geen verhaal of reis/.test(document.querySelector(".as-melding").textContent) && !document.querySelector("#asOnder [data-v], #asOnder [data-go], #asOnder [data-mens]")), "bij Spreuken 3 staat iets wat er niet hoort");
+    await page.fill("#asZoek", "Genesis 51");
+    await page.keyboard.press("Enter");
+    verwacht(await page.evaluate(() => /Genesis heeft 50 hoofdstukken/.test(document.querySelector(".as-melding").textContent)), "een hoofdstuk dat niet bestaat wordt niet gemeld");
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, "1b-zoeken.png") });
+  });
+
+  await stap("bewaren: een gedeelte bewaren, terugvinden onder Bewaard en weer verwijderen", async () => {
+    await page.fill("#asZoek", "Ruth 1");
+    await page.keyboard.press("Enter");
+    await page.click("[data-as-bewaar]");
+    verwacht(await page.evaluate(() => JSON.parse(localStorage.getItem("bijbelreis:bewaard"))[0] === "Ruth 1"), "het gedeelte is niet bewaard");
+    await page.click('.app-nav [data-app-tab="bewaard"]');
+    await page.waitForSelector('.as-bewaard [data-as-zoek="Ruth 1"]');
+    await page.click('[data-as-weg="Ruth 1"]');
+    verwacht(await page.evaluate(() => JSON.parse(localStorage.getItem("bijbelreis:bewaard")).length === 0 && !document.querySelector(".as-bewaard")), "verwijderen werkt niet");
+  });
+
+  await stap("Ontdekken → Bijbelverhalen opent de atlas; de balk blijft bereikbaar en ligt onder de vensters", async () => {
+    await page.click('.app-nav [data-app-tab="ontdekken"]');
+    await page.click('[data-app-deel="verhalen"]');
     await page.waitForSelector("#voorscherm", { state: "hidden" });
     verwacht(await page.evaluate(() => !document.querySelector(".kop").inert), "de atlas blijft onbereikbaar na sluiten");
+    verwacht(await page.evaluate(() => document.querySelector('.app-nav [aria-current="page"]').dataset.appTab === "ontdekken"), "Ontdekken is niet het actieve onderdeel");
+    verwacht(await page.evaluate(() => +getComputedStyle(document.querySelector(".app-nav")).zIndex < +getComputedStyle(document.querySelector(".lade")).zIndex), "de balk ligt boven de vensters (ouderpoort, delen)");
   });
 
   await stap("geen service worker en geen manifest in de app", async () => {

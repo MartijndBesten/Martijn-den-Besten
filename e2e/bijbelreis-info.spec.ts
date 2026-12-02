@@ -25,7 +25,7 @@ test("vanuit ‘Voor ouders en leiders’ naar de privacyverklaring en de hulp, 
   await ouders.getByRole("link", { name: "Lees de privacyverklaring" }).click();
   await expect(page).toHaveURL(/\/bijbelreis\/privacy$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
-  await expect(page.locator("main")).toContainText("De app verzamelt niets en verstuurt niets.");
+  await expect(page.locator("main")).toContainText("De app verzamelt niets en verstuurt niets over jou.");
   await expect(page.locator("main")).toContainText("Geen account, geen cookies en geen advertenties.");
   await expect(page.locator('main a[href="mailto:info@denckh.nl"]').first()).toBeVisible();
 

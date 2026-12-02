@@ -160,6 +160,28 @@
   L.control.zoom({ position: "topleft", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(map);
   L.control.scale({ imperial: false, maxWidth: 120, position: "bottomleft" }).addTo(map);
   map.fitBounds(WIDE, { padding: [20, 20] });
+  // De kaart volgt haar vak. Leaflet meet het vak alleen bij de start en bij een resize van het venster. In de iOS-app
+  // (WKWebView) en bij een in- of uitklappend paneel verandert het vak zónder zo'n signaal: de veilige randen van het
+  // scherm komen pas na de eerste opbouw door, en de hoogte hangt af van de balken eromheen. De kaart tekende dan voor
+  // de oude maat en liet boven en onder lege vlakken zien. Daarom hier: elke verandering van het vak opnieuw meten.
+  {
+    let wachtMaat = 0;
+    const meetKaart = () => {
+      cancelAnimationFrame(wachtMaat);
+      wachtMaat = requestAnimationFrame(() => {
+        const el = map.getContainer(), m = map.getSize();
+        if (!el.clientWidth || !el.clientHeight || (el.clientWidth === m.x && el.clientHeight === m.y)) return;
+        try { kaartGrenzen(); } catch (e) { /* nog tijdens het opstarten */ }
+        map.invalidateSize({ pan: false });
+      });
+    };
+    if (window.ResizeObserver) new ResizeObserver(meetKaart).observe(map.getContainer());
+    // Voor de test in de iOS-simulator: klopt de maat van de kaart met haar vak?
+    BR.kaartMaat = () => { const el = map.getContainer(), m = map.getSize(); return { vak: [el.clientWidth, el.clientHeight], kaart: [m.x, m.y] }; };
+    window.addEventListener("orientationchange", () => setTimeout(meetKaart, 250));
+    window.addEventListener("pageshow", meetKaart);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", meetKaart);
+  }
   // Lagen van onder naar boven: land en streken, reliëf (vermenigvuldigd), moderne grenzen, water, routes (overlayPane), plaatsen.
   [["basis", 250], ["relief", 300], ["water", 360], ["modern", 380], ["kader", 390]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = "none"; });
   const icon = (html, cls = "pl") => L.divIcon({ className: cls, iconSize: [0, 0], html });
@@ -381,13 +403,14 @@
   });
   const lyAlt = L.layerGroup().addTo(map);
 
-  const CAMEL = `<div class="camel"><svg viewBox="0 0 48 40" aria-hidden="true"><path class="leg a" d="M12 30v8"/><path class="leg b" d="M17 30v8"/><path class="leg b" d="M29 30v8"/><path class="leg a" d="M34 30v8"/><path class="body" d="M6 25c0-6 4-10 9-9 2-6 9-7 11 0 1-3 6-3 7 1 1 2 2 3 2 6l3-12c1-3 4-4 7-3l3 1-1 3h-4l-4 16c-1 2-2 3-4 3H9c-2 0-3-2-3-6z"/><path class="saddle" d="M15 17c4-2 10-2 15 1l-2 6H16z"/><circle class="eye" cx="42.5" cy="11.5" r="1"/></svg><span class="walker"></span></div>`;
+  // De reiziger op de kaart: de dromedaris uit het beeldmerk (merk/, via merk.js), staand; zijn pas staat in merk.css.
+  const CAMEL = `<div class="camel">${window.BRMerk ? BRMerk.reisgenootSvg({ stil: true, gewicht: 1.5 }) : "<svg></svg>"}<span class="walker"></span></div>`;
   const camel = L.marker([31.5, 35.2], { icon: icon(CAMEL), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(map);
   camel.getElement().querySelector(".camel").classList.add("gone"); // nog nergens: de eerste stap of het overzicht zet hem neer
   function camelStyle(who, walking, flip, gone) {
     const e = camel.getElement(); const el = e && e.querySelector(".camel"); if (!el) return;
-    el.querySelector(".saddle").style.fill = color(who || "kobalt");
-    // In het Nieuwe Testament geen kameel maar een eenvoudige stip: geen afbeelding bij de reizen van de Heere Jezus.
+    const dek = el.querySelector(".k-dek"); if (dek) dek.style.fill = color(who || "kobalt");
+    // In het Nieuwe Testament geen dromedaris maar een eenvoudige stip: geen afbeelding bij de reizen van de Heere Jezus.
     el.classList.toggle("nt", ntNu()); el.querySelector(".walker").style.background = color(who || "kobalt");
     el.classList.toggle("walk", !!walking);
     el.classList.toggle("gone", !!gone);
@@ -1800,9 +1823,16 @@
   // ---------- tijdlijn ----------
   // Jaartallen zijn reconstructies (zie tijdNoot per deel); Genesis 1–11 krijgt bewust geen jaartal.
   // Voorlezen: alleen de volgorde, zonder jaartallen: de 16 delen van de reis door de Bijbel.
+  // De reisgenoot uit het beeldmerk boven de tijdlijn (merk/, via merk.js): hij loopt één keer aan en blijft dan staan.
+  let bandGelopen = false;
+  function tijdBand() {
+    const h = $("p-tijd").querySelector("h2"); if (!h || !window.BRMerk) return;
+    const band = document.createElement("div"); band.setAttribute("aria-hidden", "true"); h.after(band);
+    try { BRMerk.reisband(band, { stil: bandGelopen, begonnen: () => { bandGelopen = true; } }); } catch { band.remove(); }
+  }
   function renderTijdSamen() {
     const g = (vOpen && GBYNR.get(vOpen)) || huidigeGeschiedenis().g;
-    $("p-tijd").innerHTML = `<h2>Wat kwam <em>eerst</em>?</h2><p class="ref">De Bijbel vertelt de geschiedenissen in een volgorde. Zo loopt de reis, van boven naar beneden.</p><ol class="samentijd">${SECTIES.map(([naam, sk, hier]) => { const nu = g && g.sectie === sk; return `<li class="${nu ? "nu" : ""}"><span class="st-stip" aria-hidden="true"></span><details${nu ? " open" : ""}><summary><b>${esc(naam)}</b><span class="st-aantal">${hier.length} ${hier.length === 1 ? "geschiedenis" : "geschiedenissen"}${nu ? ' · <em>hier ben je nu</em>' : ""}</span></summary><div class="st-lijst">${hier.map((x) => `<button type="button" class="linkbtn" data-v="${x.nr}">${esc(x.t)}</button>`).join("")}</div></details></li>`; }).join("")}</ol>`;
+    $("p-tijd").innerHTML = `<h2>Wat kwam <em>eerst</em>?</h2><p class="ref">De Bijbel vertelt de geschiedenissen in een volgorde. Zo loopt de reis, van boven naar beneden.</p><ol class="samentijd">${SECTIES.map(([naam, sk, hier]) => { const nu = g && g.sectie === sk; return `<li class="${nu ? "nu" : ""}"><span class="st-stip" aria-hidden="true"></span><details${nu ? " open" : ""}><summary><b>${esc(naam)}</b><span class="st-aantal">${hier.length} ${hier.length === 1 ? "geschiedenis" : "geschiedenissen"}${nu ? ' · <em>hier ben je nu</em>' : ""}</span></summary><div class="st-lijst">${hier.map((x) => `<button type="button" class="linkbtn" data-v="${x.nr}">${esc(x.t)}</button>`).join("")}</div></details></li>`; }).join("")}</ol>`; tijdBand();
   }
   $("p-tijd").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) openVerhaal(+b.dataset.v); });
   function renderTijd() {
@@ -1822,7 +1852,7 @@
     // Zelf lezen: de volgorde en de naam van het deel; het jaartal met zijn grond staat achter ‘Wanneer was dat?’.
     if (niveau === "b") {
       const rij = (d) => { const dt = datering(d); return `<li class="tl-item${isCur(d) ? " cur" : ""}" style="--pc:${color(d.c)}"><span class="tl-dot" aria-hidden="true"></span><div><button type="button" class="tl-go" data-go="${d.key}:-1"${d === deel ? ' aria-current="true"' : ""}><b>${esc(d.n)}</b><small>${waar(d)}</small></button>${onder(d)}${dt ? `<details><summary>Wanneer was dat?</summary><p class="tl-when">${dt.soort === "geen" ? "Oergeschiedenis" : esc(dt.tekst)}<span class="tl-grond">${datTags(dt)}</span></p>${d.tijdNoot ? `<p>${esc(d.tijdNoot)}</p>` : ""}</details>` : ""}</div></li>`; };
-      $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">Van boven naar beneden: in deze volgorde vertelt de Bijbel het. Bij elk deel kun je zien wanneer dat ongeveer was, en hoe zeker dat is.</p><ol class="tijdlijn">${undated.concat(dated).map(rij).join("")}</ol>${themaLijn(rij)}`;
+      $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">Van boven naar beneden: in deze volgorde vertelt de Bijbel het. Bij elk deel kun je zien wanneer dat ongeveer was, en hoe zeker dat is.</p><ol class="tijdlijn">${undated.concat(dated).map(rij).join("")}</ol>${themaLijn(rij)}`; tijdBand();
       const c = $("p-tijd").querySelector(".cur"); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: "nearest" }));
       return;
     }
@@ -1832,7 +1862,7 @@
       if (prev && d.tl[0] - prev.tl[1] >= 40) h += `<li class="tl-gap" aria-hidden="true">ruim ${fmt(Math.floor((d.tl[0] - prev.tl[1]) / 10) * 10)} jaar later</li>`;
       h += row(d); prev = !prev || d.tl[1] > prev.tl[1] ? d : prev;
     });
-    $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">De Bijbel rekent in levensjaren en regeringsjaren, niet in onze jaartelling. Elk jaartal hier is dus omgerekend, en bij elk jaartal staat waarop het rust. Genesis 1–11 krijgt geen jaartal.</p><ul class="tl-uitleg"><li><span class="tl-dot-l" aria-hidden="true"></span><span>De <b>volgorde</b> komt uit de Bijbel.</span></li>${["bijbel", "historie", "onzeker", "geen"].map((k) => `<li class="dtrij">${datTags(k === "onzeker" ? { soort: "x", onzeker: true } : { soort: k }).replace(/<span class="dt dt-x"[^>]*>x<\/span>/, "")}<span>${esc(DAT.soorten[k] ? DAT.soorten[k].uitleg : "")}</span></li>`).join("")}</ul><ol class="tijdlijn">${undated.map((d) => row(d)).join("")}${undated.length ? `<li class="tl-gap" aria-hidden="true">geen jaartallen bekend</li>` : ""}${h}</ol>${themaLijn(row)}`;
+    $("p-tijd").innerHTML = `<h2>Wanneer <em>gebeurde</em> het?</h2><p class="ref">De Bijbel rekent in levensjaren en regeringsjaren, niet in onze jaartelling. Elk jaartal hier is dus omgerekend, en bij elk jaartal staat waarop het rust. Genesis 1–11 krijgt geen jaartal.</p><ul class="tl-uitleg"><li><span class="tl-dot-l" aria-hidden="true"></span><span>De <b>volgorde</b> komt uit de Bijbel.</span></li>${["bijbel", "historie", "onzeker", "geen"].map((k) => `<li class="dtrij">${datTags(k === "onzeker" ? { soort: "x", onzeker: true } : { soort: k }).replace(/<span class="dt dt-x"[^>]*>x<\/span>/, "")}<span>${esc(DAT.soorten[k] ? DAT.soorten[k].uitleg : "")}</span></li>`).join("")}</ul><ol class="tijdlijn">${undated.map((d) => row(d)).join("")}${undated.length ? `<li class="tl-gap" aria-hidden="true">geen jaartallen bekend</li>` : ""}${h}</ol>${themaLijn(row)}`; tijdBand();
     const c = $("p-tijd").querySelector(".cur"); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: "nearest" }));
   }
 
@@ -2521,7 +2551,7 @@
     const pv = pasVerder(), hier = pv ? pv.laatst.deel : null;
     // Doorgaan waar je was, met de laatste stempel erbij.
     $("pasVerder").hidden = !pv;
-    $("pasVerder").innerHTML = pv ? `<div class="pv-stempel" aria-hidden="true">${stampSVG(pv.laatst)}</div><div class="pv-tekst"><p class="label">Hier was je</p><p><b>${esc(deelNaam(hier))}</b> · stap ${pv.laatst.i + 1}: ${esc(pv.laatst.t)}</p><button type="button" class="btn primary" data-go="${pv.naar.key}">${pv.af ? `Terug naar stap ${pv.naar.i + 1}` : `Verder: stap ${pv.naar.i + 1}, ${esc(pv.naar.t)}`} <span aria-hidden="true">▶</span></button></div>` : "";
+    $("pasVerder").innerHTML = pv ? `<div class="pv-stempel" aria-hidden="true">${stampSVG(pv.laatst)}</div><div class="pv-tekst"><p class="label">Ga verder waar je was</p><p><b>${esc(deelNaam(hier))}</b> · stap ${pv.laatst.i + 1}: ${esc(pv.laatst.t)}</p><button type="button" class="btn primary" data-go="${pv.naar.key}">${pv.af ? `Terug naar stap ${pv.naar.i + 1}` : `Verder: stap ${pv.naar.i + 1}, ${esc(pv.naar.t)}`} <span aria-hidden="true">▶</span></button></div>` : "";
     // Per Bijbelboek een uitklapbaar blad met per deel ‘12 van 25’. Open staat alleen het boek en het deel waar je was
     // (zonder ‘waar je was’: de boeken met stempels); de rest is ingeklapt.
     const openBoek = (b, gotB) => (hier ? hier.boek === b : gotB > 0);
@@ -2532,7 +2562,7 @@
     const n = ALLPARTS.reduce((a, d) => a + d.steps.filter((s) => seen.has(s.key)).length, 0);
     $("pasText").textContent = n === total ? `Alle ${total} stempels! Jij hebt de hele reis gemaakt.` : `Je hebt ${n} van de ${total} stempels. Ga verder met de reis om ze allemaal te verzamelen.`;
     const nV = Object.values(verhaalStore).filter((v) => v.q != null).length, nG = Object.keys(verhaalStore).length;
-    $("vPasText").textContent = nG ? `${nG} van de ${G.length} geschiedenissen gelezen, ${nV} gestempeld (vragen gemaakt).` : "Lees een geschiedenis bij ‘Verhalen’ en maak de vragen om een stempel te krijgen.";
+    $("vPasText").textContent = nG ? `${nG} van de ${G.length} verhalen gelezen, ${nV} afgerond (vragen gemaakt).` : "Lees een geschiedenis bij ‘Verhalen’ en maak de vragen om een stempel te krijgen.";
     $("vGrid").innerHTML = Array.from({ length: G.length }, (_, i) => { const nr = G[i].nr, v = verhaalStore[nr], g = GBYNR.get(nr); return `<button type="button" class="vcel${v && v.q != null ? " klaar" : v ? " gezien" : ""}" ${g ? `data-v="${nr}"` : "disabled"} aria-label="Geschiedenis ${nr}${g ? ": " + esc(g.t) : " (nog niet beschikbaar)"}${v && v.q != null ? ", gestempeld" : v ? ", gelezen" : ""}">${nr}</button>`; }).join("");
     // Beste scores van alle niveaus; een speurtocht over hetzelfde deel telt één keer mee.
     const bests = [], gedaan = new Set();
@@ -2542,12 +2572,12 @@
     })));
     $("bestText").textContent = bests.length ? "Beste scores speurtocht: " + bests.join(" · ") : "Je hebt de speurtocht nog niet gedaan.";
     const pct = (x, t) => `<div class="prog" aria-hidden="true"><div style="width:${t ? ((x / t) * 100).toFixed(1) : 0}%"></div></div>`;
-    $("pasStats").innerHTML = `<div><b>${fmt(n)}</b><span>van ${fmt(total)} reisstempels</span>${pct(n, total)}</div><div><b>${nV}</b><span>van ${G.length} geschiedenissen gestempeld</span>${pct(nV, G.length)}</div><div><b>${gedaan.size}</b><span>${gedaan.size === 1 ? "speurtocht gedaan" : "speurtochten gedaan"}</span></div>`;
+    $("pasStats").innerHTML = `<div><b>${fmt(n)}</b><span>van ${fmt(total)} reisstappen bezocht</span>${pct(n, total)}</div><div><b>${nV}</b><span>van ${G.length} verhalen afgerond</span>${pct(nV, G.length)}</div><div><b>${gedaan.size}</b><span>${gedaan.size === 1 ? "speurtocht gedaan" : "speurtochten gedaan"}</span></div>`;
     // Voorlezen: dezelfde stempels (niets per niveau, niets dubbel), maar eenvoudiger: twee getallen, de verhalen
     // die je al gelezen hebt, en de stempelbladen dicht.
     if (niveau === "a") {
       const samenG = G.filter((g) => verhaalStore[g.nr]);
-      $("pasStats").innerHTML = `<div><b>${nV}</b><span>${nV === 1 ? "verhaal" : "verhalen"} met een stempel</span></div><div><b>${fmt(n)}</b><span>reisstempels</span></div>`;
+      $("pasStats").innerHTML = `<div><b>${nV}</b><span>${nV === 1 ? "verhaal" : "verhalen"} afgerond</span></div><div><b>${fmt(n)}</b><span>reisstappen bezocht</span></div>`;
       $("pasText").textContent = nV ? "Mooi! Maak de vragen bij een verhaal, dan krijg je een stempel." : "Lees samen een verhaal en maak de vragen. Dan krijg je een stempel.";
       $("vPasText").textContent = samenG.length ? "Tik op een verhaal om het nog eens te lezen." : "Hier komen de verhalen die je samen gelezen hebt.";
       $("vGrid").innerHTML = samenG.map((g) => { const v = verhaalStore[g.nr]; return `<button type="button" class="vcel groot${v && v.q != null ? " klaar" : v ? " gezien" : ""}" data-v="${g.nr}" aria-label="Geschiedenis ${g.nr}: ${esc(g.t)}${v && v.q != null ? ", gestempeld" : v ? ", gelezen" : ""}"><span>${g.nr}</span><small>${esc(g.t)}</small></button>`; }).join("");
@@ -3016,7 +3046,7 @@
     }).join("");
     const sub = document.querySelector(".kop-sub-tekst");
     el.innerHTML = `<div class="vs-in" tabindex="-1">
-      <div class="vs-boven"><span class="vs-merk">${(document.querySelector(".kop-kameel") || { outerHTML: "" }).outerHTML}<span>Bijbelreis</span></span><button type="button" class="vs-sluit" data-vs-sluit>Naar de atlas <span aria-hidden="true">✕</span></button></div>
+      <div class="vs-boven"><span class="vs-merk">${window.BRMerk ? BRMerk.icoon({ klein: true, rond: true, anim: true, decoratief: true, klas: "vs-beeld", id: "bm-vs" }) : ""}<span>Bijbelreis</span></span><button type="button" class="vs-sluit" data-vs-sluit>Naar de atlas <span aria-hidden="true">✕</span></button></div>
       <div class="vs-held">
         <h2 class="vs-titel" id="vsTitel">Op reis door de <em>Bijbel</em></h2>
         <p class="vs-zin">${esc(START_ZIN)}</p>
@@ -3026,13 +3056,28 @@
       <nav class="vs-delen" aria-labelledby="vsDelen"><p class="label" id="vsDelen">Of ga naar</p><ul>${delen}</ul></nav>
       ${BR.taal && BR.taal.code && BR.taal.code !== "nl" ? "" : `<p class="vs-voet"><a href="/bijbelreis/lessen">Samen lezen met kinderen of een groep? <b>Lesroutes met presentatie en vragen</b></a></p>`}
     </div>`;
-    vsInert = [...document.body.children].filter((c) => c !== el && c.tagName !== "SCRIPT" && !c.inert);
-    vsInert.forEach((c) => (c.inert = true));
+    // De iOS-app heeft een eigen start (‘Wat lees je vandaag?’, apps/ios/app-laag/start.js): hetzelfde scherm, andere
+    // inhoud. De website houdt het scherm hierboven.
+    if (BR.appStart) BR.appStart.vul(el, {
+      verder: doel ? { attr: doel.attr, wat: doel.wat } : null,
+      begin: { go: d.key + ":0", n: d.n },
+      seizoen: seizoen ? { go: szGo, kop: `${sz.hoofd[1]}: ${sz.dw.n}` } : null,
+      delen: TABS.map((t) => { const k = $("t-" + t), svg = k.querySelector("svg"), w = k.querySelector(".tabwoord"); return { t, svg: svg ? svg.outerHTML : "", woord: w ? w.textContent : t }; }),
+      esc,
+    });
+    // Stond het scherm al open (de app wisselt tussen haar hoofdonderdelen), dan is de rest al afgeschermd: niet opnieuw
+    // bepalen, anders weet sluiten niet meer wat het moet vrijgeven en blijft de atlas onbereikbaar.
+    if (el.hidden) {
+      vsInert = [...document.body.children].filter((c) => c !== el && c.tagName !== "SCRIPT" && !c.inert && !c.classList.contains("app-nav"));
+      vsInert.forEach((c) => (c.inert = true));
+    }
     document.body.classList.add("vs-open");
     el.hidden = false;
     // De focus op het scherm zelf (niet op de knop): een schermlezer begint bij de titel, en er staat geen focusrand op de
     // grote knop voordat iemand iets doet. Tab gaat daarna naar ‘Naar de atlas’ en de grote knop.
     el.querySelector(".vs-in").focus({ preventScroll: true });
+    // Het beeldmerk komt één keer tot leven: de dromedaris loopt de ster in en blijft staan. Niet bij ‘verminder beweging’.
+    try { const bm = el.querySelector(".vs-beeld"); if (bm && window.BRMerk) BRMerk.speel(bm); } catch { /* dan staat het beeldmerk stil */ }
   }
   function sluitVoorscherm(focus) {
     const el = $("voorscherm"); if (!el || el.hidden) return;
@@ -3050,8 +3095,10 @@
     const v = e.target.closest("[data-v]");
     if (v) { sluitVoorscherm(false); openVerhaal(+v.dataset.v); return; }
     // [data-go] (stap of deel): het scherm gaat dicht, de gewone afhandeling op document doet de rest.
-    if (e.target.closest("[data-go]")) sluitVoorscherm(false);
+    if (e.target.closest("[data-go], [data-mens], [data-place]")) sluitVoorscherm(false);
   });
+  // Voor de app-laag: de start tonen of sluiten en van onderdeel wisselen (de vier hoofdonderdelen van de app).
+  BR.scherm = { start: toonVoorscherm, sluit: () => sluitVoorscherm(false), naar: (m) => { sluitVoorscherm(false); setMode(m); }, open: () => !$("voorscherm").hidden };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("voorscherm").hidden) { e.preventDefault(); sluitVoorscherm(true); } });
 
   // De ingang van het seizoen: van de eerste adventszondag tot en met 6 januari staat bovenaan Verhalen één rustige

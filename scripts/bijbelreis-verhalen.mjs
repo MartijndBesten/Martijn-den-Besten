@@ -102,8 +102,9 @@ function kop({ titel, beschrijving: besch, url, css, type = "article" }) {
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${ORIGIN}/bijbelreis/og.jpg" />
     <meta property="og:image:alt" content="Op reis door de Bijbel: de reiskaart van Abraham van Ur naar Kanaän" />
-    <link rel="icon" href="/bijbelreis/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/bijbelreis/apple-touch-icon.png" />
+    <link rel="icon" href="/bijbelreis/favicon.svg?v=h3" type="image/svg+xml" />
+    <link rel="icon" href="/bijbelreis/favicon-32.png?v=h3" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/bijbelreis/apple-touch-icon.png?v=h3" />
     <link rel="stylesheet" href="/bijbelreis/verhaal.css?v=${css}" />
   </head>`;
 }

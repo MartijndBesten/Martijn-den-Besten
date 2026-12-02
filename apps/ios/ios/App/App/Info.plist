@@ -66,13 +66,9 @@
 	</array>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDarkContent</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Om een foto te maken van een ingekleurde kleurplaat en die in te sturen voor het prikbord van de gemeente. Alleen de tekening, zonder namen of personen.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Om een foto van een ingekleurde kleurplaat te kiezen en die in te sturen voor het prikbord van de gemeente.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<true/>
+	<false/>
 </dict>
 </plist>

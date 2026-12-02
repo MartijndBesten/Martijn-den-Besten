@@ -17,6 +17,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SCENARIOS } from "./simulator-scenario.mjs";
+import { KOPPEN, metKop } from "./kop-beeld.mjs";
 
 const hier = dirname(fileURLToPath(import.meta.url));
 const sharp = createRequire(join(hier, "..", "..", "package.json"))("sharp");
@@ -227,7 +228,10 @@ for (const t of TOESTELLEN) {
   mkdirSync(doel, { recursive: true });
   for (const s of SCENARIOS.appstore.filter((x) => x.foto)) {
     const p = join(UIT, t.map, `appstore-${s.foto}.png`);
-    if (existsSync(p)) await sharp(p).flatten({ background: "#f5f0e5" }).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toFile(join(doel, s.foto + ".jpg"));
+    if (!existsSync(p)) continue;
+    // Met een korte kop erboven (kop-beeld.mjs); zonder kop voor een beeld dat er geen heeft.
+    if (KOPPEN[s.foto]) await metKop(sharp, p, join(doel, s.foto + ".jpg"), KOPPEN[s.foto]);
+    else await sharp(p).flatten({ background: "#f5f0e5" }).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toFile(join(doel, s.foto + ".jpg"));
   }
 }
 writeFileSync(join(UIT, "verslag.json"), JSON.stringify({ runtime: rt.name, beelden: verslag, waarschuwingen, fouten }, null, 1));

@@ -49,3 +49,101 @@ body.beheer { background: #f3f1ec; }
 .voortgang { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin: 8px 0; }
 .voortgang i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 300ms; }
 .inlog { max-width: 420px; margin: 60px auto; }
+
+/* Telefoon en tablet: de beheer-tabs blijven zichtbaar (het beheer heeft geen menuknop), en geen enkele tabel maakt de
+   pagina breder dan het scherm. De prekenlijst wordt op smalle schermen een rij kaartjes. */
+.beheer .nav { display: flex; }
+.beheer .nav.wrap { margin-left: auto; margin-right: auto; }
+.bh-kaart { min-width: 0; overflow-x: auto; }
+.inhoud { min-width: 0; }
+@media (max-width: 640px) {
+  .bh-kaart { padding: 16px; }
+  .bh-lijst thead { display: none; }
+  .bh-lijst, .bh-lijst tbody { display: block; }
+  .bh-lijst tr { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "titel titel actie" "datum dienst actie" "status status status" "zicht zicht zicht"; gap: 4px 8px; padding: 14px 0; border-bottom: 1px solid var(--lijn); align-items: start; }
+  .bh-lijst td { display: block; padding: 0; border: 0; }
+  .bh-lijst .c-titel { grid-area: titel; font-weight: 700; font-size: 1.02rem; }
+  .bh-lijst .c-datum { grid-area: datum; color: var(--inkt-3); font-size: 0.9rem; }
+  .bh-lijst .c-dienst { grid-area: dienst; color: var(--inkt-3); font-size: 0.9rem; }
+  .bh-lijst .c-dienst::before { content: "· "; }
+  .bh-lijst .c-status { grid-area: status; margin-top: 4px; }
+  .bh-lijst .c-status .hint { font-size: 0.85rem; color: var(--inkt-3); margin-top: 4px; }
+  .bh-lijst .c-zicht { grid-area: zicht; font-size: 0.9rem; }
+  .bh-lijst .c-zicht::before { content: attr(data-label); color: var(--inkt-3); }
+  .bh-lijst .c-actie { grid-area: actie; align-self: center; }
+}
+/* Telefoon: alle beheer-tabs in beeld (geen zijwaarts schuivende balk, zoals in L-247). */
+@media (max-width: 760px) {
+  .beheer .nav { flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 10px; }
+  .beheer .nav a, .beheer .nav button { min-height: 40px; padding: 6px 12px; font-size: 0.92rem; }
+}
+
+/* Prentenboek in het beheer */
+.pb-beheer-blad { border-top: 1px solid var(--lijn); padding-top: 16px; margin-top: 16px; }
+.pb-beheer-rij { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pb-kandidaten { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+.pb-kandidaten figure { margin: 0; background: #faf7f0; border-radius: 12px; padding: 8px; }
+.pb-kandidaten img { width: 100%; border-radius: 8px; display: block; }
+.pb-kandidaten figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+@media (max-width: 760px) { .pb-beheer-rij { grid-template-columns: 1fr; } }
+
+/* Controlelijst */
+.controlelijst { display: grid; gap: 10px; margin: 12px 0 18px; }
+.controlepunt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--lijn, #ddd); border-radius: 12px; background: #fff; cursor: pointer; }
+.controlepunt input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.controlepunt b { font-weight: 650; }
+#controle .acties select, #controle .acties input[type=text] { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--lijn-sterk, #bbb); padding: 0 10px; font: inherit; }
+#controle .acties input[type=text] { flex: 1 1 260px; }
+/* Het deel van een opname kiezen dat de preek is (begin en einde), vóór het uitschrijven. */
+.bh-deel { margin: 10px 0 14px; padding: 14px 16px; border: 1px solid var(--lijn); border-radius: 12px; background: var(--kaart, #fff); }
+.bh-deel audio { display: block; margin: 8px 0 12px; }
+.bh-deel .veld input { max-width: 9em; }
+.bh-deel .veld .knop { margin-top: 6px; }
+
+/* Automatisch verwerken: de stappen met hun voortgang. */
+.verwerk-stappen { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; gap: 6px; }
+.verwerk-stappen li { padding: 8px 12px; border-radius: 10px; background: #f6f4ee; color: var(--inkt-3); }
+.verwerk-stappen li.nu { background: var(--accent); color: #fff; font-weight: 600; }
+.verwerk-stappen li.klaar { color: var(--inkt); }
+#verwerking details { margin-top: 10px; }
+#verwerking details li { margin: 4px 0; }
+
+/* Luisterstudio: één kaart per stem. */
+.stem-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; }
+.stem-kaart { border: 1px solid var(--lijn); border-radius: 12px; padding: 14px; background: #fff; }
+.stem-kaart h3 { font-family: var(--sans); font-size: 1.05rem; margin: 0 0 4px; }
+.stem-kaart.gekozen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.stem-kaart audio { margin: 8px 0; }
+
+/* Antwoord van Claude terugplaatsen (verwerking ‘jouw beurt’ en ‘2. Uitwerking laten maken’) */
+.stappen-invoer { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+.stappen-invoer > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stappen-invoer > li > .antwoord-inlezen { flex: 1 1 100%; }
+.antwoord-inlezen textarea { width: 100%; margin: 8px 0 4px; font: inherit; font-size: 0.95rem; border: 1px solid var(--lijn-sterk); border-radius: 10px; padding: 10px 12px; background: #fff; min-height: 90px; resize: vertical; }
+
+/* Centrale preek van een zondag (voorkeur: één preek per zondag) */
+.centraal-keuze { margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: #f0eee8; }
+.centraal-keuze p { margin: 4px 0; }
+
+/* Deze week: het vereenvoudigde standaardscherm (besluit Martijn, 2-12-2026) */
+.wk-sub { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; padding-top: 6px; border-top: 1px solid var(--lijn); }
+.wk-sub button { font-size: 0.9rem; }
+.wk-datum { font-family: var(--sans); font-size: 1.15rem; margin: 22px 0 10px; }
+.wk-preek h3 { margin: 0 0 6px; font-size: 1.1rem; }
+.wk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.wk-aandacht { margin: 8px 0; padding-left: 1.2em; }
+.wk-a-fout, .wk-a-actie { color: #a5422f; }
+.wk-a-let { color: #7c5a12; }
+.wk-gewijzigd { margin: 8px 0; }
+.wk-vergelijk { display: grid; gap: 14px; margin: 10px 0; }
+.wk-waar { font-weight: 600; margin-bottom: 4px; }
+.wk-rij { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
+.wk-rij figure { margin: 0; }
+.wk-beeld { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--lijn); background: #fff; }
+.wk-leeg { padding: 40px 8px; text-align: center; border: 1px dashed var(--lijn-sterk); border-radius: 10px; color: #777; }
+.wk-rij figcaption { font-size: 0.85rem; color: #666; margin-top: 4px; }
+.wk-kies { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.wk-balk { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--achtergrond, #faf8f3) 70%, transparent); }
+.wk-publiceer { width: 100%; min-height: 48px; font-size: 1.05rem; }
+.wk-publiceer:disabled { opacity: .55; }
+.wk-test summary, .wk-geavanceerd { cursor: pointer; }

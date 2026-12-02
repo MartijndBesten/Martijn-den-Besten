@@ -9,10 +9,10 @@ binnen en wordt nooit gemengd met de oude.
 
 | Bestand | Wat |
 | --- | --- |
-| `public/bijbelreis/manifest.webmanifest` | naam ‘Op reis door de Bijbel’, korte naam ‘Bijbelreis’, `nl`, `start_url` en `scope` `/`, `display: standalone`, kleuren uit `bijbelreis.css` (`--papier` #f5f0e5 als achtergrond, `--nacht` #243d70 als themakleur, gelijk aan `meta theme-color`) |
-| `public/bijbelreis/icoon-192.png`, `icoon-512.png` | pictogram ‘any’: de afgeronde tegel en kameel van `favicon.svg`, met de kameel in het midden |
-| `public/bijbelreis/icoon-maskable-192.png`, `icoon-maskable-512.png` | pictogram ‘maskable’: volle tegel, kameel op 66 % zodat hij binnen de veilige cirkel (80 %) valt |
-| `scripts/bijbelreis-iconen.mjs` | maakt die vier PNG's met sharp uit `favicon.svg` (alleen opnieuw draaien als het beeldmerk verandert) |
+| `public/bijbelreis/manifest.webmanifest` | naam ‘Op reis door de Bijbel’, korte naam ‘Bijbelreis’, `nl`, `start_url` en `scope` `/`, `display: standalone`, achtergrond van het openingsscherm in het dieppaars van het beeldmerk (`#241638`, `merk/kleuren.js`; het pictogram staat daar naadloos op), themakleur de papierkleur van de kop (`--papier` #f5f0e5, gelijk aan `meta theme-color`) |
+| `public/bijbelreis/icoon-192.png`, `icoon-512.png` | pictogram ‘any’: de afgeronde dieppaarse tegel met het beeldmerk H3 (uit `merk/`, via `scripts/merk-bouw.mjs`) |
+| `public/bijbelreis/icoon-maskable-192.png`, `icoon-maskable-512.png` | pictogram ‘maskable’: volle tegel, het beeldmerk op 74 % zodat het binnen de veilige cirkel (80 %) valt |
+| `scripts/merk-bouw.mjs` | maakt die vier PNG's (en de favicon en het apple-touch-icon) uit de centrale bron `merk/`; alleen opnieuw draaien als het beeldmerk verandert |
 | `public/bijbelreis-sw.js` | de service worker (sjabloon; het blok `BOUW` wordt bij de build ingevuld) |
 | `public/bijbelreis/pwa.js` | meldt de service worker aan, toont de meldingen ‘nieuwe versie’ en ‘geen internet’ |
 | `scripts/bijbelreis-pwa.mjs` | na de build: inhoudshashes (`?v=`), versienummer en de lijst bestanden in de service worker (`postbuild.mjs` roept het aan) |

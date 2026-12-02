@@ -2,7 +2,7 @@
 // Bedoeld voor deployments vanuit omgevingen waar de Static Assets-upload niet werkt (zie docs/DEPLOYMENT.md).
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 
 const root = "dist/client";
@@ -70,7 +70,26 @@ writeFileSync(
 // De Bijbelreis heeft een eigen Worker (bijbelreis.nl, worker/bijbelreis.ts) met alleen haar eigen bestanden.
 const eigen = (p) => p === "/bijbelreis.html" || /^\/bijbelreis-sw(-[a-z]{2})?\.js$/.test(p) || p.startsWith("/bijbelreis/") || p.startsWith("/fonts/");
 const reisFiles = Object.fromEntries(Object.entries(files).filter(([p]) => eigen(p)));
-const reisRules = rules.filter((r) => ["/*", "/fonts/*", "/bijbelreis/*"].includes(r.pattern));
+// Het ontwerparchief van het beeldmerk (merk/archief, docs/bijbelreis-beeldmerk/README.md) staat bewust buiten public/:
+// zo komt het niet in dist/, niet in de sitemap en niet in de iOS-app. Alleen de Worker van bijbelreis.nl krijgt het
+// mee en toont het achter de toegangscode (/ontwerp). De studio tekent met de centrale bron (merk/*.js): die gaat mee
+// onder /ontwerp/, het archief zelf onder /ontwerp/archief/.
+if (existsSync("merk/archief")) {
+  const voegToe = (map, voor) => {
+    for (const naam of readdirSync(map)) {
+      if (!/\.(html|css|js)$/.test(naam)) continue;
+      const buf = readFileSync(join(map, naam));
+      reisFiles[`${voor}${naam}`] = [TYPES[extname(naam)], createHash("sha256").update(buf).digest("hex").slice(0, 16), buf.toString("base64")];
+    }
+  };
+  voegToe("merk", "/ontwerp/");
+  voegToe("merk/archief", "/ontwerp/archief/");
+}
+// Bijbelreis telt bezoeken zelf, zonder cookie en zonder dienst van buiten (privacyverklaring /bijbelreis/privacy). De
+// bezoekersteller die Cloudflare zelf in de pagina's kan zetten (Web Analytics, static.cloudflareinsights.com) mag daarom
+// op bijbelreis.nl niet laden: die hosts gaan uit de CSP (acceptatiecontrole 01-12-2026). De hoofdsite houdt haar eigen regels.
+const zonderTeller = (h) => (h["Content-Security-Policy"] ? { ...h, "Content-Security-Policy": h["Content-Security-Policy"].replace(/ https:\/\/(static\.)?cloudflareinsights\.com/g, "") } : h);
+const reisRules = rules.filter((r) => ["/*", "/fonts/*", "/bijbelreis/*"].includes(r.pattern)).map((r) => ({ ...r, headers: zonderTeller(r.headers) }));
 writeFileSync(
   "worker/generated/bijbelreis-files.ts",
   `// Automatisch gegenereerd door scripts/embed-assets.mjs. Niet handmatig bewerken.\n` +

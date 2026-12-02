@@ -75,7 +75,15 @@ p { margin: 0 0 1em; }
 .kop { background: var(--diep); color: var(--hero-tekst); position: sticky; top: 0; z-index: 50; padding-top: env(safe-area-inset-top, 0px); }
 .kop-rij { display: flex; align-items: center; gap: 12px; min-height: 60px; }
 .merk { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
-.merk svg { width: 30px; height: 30px; flex: none; }
+/* Het beeldmerk (merk/, via scripts/merk-bouw.mjs): de gouden ster met de uitgespaarde dromedaris, 48 pixels hoog. Op
+   de smalste telefoons en in het beheer is daar geen ruimte voor: daar staat alleen de ster. */
+.merk-beeld { flex: none; display: block; width: 44px; height: 48px; }
+.merk-beeld.merk-klein { width: 27px; height: 30px; }
+@media (max-width: 359px) {
+  .merk-beeld { width: 31px; height: 34px; }
+  .merk-beeld .merk-vol { display: none; }
+  .merk-beeld .merk-ster { display: block; }
+}
 .merk-naam { font-family: var(--schrift); font-size: 1.45rem; line-height: 1; white-space: nowrap; }
 .merk-naam em { color: var(--goud); font-style: italic; }
 .merk-kerk { font-size: 0.82rem; opacity: 0.8; border-left: 1px solid rgba(255, 255, 255, 0.25); padding-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -103,14 +111,33 @@ p { margin: 0 0 1em; }
 .periode-chip b { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--goud); box-shadow: 0 0 0 4px rgba(212, 169, 75, 0.25); }
 .held h1 { font-family: var(--schrift); font-weight: 400; font-size: clamp(2.8rem, 1.8rem + 4.5vw, 5rem); line-height: 0.98; letter-spacing: -0.02em; margin: 0 0 18px; }
 .held h1 em { color: var(--goud); }
+.held-week { margin: -8px 0 16px; font-size: 0.92rem; color: var(--hero-sub); letter-spacing: 0.01em; }
+.held-nu { margin: 0 0 24px; max-width: 40ch; }
+.held-nu-label { display: block; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.75rem; font-weight: 650; color: var(--goud); margin-bottom: 8px; }
+.held-nu-tekst { color: var(--hero-sub); margin: 0 0 10px; }
+.held-nu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.held-nu a { display: block; color: inherit; text-decoration: none; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); }
+.held-nu a:hover, .held-nu a:focus-visible { background: rgba(255, 255, 255, 0.13); }
+.held-nu b { display: block; font-family: var(--schrift); font-weight: 400; font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.5rem); line-height: 1.2; }
+.held-nu .nu-schrift { display: block; color: var(--hero-sub); font-size: 0.95rem; margin-top: 2px; }
+.held-nu-ook { margin: 10px 0 0; color: var(--hero-sub); font-size: 0.95rem; }
+.held-nu .held-nu-ook a { display: inline; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.held-nu .nu-dienst { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--goud); margin-bottom: 2px; }
+.woensdag-vandaag .woensdag-band { border: 2px solid var(--goud); }
 .held .ondertitel { font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); color: var(--hero-sub); max-width: 34ch; margin-bottom: 26px; }
 .held-beeld { position: relative; border-radius: 28px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.12); aspect-ratio: 4 / 3; }
 .held-beeld svg { display: block; width: 100%; height: 100%; }
-.held-kaarsen { position: absolute; left: 18px; bottom: 16px; background: rgba(16, 12, 30, 0.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 0.88rem; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); }
-.kaarsrij { display: flex; gap: 6px; align-items: flex-end; height: 34px; }
-.kaarsrij span { width: 8px; height: 22px; background: #efe6f5; border-radius: 2px; position: relative; }
-.kaarsrij span.aan::before { content: ""; position: absolute; left: 50%; top: -11px; width: 8px; height: 11px; transform: translateX(-50%); background: radial-gradient(circle at 50% 70%, #fff6d0 0 30%, #f0c058 31% 70%, transparent 71%); border-radius: 50% 50% 45% 45%; animation: vlam 2.4s ease-in-out infinite; }
-@keyframes vlam { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.08, 0.94); } }
+.held-kaarsen { position: absolute; right: 14px; top: 14px; background: rgba(16, 12, 30, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 0.88rem; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); }
+/* Adventskaarsen: roomwitte kaars met lont; een brandende kaars heeft een druppelvormige vlam met gloed die zacht flakkert. */
+.kaarsrij { display: flex; gap: 7px; align-items: flex-end; height: 44px; }
+.kaarsrij span { width: 9px; height: 22px; background: linear-gradient(90deg, #cfc3df 0%, #fbf7ff 42%, #e6dcf2 70%, #c3b6d6 100%); border-radius: 3px 3px 1px 1px; position: relative; }
+.kaarsrij span::after { content: ""; position: absolute; left: 50%; top: -3px; width: 1.5px; height: 4px; margin-left: -0.75px; background: #2a2026; border-radius: 1px; }
+.kaarsrij span.aan { box-shadow: 0 -3px 8px -2px rgba(255, 196, 96, 0.7); }
+.kaarsrij span.aan::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 1px); width: 10px; height: 17px; margin-left: -5px; background: radial-gradient(ellipse 46% 40% at 50% 74%, #fffdf0 0 38%, rgba(255, 253, 240, 0) 100%), linear-gradient(180deg, #ff8a1f 0%, #ffb53a 34%, #ffd86b 62%, #fff0b0 100%); border-radius: 50% 50% 50% 50% / 72% 72% 28% 28%; transform-origin: 50% 100%; box-shadow: 0 0 9px 3px rgba(255, 184, 82, 0.6), 0 -4px 18px 6px rgba(255, 150, 50, 0.28); animation: vlam 1.7s ease-in-out infinite; }
+.kaarsrij span.aan:nth-child(2)::before { animation-delay: -0.6s; }
+.kaarsrij span.aan:nth-child(3)::before { animation-delay: -1.1s; }
+.kaarsrij span.aan:nth-child(4)::before { animation-delay: -0.3s; }
+@keyframes vlam { 0%, 100% { transform: rotate(-2deg) scale(1, 1); } 20% { transform: rotate(3deg) scale(0.94, 1.08); } 45% { transform: rotate(-3deg) scale(1.05, 0.93); } 70% { transform: rotate(2deg) scale(0.97, 1.05); } 85% { transform: rotate(-1deg) scale(1.03, 0.97); } }
 .held-knoppen { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* ===== Knoppen ===== */
@@ -366,6 +393,12 @@ details.vraag .antwoord { padding-bottom: 16px; }
 
 /* ===== Kleurplaat ===== */
 .kp-opbouw { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 28px; align-items: start; }
+.kp-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 22px; }
+.kp-scene { display: flex; flex-direction: column; gap: 6px; border: 2px solid var(--lijn); background: #fff; border-radius: 14px; padding: 8px; cursor: pointer; font: inherit; font-weight: 650; color: var(--inkt); text-align: center; }
+.kp-scene img { width: 100%; height: auto; aspect-ratio: 864 / 1088; object-fit: contain; display: block; border-radius: 8px; }
+.kp-scene picture { display: block; }
+.kp-scene[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.kp-scene:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .kp-woorden { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
 .kp-zoek { display: flex; gap: 8px; }
 .kp-zoek input { flex: 1; min-height: 48px; border: 1.5px solid var(--lijn-sterk); border-radius: 12px; padding: 0 14px; font: inherit; background: var(--kaart); }
@@ -413,6 +446,10 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 @media (max-width: 900px) {
   .held-binnen { grid-template-columns: 1fr; padding-top: 28px; padding-bottom: 36px; gap: 24px; }
   .held-beeld { aspect-ratio: 16 / 10; }
+  .held-kaarsen { right: 10px; top: 10px; padding: 7px 11px; gap: 8px; font-size: 0.78rem; border-radius: 12px; }
+  .held-kaarsen .kaarsrij { height: 34px; gap: 5px; }
+  .held-kaarsen .kaarsrij span { width: 7px; height: 17px; }
+  .held-kaarsen .kaarsrij span.aan::before { width: 8px; height: 14px; margin-left: -4px; }
   .kp-opbouw { grid-template-columns: 1fr; }
   .wz-wrap { grid-template-columns: 1fr; }
 }
@@ -438,7 +475,10 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* De kaars blijft branden, zonder beweging: alleen de gloed ademt heel rustig. */
+  .kaarsrij span.aan::before { animation: vlamrustig 3s ease-in-out infinite !important; }
 }
+@keyframes vlamrustig { 50% { opacity: 0.82; } }
 
 /* ===== Afdrukken (A4) ===== */
 @page { size: A4; margin: 16mm; }
@@ -502,29 +542,53 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 /* ===== Prentenboek (kinderen) ===== */
 .boek-sectie { margin-bottom: 28px; }
 .boek-kop { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.prentenboek { background: #fdf8ec; border-radius: 28px; padding: clamp(14px, 2.4vw, 28px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 30px 60px -36px rgba(30, 27, 43, 0.6), inset 0 0 0 1px rgba(30, 27, 43, 0.06); position: relative; }
-.prentenboek::before { content: ""; position: absolute; left: 50%; top: 14px; bottom: 14px; width: 2px; background: linear-gradient(rgba(30, 27, 43, 0), rgba(30, 27, 43, 0.08), rgba(30, 27, 43, 0)); display: none; }
+.prentenboek { background: #fdf8ec; border-radius: 28px; padding: clamp(12px, 2.2vw, 24px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 30px 60px -36px rgba(30, 27, 43, 0.6), inset 0 0 0 1px rgba(30, 27, 43, 0.06); position: relative; max-width: 980px; margin: 0 auto; }
+/* Op een laptop past het hele boek (balk, plaat, knoppen) in beeld: de breedte volgt de schermhoogte. */
+@media (min-width: 761px) { .prentenboek { max-width: min(980px, max(360px, calc((100svh - 330px) * 4 / 3 + 48px))); } }
+/* Bovenbalk: voorlezen (groot, rustig) en ‘lees mee’. Niets over de plaat heen. */
+.pb-balk { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.pb-voorlees { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 22px 0 8px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-weight: 650; font-size: 1.05rem; cursor: pointer; box-shadow: 0 10px 22px -14px rgba(30, 27, 43, 0.8); }
+.pb-voorlees .pb-icoon { width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); display: grid; place-items: center; font-size: 0.95rem; }
+.pb-voorlees[aria-pressed="true"] { background: var(--goud-diep); }
+.pb-mee { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--lijn-sterk); background: #fffdf6; font: inherit; font-weight: 600; color: var(--inkt-2); cursor: pointer; }
+.pb-mee[aria-pressed="true"] { background: var(--accent-zacht); border-color: var(--accent); color: var(--accent-tekst); }
 .pb-bladen { display: grid; touch-action: pan-y; }
-.pb-blad { grid-area: 1 / 1; margin: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(16px, 3vw, 40px); align-items: center; opacity: 0; visibility: hidden; transform: translateX(24px); transition: opacity 450ms var(--ease), transform 450ms var(--ease), visibility 0s 450ms; }
-.pb-blad.voor { transform: translateX(-24px); }
-.pb-blad.nu { opacity: 1; visibility: visible; transform: none; transition: opacity 450ms var(--ease), transform 450ms var(--ease), visibility 0s; }
-.pb-plaat { border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 16px 34px -22px rgba(30, 27, 43, 0.6); }
-.pb-plaat svg { width: 100%; height: 100%; display: block; }
-.pb-blad figcaption { font-family: var(--schrift); font-size: clamp(1.45rem, 1.1rem + 1.1vw, 2rem); line-height: 1.35; color: var(--inkt); }
-.pb-blad figcaption p { margin: 0; }
-.pb-nr { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--goud-zacht); color: var(--goud-diep); font-family: var(--sans); font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
-.pb-bediening { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+.pb-blad { grid-area: 1 / 1; margin: 0; opacity: 0; visibility: hidden; transition: opacity 500ms var(--ease), visibility 0s 500ms; }
+.pb-blad.nu { opacity: 1; visibility: visible; transition: opacity 500ms var(--ease), visibility 0s; }
+.pb-plaat { border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; background: #efe6d2; box-shadow: 0 16px 34px -22px rgba(30, 27, 43, 0.6); }
+.pb-plaat { position: relative; }
+.pb-bladen { position: relative; }
+.pb-plaat svg, .pb-plaat img { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Een plaat komt pas in beeld als ze helemaal geladen en gedecodeerd is (app.js). Tot dan een rustig wachtvak; de tekst
+   verschijnt pas na een kleine seconde, zodat er bij snel laden niets flitst. */
+.pb-plaat img { animation: pb-in 320ms var(--ease) both; }
+@keyframes pb-in { from { opacity: 0; } to { opacity: 1; } }
+.pb-wacht { position: absolute; inset: 0; display: grid; place-items: center; color: var(--inkt-3); font-size: 0.98rem; background: linear-gradient(100deg, #efe6d2 30%, #f6efe0 50%, #efe6d2 70%) 0 0 / 300% 100%; animation: pb-glans 2.4s linear infinite; }
+.pb-wacht span { opacity: 0; animation: pb-in 300ms 900ms both; }
+@keyframes pb-glans { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.pb-fout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; color: var(--inkt-2); }
+.pb-fout p { margin: 0; line-height: 1.45; }
+/* Bladeren naar een plaat die nog onderweg is: de huidige bladzijde blijft staan, met deze melding erboven. */
+.pb-straks { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 2; margin: 0; padding: 8px 16px; border-radius: 999px; background: rgba(30, 27, 43, 0.82); color: #fff; font-size: 0.92rem; font-weight: 600; white-space: nowrap; pointer-events: none; animation: pb-in 300ms 350ms both; }
+.pb-straks[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .pb-wacht { animation: none; } .pb-plaat img, .pb-wacht span, .pb-straks { animation-duration: 1ms; animation-delay: 0s; } }
+/* Leesweergave: de tekst onder de plaat, als in een prentenboek. Standaard uit (luisteren en kijken). */
+.pb-tekst { display: none; font-family: var(--schrift); font-size: clamp(1.35rem, 1.05rem + 1vw, 1.85rem); line-height: 1.4; color: var(--inkt); padding: 18px 6px 2px; max-width: 46ch; margin: 0 auto; text-align: center; }
+.pb-tekst p { margin: 0; }
+.prentenboek.met-tekst .pb-tekst { display: block; }
+.pb-bediening { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
 .pb-knop { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 2rem; line-height: 1; cursor: pointer; box-shadow: 0 10px 22px -12px rgba(30, 27, 43, 0.7); }
 .pb-knop:disabled { background: var(--papier-2); color: var(--inkt-3); box-shadow: none; cursor: default; }
 .pb-stippen { display: flex; gap: 8px; justify-content: center; }
 .pb-stippen span { width: 10px; height: 10px; border-radius: 50%; background: rgba(30, 27, 43, 0.18); transition: width 300ms var(--ease), background 300ms; }
 .pb-stippen span.nu { width: 28px; border-radius: 6px; background: var(--goud); }
-.pb-status { text-align: center; margin: 6px 0 0; font-size: 0.85rem; color: var(--inkt-3); }
 @media (max-width: 720px) {
-  .pb-blad { grid-template-columns: 1fr; gap: 14px; }
+  .prentenboek { border-radius: 20px; }
+  .pb-plaat { border-radius: 14px; }
   .pb-knop { width: 52px; height: 52px; }
+  .pb-voorlees { min-height: 48px; font-size: 1rem; }
 }
-@media print { .pb-blad { opacity: 1 !important; visibility: visible !important; transform: none !important; position: static; break-inside: avoid; margin-bottom: 8mm; } .pb-bladen { display: block; } .pb-bediening { display: none; } }
+@media print { .pb-blad { opacity: 1 !important; visibility: visible !important; position: static; break-inside: avoid; margin-bottom: 8mm; } .pb-bladen { display: block; } .pb-bediening, .pb-balk { display: none; } .pb-tekst { display: block; } .pb-straks, .pb-wacht span { display: none; } .pb-wacht { animation: none; } }
 
 /* ===== Dagboek: rustige leesopmaak voor volwassenen en verdieping (geen kaarten) ===== */
 .groep-volwassenen .inhoud, .groep-verdieping .inhoud { padding-top: 28px; }
@@ -646,5 +710,10 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
   .kop-acties { gap: 4px; }
   .kop-knop { padding: 0 10px; }
   html[data-app] .merk-naam { font-size: 1.25rem; }
-  html[data-app] .merk svg { width: 26px; height: 26px; }
 }
+.mem-plaatje svg { width: 78%; height: 78%; display: block; margin: auto; }
+.mem-voor.mem-plaatje { display: grid; place-items: center; }
+/* Kerntekst als gedeelte met één centraal vers (inhoud.kerntekst.nadruk). */
+.kernvers { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--goud) 14%, transparent); font-family: var(--schrift); font-size: 1.2rem; line-height: 1.35; }
+.kernvers-label { display: inline-block; margin-right: 6px; font-family: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-tekst, var(--accent)); vertical-align: 2px; }
+.kernvers q { quotes: "“" "”"; }

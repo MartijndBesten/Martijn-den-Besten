@@ -61,7 +61,7 @@ app geeft elk adres zonder extensie `index.html` (de router van Capacitor), dus 
 aangepast: `BijbelreisViewController` (terug vegen), `Info.plist` (naam ‘Bijbelreis’, taal nl, lichte statusbalk,
 `ITSAppUsesNonExemptEncryption = NO`, alleen arm64, iPhone staand/liggend, iPad alle standen),
 `PrivacyInfo.xcprivacy` (UserDefaults, CA92.1), bundle-ID `nl.bijbelreis.app`, versie 1.0.0 (build 1), automatische
-signing met een leeg team, minimaal iOS 16.4, iPhone en iPad. Pictogram en opstartscherm: voorlopig de kameel.
+signing met een leeg team, minimaal iOS 16.4, iPhone en iPad. Pictogram en opstartscherm: het beeldmerk H3 (uit `merk/`, via `node scripts/merk-bouw.mjs`; zie docs/bijbelreis-beeldmerk/README.md).
 
 Versies: Capacitor 8.6.0, @capacitor/preferences 8.0.1, @capacitor/share 8.0.3; voor de controles plist 3.1.1,
 xcode 4.0.0 en xml2js 0.6.2 (dezelfde als in @capacitor/cli). Allemaal vast.

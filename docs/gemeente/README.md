@@ -2,6 +2,29 @@
 
 Eerste gemeente: **Sionkerk Houten** op `https://bijbelreis.nl/sionkerk`, beheer op `https://bijbelreis.nl/sionkerk/beheer`.
 Ontwikkeld door Denckh. Begonnen 29 november 2026 (eerste adventszondag). Status en open punten: [HANDOFF.md](HANDOFF.md).
+**Definitieve acceptatielijst (01-12-2026)** met per onderdeel status, testresultaat en resterende blokkade, en de
+zondagsroute: `projects/bijbelreis-sionkerk/ACCEPTATIE.md` in de workbench-repository (ook op `main`).
+
+## Besluit 2 december 2026: vereenvoudigd beheer
+
+Standaardscherm ‘Deze week’, één handeling om goed te keuren en te publiceren (ook meerdere preken), alleen gewijzigde
+onderdelen bij wijzigingen, test-/QA-preken apart, bezoekersnavigatie alleen met echte gepubliceerde diensten.
+Volledig: [beheer-week.md](beheer-week.md). Streven: ≤ 5 minuten actieve beheertijd per zondag.
+
+## Besluiten 1 december 2026 (kort)
+
+- **Eén preek per zondag** als voorkeurswerkwijze (bij voorkeur de eigen predikant; Martijn kiest). Eén centrale preek
+  en één weekthema; het woensdagmoment hoort bij de centrale preek. Meerdere preken blijven technisch mogelijk.
+  Zie [automatisering.md](automatisering.md#voorkeurswerkwijze-één-preek-per-zondag-besluit-martijn-1-december-2026).
+- **Preekverwerking:** de uitwerking blijft via Martijns eigen Claude-abonnement; terugplaatsen met één knop.
+  Automatisch herkennen van kerkdienstopnamen is voorbereid en staat uit tot de kerk toestemming geeft. De redactionele
+  eindcontrole blijft bij Martijn.
+- **Illustraties:** Johannes de Doper met een vast eigen uiterlijk; geen moderne voorwerpen in Bijbelse taferelen; de
+  plaat toont wat de bladzijde vertelt; gepubliceerde platen alleen vervangen als de nieuwe aantoonbaar beter zijn
+  (zie [kwaliteitscontrole-2026-12-01.md](kwaliteitscontrole-2026-12-01.md)).
+- **Voorleesstem:** de zeven kandidaten blijven in de Luisterstudio; Martijn laadt het tegoed
+  ([voorleesstem.md](voorleesstem.md#wat-er-nodig-is)) en kiest zelf de stem.
+- **AI-budget:** 10.000 neurons per dag is een harde grens (zie Kosten).
 
 ## Wat het is
 
@@ -34,6 +57,9 @@ worden hersteld. Het woensdagmoment wordt door de API pas meegestuurd vanaf `woe
 Zolang `instellingen.openbaar` uit staat, ziet alleen de ingelogde beheerder de inhoud (voorvertoning op het echte
 adres); bezoekers zien ‘Binnenkort’ en de pagina's hebben `noindex`.
 
+Illustraties volgen de preek: gepubliceerd betekent dat alle illustraties van die preek openbaar zijn; concept betekent
+afgeschermd. Er is geen zichtbaarheid per illustratie (zie ‘Illustraties: altijd heel in beeld’).
+
 ### Herkomst van tekst
 
 Elke tekst heeft een zichtbaar label: **Bijbeltekst** (letterlijk HSV, met verwijzing), **Uit de preek** (alleen
@@ -44,13 +70,35 @@ af met een verantwoording (en, als het zo is, dat AI is gebruikt).
 ## Beheer: een preek toevoegen
 
 1. `bijbelreis.nl/sionkerk/beheer` → inloggen met de beheersleutel → **Nieuwe preek** (datum, dienst, Schriftgedeelte).
-2. **Bron**: plak een transcriptie of aantekeningen, of kies een audiobestand / neem op. Audio wordt in de browser naar
-   16 kHz mono omgezet, in stukken van 60 s via Workers AI uitgeschreven en in het tekstvak gezet. **Bron opslaan.**
-3. **Uitwerking**: A. *Genereer met Workers AI*, of B. *Kopieer de opdracht* → plak in Claude/ChatGPT → plak het antwoord
-   terug → *Antwoord inlezen*. Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
+2. **Bron**: plak een transcriptie of aantekeningen, of kies een audiobestand / neem op. Een audiobestand mag de
+   opname van de hele dienst zijn (bijvoorbeeld de MP3 van kerkdienstgemist.nl): het beheer toont een speler en vraagt
+   **welk deel de preek is** (begin en einde, met de knoppen ‘De preek begint hier’ / ‘eindigt hier’ of als tijd), met
+   wat dat van het dagbudget kost. Alleen dat deel wordt naar 16 kHz mono omgezet en in stukken van 60 s via Workers AI
+   uitgeschreven. Een lange MP3 wordt in delen gelezen (geen vol geheugen); een minuut die mislukt, wordt vanzelf
+   opnieuw geprobeerd; is het dagbudget op, dan blijft wat klaar is in het tekstvak staan en gaat ‘Ga verder vanaf
+   minuut N’ verder waar het stopte (zolang het venster open is). Code: `public/bijbelreis/gemeente/uitschrijven.js`,
+   tests: `e2e/bijbelreis-uitschrijven.spec.ts`, `tests/gemeente-uitschrijven.test.ts`. **Bron opslaan.**
+3. **Uitwerking**: aanbevolen is *Kopieer de opdracht* → plak in Claude/ChatGPT → plak het antwoord terug →
+   *Antwoord inlezen*. Dat geeft een volledige uitwerking met een storyboard bij elke bladzijde. *Snelle opzet met
+   Workers AI* werkt, maar levert te weinig voor publicatie (proef 30-11-2026: kinderverhalen van één zin per
+   bladzijde, lege storyboards, kleurplaatscènes overgenomen uit het voorbeeld in de opdracht; duur bijna drie
+   minuten). Beide worden status **Gegenereerd**, met waarschuwingen (verwijzingen, toeschrijving).
+   **Platen:** per bladzijde *Teken deze plaat*, of in één keer *Teken alle ontbrekende platen* (na elkaar; een plaat
+   duurt één tot vier minuten, gemeten 30-11-2026). Er wordt niets vanzelf gekozen: elke plaat beoordeel en kies je zelf.
 4. **Controleren**: alle velden staan als formulier (of als JSON). Bekijk per groep met de knoppen *Bekijk: …* (je ziet als
    beheerder ook concepten). Opslaan met ‘Ik heb alles gecontroleerd’ → **Gecontroleerd**.
-5. **Goedkeuren** → **Nu publiceren** of **Inplannen** (datum/tijd). Het woensdagmoment verschijnt daarna vanzelf op
+   **Controlelijst** (vaste 10 punten, kwaliteitsronde 29-11-2026): theologie, Bijbelverwijzingen en citaten, niets
+   verzonnen van de predikant, herkomst, taal, kinderen 4–7 en 8–11, tieners/volwassenen/verdieping, Even stilstaan,
+   prentenboek en voorlezen, kleurplaten. Afvinken maakt geen nieuwe versie; het beheer toont of er daarna nog iets is
+   gewijzigd. Automatische meldingen bovenaan (verwijzingen, toeschrijving, taalregel, Engelse woorden, prentenboek zonder
+   plaat of met te lange bladzijde, geen kleurplaat gekozen, gelijke teksten volwassenen/verdieping).
+   **Eén onderdeel opnieuw** laten schrijven (met een aanwijzing): de rest blijft staan, de vorige versie blijft bewaard,
+   de status gaat terug naar Gegenereerd. Platen en kleurplaten opnieuw tekenen kan per bladzijde/scène; voorlezen kan per
+   bladzijde worden ingesproken.
+   De **illustraties** worden vanzelf klaargezet voor de website (snelle versies); bovenaan staat of ze alle aanwezig en
+   gecontroleerd zijn. Publiceren kan pas als dat zo is (zie ‘Illustraties: altijd heel in beeld’).
+5. **Goedkeuren** (staat er in de controlelijst nog iets open, dan vraagt het beheer eerst of je zeker bent; de beslissing
+   blijft bij de redactie) → **Nu publiceren** of **Inplannen** (datum/tijd). Het woensdagmoment verschijnt daarna vanzelf op
    `woensdag.vanaf` (standaard woensdag 07:00).
 6. Terugdraaien: **Intrekken**, of een eerdere versie **Herstellen** (daarna opnieuw goedkeuren).
 
@@ -68,6 +116,10 @@ Geldt voor website, app, beheer en alle (automatisch) gegenereerde teksten:
   ‘reis met ons mee’. Geen marketingtaal of modewoorden.
 - **Korter in de eerste instantie**: eerst de kern in één of twee zinnen, met ‘Lees meer’ voor wie verder wil
   (Verdieping blijft bewust uitgebreid).
+- **Altijd ‘Heere’, nooit ‘Here’** (besluit Martijn 30-11-2026). Verder: ‘daarom wordt’, ‘is getrouwd met’, ‘Hij vergeeft
+  zonden’, ‘gevangenzetten’ en verwanten aaneen (taalregel in de AI-opdracht). ‘Here’ wordt na genereren automatisch
+  ‘Heere’ (niet in de Engelse opdrachten aan het beeldmodel); bij handmatige tekst waarschuwt het beheer.
+- **‘Jezus’ in het verhaal voor 8–11** mag blijven (besluit Martijn 30-11-2026); niet omzetten naar ‘de Heere Jezus’.
 
 Borging: regel 12 in de AI-opdracht (`worker/gemeente/opdracht.ts`), automatische vervanging plus melding na genereren
 (`zuiverTaal` in `worker/gemeente/inhoud.ts`), een waarschuwing in het beheer bij handmatige tekst (`controleerInhoud`),
@@ -89,12 +141,161 @@ en een test die de hele voorkant (`public/bijbelreis`) op het woord controleert 
 - Misbruik: begrenzing per bezoeker met een HMAC van IP + dag (het IP-adres zelf wordt niet bewaard).
 - Het prikbord zelf staat **uit** tot de beheerder het opent (`prikbord_open`).
 
+## Startpagina: beweegt mee met de week (besluit Martijn, 30-11-2026)
+
+Geen ‘Begin bij deze zondag’ meer (op maandag onduidelijk). `public/bijbelreis/gemeente/weekbeeld.js` rekent uit de
+gepubliceerde preken, de datum (Europe/Amsterdam) en het kerkelijk jaar het beeld van de week uit; `home()` toont alleen
+wat er is. Geldt het hele kerkelijk jaar, op de website en in de app (zelfde code).
+
+- **Kerkelijke week**: zondag t/m zaterdag, genoemd naar die zondag, met datumbereik (‘Week van de eerste adventszondag’,
+  ‘29 november – 5 december’).
+- **Deze week**: gepubliceerde preken van die zondag t/m vandaag (ook een doordeweekse dienst: Kerst, Biddag,
+  Hemelvaartsdag); thema en Bijbelgedeelte staan direct in de kop. Standaardknop: **Ontdek de preek van deze week**.
+- **Zondag** (of een dag met een dienst): ‘Vandaag in de kerk’, de dienst(en) van vandaag voorop (ochtend, middag, avond).
+- **Woensdag**: zodra het woensdagmoment zichtbaar is (standaard 07:00) krijgt **Even stilstaan** de hoofdknop en staat
+  het direct onder de kop. Daarvoor en op zondag–dinsdag niet zichtbaar (niet gepubliceerd = niet tonen).
+- **Zaterdag**: ‘Morgen: …’ met **Bereid je voor op zondag**, alleen als er voor morgen al een gepubliceerde preek is.
+- **Nog niets gepubliceerd deze week** (zondagochtend, maandag): ‘De laatste preek’ blijft bereikbaar met **Lees de
+  laatste preek**; er verschijnt geen lege of aangekondigde sectie.
+- **Sfeerbeeld** (verzoek Martijn 30-11, ‘mooier’): `heldbeeld.js` tekent per periode één landschap in SVG (advent met
+  per week meer licht boven de stad, Kerst met de stal, een winterlandschap voor de weken daarna (geen Epifanie: die periode kent de Sionkerk niet), lijdenstijd, Goede Vrijdag met drie kruisen op de
+  heuvel, Pasen met het lege graf, Hemelvaart, Pinksteren met de duif, gewone tijd, laatste zondag). Geen tekst in beeld,
+  geen afbeelding van de Heere Jezus; sterren twinkelen niet bij ‘minder beweging’. De tekenset is de terugval.
+- Tests: `tests/gemeente-voorkant.test.ts` (alle weekdagen, nieuwe zondag zonder publicatie, woensdag vóór/na 07:00,
+  zaterdag met/zonder preek voor morgen, Kerst op vrijdag, middernacht en zomertijd, weeknamen door het jaar).
+
+## Kleurplaten bij de preek (kwaliteitsronde 29-11-2026)
+
+Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, mooi getekend. Daarom:
+
+- **Scènes per preek** (`inhoud.kleurplaat.scenes`): drie of vier taferelen uit de preek of de Bijbeltekst waarin alles
+  logisch bij elkaar hoort. Per scène een titel, kernwoorden, een Nederlandse beschrijving (storyboard) en een Engelse
+  opdracht voor het beeldmodel. De AI-uitwerking levert ze mee (opdracht regel 17); de redactie past ze aan in het beheer.
+- **Tekenen en kiezen** in Beheer → preek → *Kleurplaten bij de preek*: FLUX.2 [klein] tekent een staande lijntekening
+  (864 × 1088, ≈ 105 neurons). Vaste regels in `worker/gemeente/prent.ts` (`KLEURPLAAT_STIJL` + `PRENT_VERBODEN`):
+  zwarte lijnen op wit, geen grijs of schaduw, één tafereel zonder zwevende of gestapelde dingen, geen tekst, geen
+  afbeelding van God, de Heere Jezus of engelen. Kandidaten zijn alleen voor de beheerder zichtbaar.
+- **Controle** vóór kiezen (in het beheer genoemd): zwarte lijnen, geen tekst, geen vreemde of ontbrekende delen, past
+  bij de preek en de leeftijd, genoeg ruimte om te kleuren, A4 staand.
+- **Zichtbaar na publicatie**: de gekozen tekening staat in de inhoud (`beeld_id`), dus bezoekers zien hem pas als die
+  inhoud is goedgekeurd en gepubliceerd. De pagina zet het beeld om naar zuiver zwart-wit voor printen en PDF.
+- **Zelf maken** blijft als tweede keuze: kernwoorden (tot 24) als knoppen, getekend met de eigen tekenset (gratis,
+  werkt altijd, ook zonder AI). Nieuwe motieven: zandloper (tijd) en boekrol (brief).
+
+## Illustraties: altijd heel in beeld (besluit Martijn, 30-11-2026)
+
+Melding: op de iPhone stond soms alleen de bovenste strook van een plaat in beeld, de rest bleef beige, en het voorlezen
+liep al. De eerdere aanpak van die ochtend (platen één voor één, kleinere JPEG's, cache) maakte het sneller, maar haalde
+de oorzaak niet weg.
+
+**Oorzaak (onderzocht op de live site, 30-11-2026).** De opslag, de route en de cache waren in orde: alle 34 gepubliceerde
+illustraties kwamen volledig aan (Content-Length gelijk aan de ontvangen bytes, einde van het bestand aanwezig, volledig
+te decoderen; baseline-JPEG's van 133–335 kB uit de Cloudflare-cache). De fout zat in het tonen:
+
+1. De pagina zette een `<img>` met het netwerkadres direct in beeld. Een baseline-JPEG wordt dan van boven naar beneden
+   getekend terwijl hij binnenkomt: op een trage verbinding staat er een strook met daaronder de wachtkleur.
+2. Valt de verbinding onderweg weg, dan blijft die strook staan. De browser meldt de plaat toch als geladen
+   (`complete = true`, `naturalWidth = 1024`); er was geen controle, geen nieuwe poging en geen melding. Nagebootst door
+   het antwoord na 40 kB af te breken: exact het gemelde beeld.
+3. Het voorlezen keek niet naar de plaat en begon meteen na de tik.
+4. Daarnaast: elke illustratie was in het tabblad Kleurplaten los te verbergen of te verwijderen (dan kreeg de bezoeker
+   een leeg vak), en een gekozen plaat van een concept was via haar adres al openbaar.
+
+**Regels.**
+
+- Een illustratie is openbaar als ze in de gepubliceerde inhoud van een zichtbare preek staat (`isGepubliceerdBeeld` in
+  `worker/gemeente/platen.ts`). Geen zichtbaarheid per illustratie; kandidaten en illustraties van concepten ziet alleen
+  het beheer. Het tabblad Kleurplaten toont alleen nog losse kleurplaten (vooraf goedgekeurd of door een bezoeker
+  gemaakt); een illustratie van een preek is daar niet te verbergen of te verwijderen (409). De moderatie van het prikbord
+  is ongewijzigd.
+- Het origineel (zoals het beeldmodel het leverde) blijft bewaard en wordt nooit meer overschreven (het verkleinen van
+  30-11 is vervallen). Bezoekers krijgen een **snelle versie**: platen 768 breed (telefoon) en 1024 breed (tablet,
+  computer), kleurplaten 432 breed (keuzelijst; afdrukken gebruikt het origineel). WebP, of JPEG als de beheerbrowser
+  geen WebP kan maken (Safari).
+- Elke snelle versie is een eigen rij in `gm_kleurplaat` (soort `variant`, sleutel `variant|<bron-id>|<breedte>|<formaat>`)
+  met een eigen id. Een adres `/api/g/<kerk>/kleurplaat/<id>.webp|jpg` krijgt dus nooit andere bytes:
+  `Cache-Control: public, max-age=31536000, s-maxage=604800, immutable` (browser een jaar, Cloudflare-cache een week). Een
+  vervangen plaat is een nieuw id en staat er na publicatie direct. Geen nieuwe tabel, opslagdienst of kosten.
+- **Publiceren of inplannen kan pas** als elke gekozen illustratie bestaat, bij de preek hoort, een volledig bestand is en
+  voor elke breedte een snelle versie heeft, en als een prentenboek met getekende platen op elke bladzijde een plaat heeft
+  (`controleerPlaten`; anders 409 met de lijst). De beheerpagina maakt de snelle versies zelf, in de browser (canvas): bij
+  het openen van een preek en vlak voor publiceren, en toont ‘Illustraties: alle N aanwezig, gecontroleerd en klaargezet’.
+  De server controleert elk aangeleverd bestand (volledig, juiste maat en verhouding, maximale grootte) vóór het opslaan
+  (`POST beheer/preek/<id>/variant`). Geen nieuwe inhoudsversie en geen nieuwe goedkeuring. Bij publicatie worden snelle
+  versies van niet meer gebruikte platen opgeruimd.
+- De preek-API stuurt de snelle versies mee: `preek.beelden = { "<beeld_id>": [{ id, b, f, g }] }`.
+
+**De bezoeker** (`public/bijbelreis/gemeente/platen.js` en `prentenboek()` in `app.js`):
+
+- Een plaat wordt eerst helemaal opgehaald (`fetch`), gecontroleerd (lengte gelijk aan Content-Length, einde van het
+  bestand aanwezig), gedecodeerd, en pas dan als blob in beeld gezet. Er staat nooit een `<img>` met een netwerkadres in
+  het prentenboek. Tot dan een rustig wachtvak.
+- Keuze: de kleinste snelle versie die past bij de breedte van de plaat × schermdichtheid (hoogstens 2), WebP als de
+  browser dat toont, anders JPEG, als laatste het origineel.
+- Vier pogingen met oplopende pauzes (0,7 s, 1,8 s, 4 s; de laatste met het origineel); elke poging hoogstens 20–50 s.
+  Daarna de melding ‘Deze plaat kon niet worden geladen. Controleer je internetverbinding.’ met de knop ‘Probeer
+  opnieuw’. Komt de verbinding terug (`online`), dan gaat het vanzelf verder.
+- De eerste plaat heeft voorrang; de volgende komen op de achtergrond, in leesvolgorde, één tegelijk.
+- Bladeren: de huidige bladzijde blijft staan tot de plaat van de gekozen bladzijde klaar is (‘De plaat wordt geladen…’).
+  Wie snel doorbladert, komt uit op de laatst gekozen bladzijde.
+- Voorlezen begint pas als de plaat van die bladzijde in beeld staat; automatisch doorbladeren wacht op de volgende
+  plaat. Lukt een plaat niet, dan stopt het voorlezen. Binnen de tik op ‘Voorlezen’ worden de stem en de speler
+  vrijgegeven (`GM.voorlees.ontgrendel`), omdat iOS geluid dat later begint alleen toelaat als het in een tik is gestart.
+- De iOS-app gebruikt dezelfde code en dezelfde API (CORS voor `capacitor://localhost`), maar de code zit in de app:
+  **de verbetering komt in de app met de eerstvolgende app-update.** Tot dan laadt de app de originelen op de oude manier.
+
+**Bestaande preken bijwerken en controleren** (idempotent; het origineel verandert niet):
+
+```
+GM_SLEUTEL=… node scripts/gemeente-platen.mjs https://bijbelreis.nl sionkerk              # proefdraai
+GM_SLEUTEL=… node scripts/gemeente-platen.mjs https://bijbelreis.nl sionkerk --uitvoeren  # ontbrekende WebP-versies opslaan
+```
+
+**Gemeten (30-11-2026, de twee preken van 29-11: 24 platen en 8 kleurplaten).**
+
+| | vóór | na |
+|---|---|---|
+| Plaat op de telefoon | JPEG 1024 × 768, gemiddeld 185 kB (133–228) | WebP 768 × 576, gemiddeld 81 kB (48–112) |
+| Plaat op tablet/computer | dezelfde JPEG | WebP 1024 × 768, gemiddeld 120 kB (72–167) |
+| Eén prentenboek (6 platen), telefoon | 1.072 kB | 466 kB |
+| Kleurplaat in de keuzelijst | JPEG 864 × 1088, 172–327 kB | WebP 432 × 544, 32–63 kB |
+| Eerste plaat volledig, zwak bereik (400 kbit/s) | 3,3 s na het boek, van boven naar beneden zichtbaar | 1,3 s, in één keer |
+| Alle 6 platen, zwak bereik | 30,6 s | 16,8 s |
+| Alle 6 platen, matig mobiel (1,6 Mbit/s) | 9,6 s | 5,1 s |
+
+(Chromium als iPhone 13, eerste bezoek zonder cache. ‘Vóór’ op de live site, ‘na’ lokaal met dezelfde inhoud.)
+
+**Tests.** `tests/gemeente.test.ts`: afgeschermd in concept, publicatie geweigerd zonder snelle versies of met een
+ontbrekende of beschadigde plaat, openbaar na publicatie met de juiste koppen, geen losse zichtbaarheid, vervangen,
+intrekken, controle van aangeleverde bestanden. `tests/gemeente-voorkant.test.ts`: afgekapt bestand herkend, keuze van de
+snelle versie, opnieuw proberen, fout na vier pogingen, terugval op het origineel, geen `<img>` met netwerkadres in het
+prentenboek. In de browser nagespeeld (Chromium, lokaal, met de echte platen): trage verbinding, afgebroken download,
+blijvende storing en ‘Probeer opnieuw’, verbinding weg en terug, snel bladeren, voorlezen met automatisch doorbladeren,
+wisselen van leeftijd, herhaald bezoek uit de cache, en alle 48 bladzijden op telefoon en computer.
+**Niet getest:** Safari op een echte iPhone, de ingebouwde browser van WhatsApp en de iOS-app zelf (hier is alleen
+Chromium beschikbaar).
+
+**Opslag.** Een origineel is ± 600 kB, de snelle versies samen ± 200 kB. Met twee preken per zondag (24 platen, 8
+kleurplaten en hun kandidaten; niet-gekozen kandidaten verdwijnen na 45 dagen) groeit `bijbelreis-gemeente` met ± 20 MB
+per zondag, ongeveer 1 GB per jaar. Stand 30-11-2026: 17,6 MB. De grens van D1 hangt af van het abonnement (gratis: 500
+MB per database). Tegen die tijd: originelen naar R2 (een nieuwe opslagdienst: eerst akkoord) of oudere originelen
+verkleinen.
+
 ## Kosten
 
 - Hosting, Worker, D1: binnen het bestaande Cloudflare-account (Workers Paid). Geen nieuwe diensten.
-- Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. De code weigert boven het
-  dagbudget per kerk (standaard 8.000) en boven 9.000 voor het hele account. Schatting per aanroep: transcriptie 46,6
-  per audiominuut (45 min ≈ 2.100), uitwerking ≈ 1.000–1.500, kleurplaat ≈ 58. Zichtbaar onder Beheer → AI-verbruik.
+- Workers AI: elk account heeft 10.000 gratis neurons per UTC-dag; daarboven $0,011 per 1.000. **Besluit Martijn
+  01-12-2026: 10.000 per dag is een harde grens, geen streefwaarde; geen aanvullende kosten zonder toestemming.** De code
+  stopt intern bij 9.500 (`ACCOUNT_PLAFOND` in ai.ts, alle kerken samen; dagbudget Sionkerk ook 9.500), reserveert elke
+  aanroep vooraf in één stap (ook bij parallelle aanroepen en herhaalpogingen) en boekt mislukte aanroepen voluit.
+  Schatting per aanroep (gemeten 01-12-2026): transcriptie 46,6 per audiominuut + 5%, elke tekening 104,2 (ook klein)
+  + ±3,7 per voorbeeldbeeld + 5%. Details en de controle tegen het accountverbruik:
+  [automatisering.md](automatisering.md#modellen-en-kosten). Zichtbaar onder Beheer → AI-verbruik.
+- **Gemeten (29 en 30-11-2026):** uitschrijven van 45 minuten 1.984 neurons, snelle opzet 441–878 per keer, plaat 79–84,
+  referentieplaat 26, kleurplaatscène 104. Eén volledige preek (uitschrijven, 12 platen, 4 kleurplaten) kost dus
+  ongeveer 3.500–4.300 neurons; twee preken op één dag ongeveer 8.000. Dat past net binnen het dagbudget, maar laat
+  geen ruimte voor opnieuw tekenen. Kies bij een opname van de hele dienst alleen het preekgedeelte; maak zo nodig de
+  tweede preek de volgende dag af. Wachttijden (30-11): snelle opzet bijna 3 minuten, een plaat 2,5–4 minuten.
 - Kleurplaten uit de eigen tekenset (`public/bijbelreis/gemeente/tekenset.js`) kosten niets en werken altijd.
 
 ## Bijbeltekst (HSV)

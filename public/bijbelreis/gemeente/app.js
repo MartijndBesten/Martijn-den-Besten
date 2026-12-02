@@ -101,22 +101,20 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !tekstMenu.hidden) { tekstMenu.hidden = true; tekstKnop.setAttribute("aria-expanded", "false"); tekstKnop.focus(); } });
   document.addEventListener("click", function (e) { if (!tekstMenu.hidden && !tekstMenu.contains(e.target) && e.target !== tekstKnop && !tekstKnop.contains(e.target)) { tekstMenu.hidden = true; tekstKnop.setAttribute("aria-expanded", "false"); } });
 
-  // ---------- voorlezen (Web Speech, op het apparaat zelf) ----------
-  var spraak = window.speechSynthesis;
+  // ---------- voorlezen (stem van het apparaat, via voorlezen.js) ----------
+  // bron: functie die een lijst teksten teruggeeft (alleen inhoud; nooit innerText van een blok met knoppen en labels).
+  var spraak = GM.voorlees && GM.voorlees.kan;
   function voorleesKnop(bron) {
-    if (!spraak || typeof SpeechSynthesisUtterance === "undefined") return null;
+    if (!spraak) return null;
     var b = el("button", { type: "button", klas: "knop knop-zacht knop-klein voorleesknop geen-print", "aria-pressed": "false" }, ["▶ Lees voor"]);
+    var lezer = null;
+    function zet(st) { b.setAttribute("aria-pressed", String(st === "leest")); b.textContent = st === "leest" ? "❚❚ Pauze" : st === "pauze" ? "▶ Verder" : "▶ Lees voor"; }
     b.addEventListener("click", function () {
-      if (b.getAttribute("aria-pressed") === "true") { spraak.cancel(); return; }
-      spraak.cancel();
-      var tekst = (typeof bron === "function" ? bron() : bron.innerText || "").replace(/\s+/g, " ").trim();
-      var u = new SpeechSynthesisUtterance(tekst);
-      u.lang = "nl-NL"; u.rate = 0.92;
-      var stem = spraak.getVoices().filter(function (v) { return /^nl/i.test(v.lang); })[0];
-      if (stem) u.voice = stem;
-      u.onend = u.onerror = function () { b.setAttribute("aria-pressed", "false"); b.textContent = "▶ Lees voor"; };
-      b.setAttribute("aria-pressed", "true"); b.textContent = "■ Stop met voorlezen";
-      spraak.speak(u);
+      if (lezer && lezer.staat === "leest") return lezer.pauze();
+      if (lezer && lezer.staat === "pauze") return lezer.verder();
+      var delen = bron().filter(function (x) { return x && String(x).trim(); });
+      lezer = GM.voorlees.lezer(delen, { staat: zet, klaar: function () { zet("stil"); } });
+      if (lezer) lezer.start();
     });
     return b;
   }
@@ -129,11 +127,18 @@
     verdieping: { naam: "Verdieping", sub: "Rustig en uitgebreid lezen, met de Schrift erbij.", beeld: "lantaarn", label: "Rustig verder lezen", tekst: "Opbouw van de preek, Schriftverbanden en uitleg. Grote letters, ook om te printen." },
   };
   var DIENST = { ochtend: "Ochtenddienst", middag: "Middagdienst", avond: "Avonddienst", extra: "Dienst" };
+  // Diensten op dezelfde dag in de volgorde van de dag: ochtend, middag, avond, overige.
+  var DIENSTORDE = { ochtend: 0, middag: 1, avond: 2 };
+  function opDienst(a, b) { return (DIENSTORDE[a.dienst] != null ? DIENSTORDE[a.dienst] : 9) - (DIENSTORDE[b.dienst] != null ? DIENSTORDE[b.dienst] : 9); }
   function herkomst(soort, tekst) { return el("span", { klas: "herkomst " + soort, tekst: tekst }); }
   function bijbeltekst(t) {
     if (!t || (!t.tekst && !t.ref)) return null;
     if (!t.tekst) return el("p", { klas: "schrift", tekst: "Lees: " + t.ref });
-    return el("blockquote", { klas: "bijbeltekst" }, [t.tekst, el("cite", { tekst: t.ref + " (" + (t.vertaling || "HSV") + ")" })]);
+    var b = el("blockquote", { klas: "bijbeltekst" }, [t.tekst, el("cite", { tekst: t.ref + " (" + (t.vertaling || "HSV") + ")" })]);
+    // Eén vers uit het gedeelte staat centraal (bijvoorbeeld de vraag waar de preek om draait).
+    if (!t.nadruk || !t.nadruk.tekst) return b;
+    var vers = String(t.nadruk.ref || "").split(":")[1] || "";
+    return el("div", { klas: "kerntekst-groep" }, [b, el("p", { klas: "kernvers" }, [el("span", { klas: "kernvers-label", tekst: "Centraal" + (vers ? " (vers " + vers + ")" : "") }), " ", el("q", { tekst: t.nadruk.tekst.replace(/^en zei tegen Hem: /, "") })])]);
   }
   function lijst(items, tag) { var l = el(tag || "ul"); (items || []).forEach(function (t) { l.appendChild(el("li", { tekst: t })); }); return l; }
   function blok(titel, kinderen, klas, label) { return el("section", { klas: "blok " + (klas || "") }, [label || null, titel ? el("h2", { tekst: titel }) : null].concat(kinderen)); }
@@ -149,13 +154,11 @@
 
   /** De preken van ‘deze week’: de laatste zondag tot en met vandaag met zichtbare preken (anders de nieuwste). */
   function dezeWeek() {
-    var p = (staat.start && staat.start.preken) || [];
-    if (!p.length) return [];
-    var vandaag = K.vandaag();
-    var verleden = p.filter(function (x) { return x.datum <= vandaag; });
-    var datum = (verleden[0] || p[p.length - 1]).datum;
-    return p.filter(function (x) { return x.datum === datum; }).sort(function (a, b) { return a.dienst < b.dienst ? 1 : -1; }).reverse();
+    var wb = weekNu();
+    return wb.hoofd.length ? wb.hoofd : wb.vorige;
   }
+  /** Het beeld van de week (weekbeeld.js): kerkelijke week, preek van deze week, modus van vandaag. */
+  function weekNu() { return GM.weekbeeld((staat.start && staat.start.preken) || [], { eigen: (staat.start && staat.start.periodes) || [] }); }
   function periodeNu(datum) { return K.periodeOp(datum || K.vandaag(), (staat.start && staat.start.periodes) || []) || { sleutel: "trinitatis", naam: "", thema: "groen", uitleg: "" }; }
   function adventWeek(datum) {
     var y = K.jaarVan(datum), a1 = K.advent1(y);
@@ -197,7 +200,7 @@
     leeg(menuPaneel); sluitMenu(false); menuKnop.hidden = false;
     var slug = (huidig.split("/")[1]) || "";
     var binnen = el("div", { klas: "wrap" });
-    binnen.appendChild(el("p", { klas: "menu-kop", tekst: "Deze zondag" }));
+    binnen.appendChild(el("p", { klas: "menu-kop", tekst: "De preek van deze week" }));
     var tegels = el("div", { klas: "menu-groepen" });
     Object.keys(GROEPEN).forEach(function (g) {
       var doel = g + (slug && /^(kinderen|tieners|volwassenen|verdieping|preek)\//.test(huidig) ? "/" + slug : "");
@@ -222,16 +225,21 @@
   // ---------- start ----------
   function laadStart() {
     return haal("/start", "start").then(function (j) {
+      // In de iOS-app alleen lezen: geen kleurplaten insturen, geen prikbord en geen AI-kleurplaat. Zo verstuurt de app
+      // geen gegevens van gebruikers (privacylabel ‘Geen gegevens verzameld’); dit kan op de website.
+      if (APP && j.kerk) { j.kerk.inzenden_open = false; j.kerk.prikbord_open = false; j.kerk.ai_kleurplaat = false; }
+      // Alleen echte, gepubliceerde diensten in de navigatie, ook uit een oudere cache van een beheerder.
+      if (j.preken) j.preken = j.preken.filter(function (p) { return p.openbaar !== false && !p.test; });
       staat.start = j;
       document.getElementById("kerkNaam").textContent = j.kerk.naam + " " + j.kerk.plaats;
       var balk = document.getElementById("voorbeeldbalk");
       if (j.voorbeeld) {
         balk.hidden = false; leeg(balk);
         if (j.beheerder) {
-          balk.appendChild(document.createTextNode(j.openbaar ? "Je bent ingelogd als beheerder: je ziet ook inhoud die nog niet is gepubliceerd. " : "Voorvertoning: deze omgeving is nog niet openbaar. Alleen jij (beheerder) ziet dit. "));
+          balk.appendChild(document.createTextNode(j.openbaar ? "Je bent ingelogd als beheerder. Je ziet hier dezelfde diensten als bezoekers; concepten en testpreken open je via het beheer. " : "Voorvertoning: deze omgeving is nog niet openbaar. Alleen jij (beheerder) ziet dit. "));
           if (!APP) balk.appendChild(el("a", { href: BASIS + "/beheer", tekst: "Naar het beheer" }));
         } else {
-          balk.appendChild(document.createTextNode("Voorvertoning met code: je ziet ook inhoud die nog niet openbaar is. "));
+          balk.appendChild(document.createTextNode("Voorvertoning met code: je ziet dezelfde diensten als bezoekers; een concept open je via een directe link. "));
           balk.appendChild(el("a", { href: link("over"), "data-nav": "over", tekst: "Code beheren" }));
         }
       }
@@ -249,10 +257,23 @@
     return per;
   }
 
+  function woensdagBand(p, vandaag) {
+    var wsDatum = K.plus(p.datum, 3), dag = new Date(Date.parse(wsDatum));
+    var s = el("section", { klas: "sectie" + (vandaag ? " woensdag-vandaag" : ""), style: vandaag ? "" : "padding-top:0" }, [el("div", { klas: "wrap" })]);
+    s.firstChild.appendChild(el("div", { klas: "woensdag-band" }, [
+      el("div", { klas: "wb-dag", "aria-hidden": "true" }, [el("span", {}, [el("small", { tekst: "woensdag" }), el("b", { tekst: String(dag.getUTCDate()) })])]),
+      el("div", {}, [el("span", { klas: "boventitel", tekst: vandaag ? "Vandaag" : "Midden in de week" }), el("h3", { tekst: "Even stilstaan" }), el("p", { tekst: "Een korte terugblik op de preek van zondag: één tekst, één vraag, één stap. Voor jezelf of samen aan tafel." })]),
+      el("div", { klas: "held-knoppen" }, [el("a", { klas: "knop", href: link("woensdag"), "data-nav": "woensdag", tekst: "Even stilstaan" }), el("a", { klas: "knop knop-zacht", href: API + "/even-stilstaan.ics", download: "even-stilstaan.ics", tekst: "Elke week een herinnering" })]),
+    ]));
+    return s;
+  }
+
   function heldBeeld(per, week) {
     var woorden = per.sleutel === "advent" ? ["weg", "stad", "sterren", "maan"] : per.sleutel === "kerst" ? ["kribbe", "ster", "sterren"] : per.sleutel === "pasen" || per.sleutel === "hemelvaart" ? ["zon", "weg", "bloemen", "vogels"] : per.sleutel === "pinksteren" ? ["duif", "kerk", "zon"] : per.sleutel === "lijdenstijd" || per.sleutel === "goede-vrijdag" ? ["weg", "stad", "maan"] : ["boom", "weg", "zon", "vogels"];
     var d = el("div", { klas: "held-beeld", "aria-hidden": "true" });
-    d.innerHTML = GM.teken.svg(GM.teken.scene({ woorden: woorden, breedte: 800, hoogte: 600, modus: "kleur", kaarsen: week, verte: per.sleutel === "advent" || per.sleutel === "lijdenstijd", horizon: 0.58 }), 800, 600, "kleur");
+    // Het getekende landschap per periode (heldbeeld.js); de tekenset blijft de terugval.
+    var mnd = +K.vandaag().slice(5, 7), sl = per.sleutel === "gewoon" && (mnd === 12 || mnd <= 2) ? "winter" : per.sleutel;
+    d.innerHTML = GM.heldbeeld ? GM.heldbeeld(sl, week) : GM.teken.svg(GM.teken.scene({ woorden: woorden, breedte: 800, hoogte: 600, modus: "kleur", kaarsen: week, verte: per.sleutel === "advent" || per.sleutel === "lijdenstijd", horizon: 0.58 }), 800, 600, "kleur");
     var sv = d.querySelector("svg"); if (sv) sv.setAttribute("preserveAspectRatio", "xMidYMid slice");
     return d;
   }
@@ -265,22 +286,48 @@
 
   function home() {
     titel("");
-    var week = dezeWeek();
-    var datum = week[0] ? week[0].datum : K.vandaag();
-    var per = thema(K.vandaag() >= datum ? K.vandaag() : datum);
-    var aw = per.sleutel === "advent" ? adventWeek(K.vandaag() < datum ? datum : K.vandaag()) : 0;
+    // De startpagina beweegt mee met de week (weekbeeld.js): kerkelijke week, preek van deze week en de dag van vandaag.
+    var wb = weekNu();
+    var week = wb.hoofd.length ? wb.hoofd : wb.vorige;
+    var per = thema(wb.vandaag);
+    var aw = per.sleutel === "advent" ? adventWeek(wb.vandaag) : 0;
     var f = document.createDocumentFragment();
+    var wsPreek = wb.woensdagZichtbaar ? wb.woensdag : null;
+    var preekLink = function (p, tekst, klas) { return el("a", { klas: klas, href: link("preek/" + p.slug), "data-nav": "preek/" + p.slug, tekst: tekst }); };
 
     var held = el("section", { klas: "held" }, [sterrenVeld()]);
     var binnen = el("div", { klas: "wrap held-binnen" });
+    var chip = wb.weekNaam + (per.naam && wb.weekNaam.toLowerCase().indexOf(per.naam.toLowerCase().replace(/^na /, "")) < 0 ? " · " + per.naam : "");
+    // ‘Nu’: wat er deze week (of vandaag, of morgen) te ontdekken is. Alleen gepubliceerde preken.
+    var nu = null;
+    var regel = function (p, metDienst) { return el("li", {}, [el("a", { href: link("preek/" + p.slug), "data-nav": "preek/" + p.slug }, [metDienst ? el("span", { klas: "nu-dienst", tekst: DIENST[p.dienst] || "Dienst" }) : null, el("b", { tekst: p.titel }), el("span", { klas: "nu-schrift", tekst: p.schrift })])]); };
+    var nuBlok = function (label, lijst) { var meer = lijst.length > 1 || (lijst[0] && lijst[0].dienst !== "ochtend"); return el("div", { klas: "held-nu" }, [el("span", { klas: "held-nu-label", tekst: label }), el("ul", {}, lijst.map(function (p) { return regel(p, meer); }))]); };
+    var knoppen = [];
+    if (wb.modus === "zaterdag") {
+      nu = nuBlok("Morgen: " + wb.morgenTitel, wb.morgen);
+      knoppen.push(preekLink(wb.morgen[0], "Bereid je voor op zondag", "knop knop-licht"));
+      if (wb.knop) knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-rand"));
+    } else if (wb.modus === "woensdag") {
+      nu = el("div", { klas: "held-nu" }, [el("span", { klas: "held-nu-label", tekst: "Vandaag: Even stilstaan" }), el("p", { klas: "held-nu-tekst", tekst: "Midden in de week terug naar de preek van zondag: één tekst, één vraag, één stap." }), el("ul", {}, [regel(wsPreek, wb.hoofd.length > 1)])]);
+      knoppen.push(el("a", { klas: "knop knop-licht", href: link("woensdag"), "data-nav": "woensdag", tekst: "Even stilstaan" }));
+      if (wb.knop) knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-rand"));
+    } else if (week.length) {
+      var bijzonder = K.dagen(K.jaarVan(wb.vandaag)).filter(function (d) { return d.datum === wb.vandaag; })[0];
+      var label = wb.modus === "vandaag" ? (wb.weekdag !== 0 && bijzonder ? "Vandaag: " + bijzonder.naam : "Vandaag in de kerk") : wb.modus === "week" ? "De preek van deze week" : "De laatste preek · " + K.lang(week[0].datum, true);
+      // Eén centrale preek en één weekthema (besluit Martijn 01-12-2026). Een tweede preek blijft bereikbaar, kleiner.
+      nu = nuBlok(label, week.slice(0, 1));
+      if (week.length > 1) nu.appendChild(el("p", { klas: "held-nu-ook" }, [wb.modus === "vandaag" ? "Ook vandaag: " : "Ook deze zondag: "].concat(week.slice(1).map(function (p, i) { return el("span", {}, [i ? ", " : "", preekLink(p, (DIENST[p.dienst] || "Dienst").toLowerCase() + ", " + p.titel, "")]); }))));
+      knoppen.push(preekLink({ slug: wb.knop.slug }, wb.knop.tekst, "knop knop-licht"));
+      knoppen.push(el("a", { klas: "knop knop-rand", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }));
+    } else {
+      knoppen.push(el("a", { klas: "knop knop-licht", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }));
+    }
     var links = el("div", {}, [
-      el("span", { klas: "periode-chip" }, [el("b"), per.naam + (week[0] ? " · " + K.zondagNaam(week[0].datum).replace(/^(Eerste|Tweede|Derde|Vierde) advent$/, "$1 adventszondag") : "")]),
+      el("span", { klas: "periode-chip" }, [el("b"), chip]),
+      el("p", { klas: "held-week", tekst: wb.bereik }),
       el("h1", {}, ["Reis met ", el("em", { tekst: "ons" }), " mee"]),
-      el("p", { klas: "ondertitel", tekst: "Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg." }),
-      el("div", { klas: "held-knoppen" }, [
-        week[0] ? el("a", { klas: "knop knop-licht", href: link("preek/" + week[0].slug), "data-nav": "preek/" + week[0].slug, tekst: "Begin bij deze zondag" }) : null,
-        el("a", { klas: "knop knop-rand", href: link("reis"), "data-nav": "reis", tekst: "Bekijk de reis" }),
-      ]),
+      nu || el("p", { klas: "ondertitel", tekst: "Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg." }),
+      el("div", { klas: "held-knoppen" }, knoppen),
     ]);
     var beeld = heldBeeld(per, aw || 1);
     if (aw) {
@@ -292,13 +339,17 @@
     }
     binnen.appendChild(links); binnen.appendChild(beeld); held.appendChild(binnen); f.appendChild(held);
 
-    // Deze zondag
+    // Woensdag: ‘Even stilstaan’ direct onder de held (alleen als het woensdagmoment er al staat).
+    if (wsPreek && wb.modus === "woensdag") f.appendChild(woensdagBand(wsPreek, true));
+
+    // De preek(en) van deze week, of de laatste preek als er deze week nog niets is. Geen lege sectie.
+    var lijstPreken = wb.deze.length ? wb.deze : wb.vorige;
     var zondag = el("section", { klas: "sectie", "aria-labelledby": "kopZondag" }, [el("div", { klas: "wrap" })]);
     var zw = zondag.firstChild;
-    zw.appendChild(el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: week[0] ? K.lang(week[0].datum, true) : "Deze week" }), el("h2", { id: "kopZondag", tekst: week.length > 1 ? "De preken van deze zondag" : "De preek van deze zondag" })]), el("p", { tekst: per.uitleg || "" })]));
+    var kopTekst = !wb.deze.length ? (lijstPreken.length > 1 ? "De laatste preken" : "De laatste preek") : wb.vandaagDienst && wb.deze.length === wb.hoofd.length ? (lijstPreken.length > 1 ? "De preken van vandaag" : "De preek van vandaag") : lijstPreken.length > 1 ? "De preken van deze week" : "De preek van deze week";
+    zw.appendChild(el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: lijstPreken[0] ? K.lang(lijstPreken[0].datum, true) : "" }), el("h2", { id: "kopZondag", tekst: kopTekst })]), el("p", { tekst: per.uitleg || "" })]));
     var pk = el("div", { klas: "preken" });
-    if (!week.length) pk.appendChild(el("p", { tekst: "De eerste preek verschijnt hier binnenkort." }));
-    week.forEach(function (p) {
+    lijstPreken.forEach(function (p) {
       var kaart = el("article", { klas: "preekkaart" }, [
         el("div", { klas: "preek-meta" }, [el("span", { tekst: DIENST[p.dienst] || "Dienst" }), el("span", { tekst: K.zondagNaam(p.datum) }), p.status ? el("span", { tekst: "Status: " + p.status + (p.openbaar ? "" : " (niet openbaar)") }) : null]),
         el("h3", {}, [el("a", { href: link("preek/" + p.slug), "data-nav": "preek/" + p.slug, style: "color:inherit;text-decoration:none", tekst: p.titel })]),
@@ -313,7 +364,7 @@
       preek(p.slug).then(function (v) { var b = bijbeltekst(v.inhoud.kerntekst); if (b) kaart.insertBefore(b, knoppen); }).catch(function () {});
     });
     zw.appendChild(pk);
-    f.appendChild(zondag);
+    if (lijstPreken.length) f.appendChild(zondag);
 
     // Vier ingangen als reisroute: vier haltes langs één weg, in de sfeer van het hoofdbeeld.
     var ing = el("section", { klas: "route", "aria-labelledby": "kopIngang" });
@@ -337,21 +388,8 @@
     ing.appendChild(rw);
     f.appendChild(ing);
 
-    // Woensdag
-    var ws = el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" })]);
-    var p0 = week[0];
-    if (p0) {
-      var wsDatum = K.plus(p0.datum, 3);
-      var zichtbaar = p0.woensdag_vanaf && Date.parse(p0.woensdag_vanaf) <= Date.now();
-      var wbTekst = el("div", {}, [el("span", { klas: "boventitel", tekst: "Midden in de week" }), el("h3", { tekst: "Even stilstaan" }), el("p", { tekst: zichtbaar ? "Een korte terugblik op de preek van zondag: één tekst, één vraag, één stap. Voor jezelf of samen aan tafel." : "Woensdag " + K.lang(wsDatum).replace(/ \d{4}$/, "") + " verschijnt hier een korte terugblik op de preek. Voor jezelf of samen aan tafel." })]);
-      var dag = new Date(Date.parse(wsDatum));
-      ws.firstChild.appendChild(el("div", { klas: "woensdag-band" }, [
-        el("div", { klas: "wb-dag", "aria-hidden": "true" }, [el("span", {}, [el("small", { tekst: "woensdag" }), el("b", { tekst: String(dag.getUTCDate()) })])]),
-        wbTekst,
-        el("div", { klas: "held-knoppen" }, [zichtbaar ? el("a", { klas: "knop", href: link("woensdag"), "data-nav": "woensdag", tekst: "Even stilstaan" }) : el("a", { klas: "knop knop-zacht", href: API + "/even-stilstaan.ics", download: "even-stilstaan.ics", tekst: "Herinnering in mijn agenda" })]),
-      ]));
-      f.appendChild(ws);
-    }
+    // Woensdag (na woensdag nog de rest van de week; alleen als het woensdagmoment gepubliceerd en zichtbaar is)
+    if (wsPreek && wb.modus !== "woensdag") f.appendChild(woensdagBand(wsPreek, false));
 
     // Reis-voorproef
     var rs = el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" }, [el("div", { klas: "sectie-kop" }, [el("div", {}, [el("span", { klas: "boventitel", tekst: "Door het kerkelijk jaar" }), el("h2", { tekst: "Onze reis" })]), el("a", { href: link("reis"), "data-nav": "reis", tekst: "Bekijk de hele reis →" })])])]);
@@ -362,7 +400,7 @@
     var kp = el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" })]);
     var twee = el("div", { klas: "tweeluik" });
     var kb = el("div", { klas: "tegel-beeld", "aria-hidden": "true" }); kb.innerHTML = GM.teken.svg(GM.teken.scene({ woorden: ["licht", "kerk", "familie", "sterren"], breedte: 800, hoogte: 450, modus: "lijn" }), 800, 450, "lijn");
-    twee.appendChild(el("a", { klas: "tegel", href: link("kleurplaat"), "data-nav": "kleurplaat" }, [kb, el("div", { klas: "tegel-tekst" }, [el("h3", { tekst: "Maak je eigen kleurplaat" }), el("p", { tekst: "Kies woorden uit de preek en maak een kleurplaat om te printen." })])]));
+    twee.appendChild(el("a", { klas: "tegel", href: link("kleurplaat"), "data-nav": "kleurplaat" }, [kb, el("div", { klas: "tegel-tekst" }, [el("h3", { tekst: "Kleurplaat bij de preek" }), el("p", { tekst: "Kies een kleurplaat of maak er zelf een, en print hem." })])]));
     if (staat.start.kerk.prikbord_open || staat.start.kerk.inzenden_open) {
       var pb = el("div", { klas: "tegel-beeld prikbord-tegel", "aria-hidden": "true" });
       [["regenboog", "ark", "duif"], ["kaarsen", "sterren"], ["familie", "huis", "zon"]].forEach(function (w, n) {
@@ -412,7 +450,7 @@
     var gezien = {}, laatste = [-999, -999, -999], laatsteY = -999;
     pts.forEach(function (p) {
       var per = K.periodeOp(p.z.datum, eigen);
-      if (!per || gezien[per.naam]) return;
+      if (!per || !per.naam || gezien[per.naam]) return;
       gezien[per.naam] = 1;
       if (per.sleutel === "goede-vrijdag" || per.sleutel === "eeuwigheid") return;
       if (staand) {
@@ -472,7 +510,7 @@
       el("h1", { tekst: G ? G.naam : p.titel }),
       el("p", { tekst: (G ? p.titel + " · " : "") + p.schrift + " · " + K.lang(p.datum) + " (" + (DIENST[p.dienst] || "dienst").toLowerCase() + ")" }),
     ])]);
-    var zelfde = (staat.start.preken || []).filter(function (x) { return x.datum === p.datum; });
+    var zelfde = (staat.start.preken || []).filter(function (x) { return x.datum === p.datum; }).sort(opDienst);
     if (zelfde.length > 1 || groep) {
       var keuze = el("div", { klas: "preekkeuze" });
       if (zelfde.length > 1) zelfde.forEach(function (x) { keuze.appendChild(nav((groep ? groep : "preek") + "/" + x.slug, (DIENST[x.dienst] || "") + ": " + x.titel, { "aria-current": x.slug === p.slug ? "true" : "false" })); });
@@ -534,36 +572,219 @@
     return b;
   }
 
-  /** Prentenboek: één bladzijde tegelijk, met bladeren (knoppen, pijltjes, vegen). Alle tekst blijft voorleesbaar. */
-  function prentenboek(delen) {
-    var i = 0;
-    var boek = el("div", { klas: "prentenboek", role: "region", "aria-roledescription": "prentenboek", "aria-label": "Het verhaal" });
+  // Prentenboek: één grote plaat per bladzijde, zonder tekst erover. De verhaaltekst staat los: voorlezen (per bladzijde,
+  // bladert vanzelf door) en een optionele leesweergave onder de plaat. Een ingesproken opname (audio_id) gaat voor op de
+  // stem van het apparaat.
+  // Platen en voorlezen horen bij elkaar: een bladzijde komt pas in beeld als haar plaat helemaal klaar is (tot dan
+  // blijft de vorige staan), en het voorlezen van een bladzijde begint pas als haar plaat te zien is. Het laden zelf
+  // (volledig ophalen, controleren, decoderen, opnieuw proberen) staat in platen.js.
+  var openBoek = null;
+  function prentenboek(delen, opties) {
+    opties = opties || {};
+    var i = -1, doel = 0, leest = false, gepauzeerd = false, lezer = null, speler = null, geluid = null, leesBeurt = 0, weg = false;
+    var leesMee = lees("pb-lees") === "1";
+    var boek = el("div", { klas: "prentenboek" + (leesMee ? " met-tekst" : ""), role: "region", "aria-roledescription": "prentenboek", "aria-label": opties.titel || "Het verhaal" });
     var bladen = el("div", { klas: "pb-bladen" });
+    var straks = el("p", { klas: "pb-straks", role: "status", hidden: "" }, ["De plaat wordt geladen…"]);
+    var varianten = opties.beelden || {};
+    // Per bladzijde: het vak van de plaat en haar toestand (klaar | laadt | wacht | fout). Bladzijden met een tekening uit
+    // de eigen tekenset zijn meteen klaar.
+    var platen = [];
+    // Gewenste breedte in beeldpunten: de breedte van de plaat maal de schermdichtheid (hoogstens 2: scherper is op een
+    // telefoon niet te zien en kost alleen laadtijd). Bij het opbouwen staat het boek nog niet in de pagina: dan schatten.
+    function nodigeBreedte() { var b = bladen.clientWidth || Math.min(980, (window.innerWidth || 390) - 24); return Math.round(b * Math.min(2, window.devicePixelRatio || 1)); }
+    function zetWacht(pl) { leeg(pl.vak); pl.vak.appendChild(el("div", { klas: "pb-wacht" }, [el("span", { tekst: "De plaat wordt geladen…" })])); }
+    function zetFout(pl, n) {
+      leeg(pl.vak);
+      pl.vak.appendChild(el("div", { klas: "pb-fout", role: "alert" }, [
+        el("p", {}, [el("strong", { tekst: "Deze plaat kon niet worden geladen." }), el("br"), "Controleer je internetverbinding."]),
+        el("button", { type: "button", klas: "knop", tekst: "Probeer opnieuw", onclick: function () { laad(n, true).then(function () { if (leest && !gepauzeerd && i === n && !lezer && !speler) leesBlad(n); }, function () {}); } }),
+      ]));
+    }
+    /** Laadt de plaat van bladzijde n (één keer tegelijk). De belofte slaagt als de plaat in haar vak staat. */
+    function laad(n, voorrang) {
+      var pl = platen[n];
+      if (!pl || pl.staat === "klaar") return Promise.resolve();
+      if (pl.belofte) return pl.belofte;
+      pl.staat = "laadt";
+      if (!pl.vak.querySelector(".pb-wacht")) zetWacht(pl);
+      pl.belofte = GM.platen.laad({ id: pl.id, varianten: varianten[pl.id], alt: pl.alt, nodig: nodigeBreedte(), voorrang: voorrang, gestopt: function () { return weg; }, adres: beeld, app: APP }).then(function (r) {
+        if (weg) { URL.revokeObjectURL(r.url); return; }
+        pl.staat = "klaar"; pl.url = r.url;
+        leeg(pl.vak); pl.vak.appendChild(r.img);
+        laadVolgende();
+      }, function (e) {
+        pl.belofte = null;
+        if (weg) throw e;
+        pl.staat = "fout"; zetFout(pl, n);
+        laadVolgende();
+        throw e;
+      });
+      return pl.belofte;
+    }
+    /** Op de achtergrond de volgende platen ophalen, in leesvolgorde, één tegelijk naast de plaat waar op gewacht wordt. */
+    function laadVolgende() {
+      if (weg || platen.some(function (pl) { return pl && pl.staat === "laadt"; })) return;
+      for (var d = 0; d < delen.length; d++) {
+        var n = (Math.max(doel, 0) + d) % delen.length;
+        if (platen[n] && platen[n].staat === "wacht") { laad(n, false).catch(function () {}); return; }
+      }
+    }
+    /** Is de plaat van bladzijde n klaar om te tonen? Zo niet: laden (met voorrang) en daarop wachten. */
+    function plaatKlaar(n) { return platen[n] && platen[n].staat !== "klaar" ? laad(n, true) : Promise.resolve(); }
+    function naTekenen() { return new Promise(function (ok) { var f = window.requestAnimationFrame || function (g) { setTimeout(g, 16); }; f(function () { f(ok); }); }); }
     delen.forEach(function (deel, n) {
-      var bd = el("div", { klas: "pb-plaat" }); bd.innerHTML = GM.teken.plaat(deel.beeld || "sterren", { breedte: 800, hoogte: 600, kaarsen: 1, label: "Plaat bij bladzijde " + (n + 1) });
-      bladen.appendChild(el("figure", { klas: "pb-blad", "aria-hidden": n ? "true" : "false", "data-n": n }, [bd, el("figcaption", {}, [el("span", { klas: "pb-nr", tekst: n + 1 + "" }), el("p", { tekst: deel.tekst })])]));
+      var plaat = deel.plaat || {};
+      var bd = el("div", { klas: "pb-plaat" });
+      if (plaat.beeld_id) { platen[n] = { id: plaat.beeld_id, alt: plaat.alt || "", vak: bd, staat: "wacht", belofte: null, url: null }; zetWacht(platen[n]); }
+      else bd.innerHTML = GM.teken.plaat(deel.beeld || "sterren", { breedte: 800, hoogte: 600, kaarsen: 1, label: plaat.alt || "Plaat bij het verhaal" });
+      bladen.appendChild(el("figure", { klas: "pb-blad", "aria-hidden": "true", "data-n": n }, [bd, el("figcaption", { klas: "pb-tekst" }, [el("p", { tekst: deel.tekst })])]));
     });
-    var vorige = el("button", { type: "button", klas: "pb-knop", "aria-label": "Vorige bladzijde", tekst: "‹" });
-    var volgende = el("button", { type: "button", klas: "pb-knop", "aria-label": "Volgende bladzijde", tekst: "›" });
+    var vorige = el("button", { type: "button", klas: "pb-knop", "aria-label": "Vorige bladzijde" }, ["‹"]);
+    var volgende = el("button", { type: "button", klas: "pb-knop", "aria-label": "Volgende bladzijde" }, ["›"]);
     var stippen = el("div", { klas: "pb-stippen", "aria-hidden": "true" });
     delen.forEach(function () { stippen.appendChild(el("span")); });
-    var status = el("p", { klas: "pb-status", role: "status", "aria-live": "polite" });
-    function ga(n) {
-      i = Math.max(0, Math.min(delen.length - 1, n));
-      [].forEach.call(bladen.children, function (b, k) { b.classList.toggle("nu", k === i); b.classList.toggle("voor", k < i); b.setAttribute("aria-hidden", String(k !== i)); });
+    var status = el("p", { klas: "sr", role: "status", "aria-live": "polite" });
+    var heeftStem = spraak || delen.some(function (d) { return d.audio_id; });
+    var leesKnop = heeftStem ? el("button", { type: "button", klas: "pb-voorlees", "aria-pressed": "false" }, [el("span", { klas: "pb-icoon", "aria-hidden": "true", tekst: "▶" }), el("span", { klas: "pb-label", tekst: "Voorlezen" })]) : null;
+    var meeKnop = el("button", { type: "button", klas: "pb-mee", "aria-pressed": String(leesMee) }, ["Lees mee"]);
+    function zetKnop() {
+      if (!leesKnop) return;
+      leesKnop.setAttribute("aria-pressed", String(leest && !gepauzeerd));
+      leesKnop.firstChild.textContent = leest && !gepauzeerd ? "❚❚" : "▶";
+      leesKnop.lastChild.textContent = leest && !gepauzeerd ? "Pauze" : gepauzeerd ? "Verder" : "Voorlezen";
+    }
+    function stopStem() {
+      leesBeurt++;
+      if (lezer) { lezer.stop(); lezer = null; }
+      if (speler) { speler.pause(); speler = null; }
+    }
+    function stop() { stopStem(); leest = false; gepauzeerd = false; straks.hidden = true; zetKnop(); }
+    function metStem(deel, verder) {
+      lezer = GM.voorlees.lezer([deel.voorlees || deel.tekst], { tempo: 0.88, klaar: function (fout) { if (!fout) verder(); else stop(); } });
+      lezer.start();
+    }
+    /** Na het voorlezen van bladzijde n: de volgende bladzijde, maar pas als haar plaat klaarstaat. */
+    function naBlad(n) {
+      if (!leest) return;
+      if (n + 1 >= delen.length) return stop();
+      var beurt = leesBeurt;
+      lezer = null; speler = null;
+      if (platen[n + 1] && platen[n + 1].staat !== "klaar") { straks.textContent = "De volgende plaat wordt geladen…"; straks.hidden = false; }
+      plaatKlaar(n + 1).then(function () {
+        if (!leest || beurt !== leesBeurt || weg) return;
+        ga(n + 1, true);
+        setTimeout(function () { if (leest && !gepauzeerd && i === n + 1 && beurt === leesBeurt) leesBlad(n + 1); }, 700);
+      }, function () {
+        if (beurt !== leesBeurt || weg) return;
+        toonBlad(n + 1); // met de melding en de knop ‘Probeer opnieuw’
+        stop();
+      });
+    }
+    /** Leest bladzijde n voor zodra haar plaat te zien is. Staat de plaat er al, dan meteen (nog binnen de tik). */
+    function leesBlad(n) {
+      stopStem();
+      var beurt = leesBeurt, deel = delen[n];
+      var begin = function () {
+        if (beurt !== leesBeurt || !leest || gepauzeerd || i !== n || weg) return;
+        var verder = function () { if (beurt === leesBeurt) naBlad(n); };
+        if (deel.audio_id && geluid) {
+          speler = geluid;
+          if (GM.voorlees && GM.voorlees.registreer) GM.voorlees.registreer(speler);
+          var adres = beeld("/media/" + deel.audio_id);
+          if (speler.getAttribute("data-adres") !== adres) { speler.src = adres; speler.setAttribute("data-adres", adres); }
+          speler.onended = verder;
+          speler.onerror = function () { speler = null; if (beurt !== leesBeurt) return; if (spraak) metStem(deel, verder); else stop(); };
+          try { speler.currentTime = 0; } catch (e) { /* nog niet geladen */ }
+          speler.muted = false;
+          var p = speler.play();
+          if (p && p.catch) p.catch(function () { if (beurt !== leesBeurt) return; speler = null; if (spraak) metStem(deel, verder); else stop(); });
+          // De opname van de volgende bladzijde alvast ophalen (komt daarna uit de cache: geen stilte tussen bladzijden).
+          var na = delen[n + 1];
+          if (na && na.audio_id && window.fetch && !na.opgehaald) { na.opgehaald = true; try { fetch(beeld("/media/" + na.audio_id), { priority: "low" }).catch(function () {}); } catch (e) { /* oude browser */ } }
+        } else if (spraak) metStem(deel, verder);
+        else stop();
+      };
+      if (!platen[n] || platen[n].staat === "klaar") return begin();
+      plaatKlaar(n).then(naTekenen).then(begin, function () { if (beurt === leesBeurt) stop(); });
+    }
+    /**
+     * Binnen de tik op ‘Voorlezen’: de stem van het toestel en de speler vrijgeven. iOS laat geluid dat later begint (na
+     * het laden van de plaat) alleen toe als het in een tik is gestart.
+     */
+    function geefStemVrij() {
+      if (spraak && GM.voorlees.ontgrendel) GM.voorlees.ontgrendel();
+      var metOpname = delen.filter(function (d) { return d.audio_id; })[0];
+      if (!metOpname || geluid) return;
+      try {
+        geluid = new Audio();
+        geluid.preload = "auto"; geluid.muted = true;
+        var adres = beeld("/media/" + (delen[Math.max(i, 0)].audio_id || metOpname.audio_id));
+        geluid.src = adres; geluid.setAttribute("data-adres", adres);
+        var p = geluid.play(), stil = function () { if (speler !== geluid) { geluid.pause(); } };
+        if (p && p.then) p.then(stil, function () {}); else stil();
+      } catch (e) { geluid = null; }
+    }
+    if (leesKnop) leesKnop.addEventListener("click", function () {
+      if (leest && !gepauzeerd) { gepauzeerd = true; if (lezer) lezer.pauze(); if (speler) speler.pause(); zetKnop(); return; }
+      if (leest && gepauzeerd) { gepauzeerd = false; if (lezer) lezer.verder(); else if (speler) speler.play(); else leesBlad(Math.max(i, 0)); zetKnop(); return; }
+      leest = true; gepauzeerd = false; zetKnop(); geefStemVrij(); leesBlad(Math.max(i, 0));
+    });
+    meeKnop.addEventListener("click", function () { leesMee = !leesMee; bewaar("pb-lees", leesMee ? "1" : null); boek.classList.toggle("met-tekst", leesMee); meeKnop.setAttribute("aria-pressed", String(leesMee)); });
+    /** Zet bladzijde n in beeld. */
+    function toonBlad(n) {
+      i = n; doel = n; straks.hidden = true;
+      [].forEach.call(bladen.children, function (b, k) { if (b === straks) return; b.classList.toggle("nu", k === i); b.classList.toggle("voor", k < i); b.setAttribute("aria-hidden", String(k !== i)); });
       [].forEach.call(stippen.children, function (st, k) { st.classList.toggle("nu", k === i); });
       vorige.disabled = i === 0; volgende.disabled = i === delen.length - 1;
-      status.textContent = "Bladzijde " + (i + 1) + " van " + delen.length;
+      status.textContent = "Bladzijde " + (i + 1) + " van " + delen.length + (platen[i] && platen[i].staat === "fout" ? ". De plaat kon niet worden geladen." : "");
+      laadVolgende();
     }
-    vorige.addEventListener("click", function () { ga(i - 1); });
-    volgende.addEventListener("click", function () { ga(i + 1); });
-    boek.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") { ga(i + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { ga(i - 1); e.preventDefault(); } });
+    /**
+     * Naar bladzijde n. Staat haar plaat nog niet klaar, dan blijft de huidige bladzijde staan tot die er is (bij de
+     * eerste bladzijde is er nog niets: dan staat er een rustig wachtvak). Wie snel doorbladert, komt uit op de laatst
+     * gekozen bladzijde.
+     */
+    function ga(n, doorLezer) {
+      n = Math.max(0, Math.min(delen.length - 1, n));
+      var oud = i, metLezen = !doorLezer && leest;
+      doel = n;
+      vorige.disabled = n === 0; volgende.disabled = n === delen.length - 1;
+      var klaar = function () {
+        if (weg || doel !== n) return;
+        toonBlad(n);
+        // Zelf bladeren tijdens het voorlezen: de nieuwe bladzijde wordt voorgelezen (geen overlappende stem).
+        if (metLezen && leest && oud !== n) { gepauzeerd = false; zetKnop(); leesBlad(n); }
+      };
+      if (i < 0 || !platen[n] || platen[n].staat === "klaar") { if (i < 0) plaatKlaar(n).catch(function () { if (!weg && i === n) toonBlad(n); }); return klaar(); }
+      straks.textContent = "De plaat wordt geladen…"; straks.hidden = false;
+      plaatKlaar(n).then(klaar, klaar);
+    }
+    vorige.addEventListener("click", function () { ga(doel - 1); });
+    volgende.addEventListener("click", function () { ga(doel + 1); });
+    boek.addEventListener("keydown", function (e) { if (e.target.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return; if (e.key === "ArrowRight") { ga(doel + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { ga(doel - 1); e.preventDefault(); } });
     var x0 = null;
     bladen.addEventListener("pointerdown", function (e) { x0 = e.clientX; });
-    bladen.addEventListener("pointerup", function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) ga(i + (dx < 0 ? 1 : -1)); });
+    bladen.addEventListener("pointerup", function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) ga(doel + (dx < 0 ? 1 : -1)); });
+    bladen.appendChild(straks);
+    boek.appendChild(el("div", { klas: "pb-balk" }, [leesKnop, meeKnop]));
     boek.appendChild(bladen);
-    boek.appendChild(el("div", { klas: "pb-bediening" }, [vorige, el("div", {}, [stippen, status]), volgende]));
+    boek.appendChild(el("div", { klas: "pb-bediening" }, [vorige, stippen, volgende]));
+    boek.appendChild(status);
+    // Verbinding terug: platen die niet lukten opnieuw proberen, de zichtbare bladzijde eerst.
+    function weerOnline() { platen.forEach(function (pl, n) { if (pl && pl.staat === "fout" && n === i) laad(n, true).catch(function () {}); }); platen.forEach(function (pl) { if (pl && pl.staat === "fout") { pl.staat = "wacht"; zetWacht(pl); } }); laadVolgende(); }
+    window.addEventListener("online", weerOnline);
     ga(0);
+    boek.stopVoorlezen = stop;
+    /** Het boek sluiten (andere pagina of leeftijd): voorlezen stopt, lopende downloads tellen niet meer, geheugen vrij. */
+    boek.ruimOp = function () {
+      stop(); weg = true;
+      window.removeEventListener("online", weerOnline);
+      platen.forEach(function (pl) { if (pl && pl.url) { URL.revokeObjectURL(pl.url); pl.url = null; } });
+      if (geluid) { try { geluid.pause(); geluid.removeAttribute("src"); geluid.load(); } catch (e) { /* al weg */ } geluid = null; }
+    };
+    if (openBoek) openBoek.ruimOp();
+    openBoek = boek;
     return boek;
   }
 
@@ -579,14 +800,13 @@
     f.appendChild(kopVoor(p, "kinderen", keuze));
     var w = el("div", { klas: "wrap inhoud" });
     if (d.titel) w.appendChild(el("h2", { tekst: d.titel }));
-    var verhaal = prentenboek(d.verhaal || []);
-    var vk = voorleesKnop(function () { return (d.verhaal || []).map(function (x) { return x.tekst; }).join(" "); });
-    w.appendChild(el("section", { klas: "boek-sectie" }, [el("div", { klas: "boek-kop" }, [herkomst("verwerking", "Het verhaal, verteld voor kinderen"), vk]), verhaal]));
+    var verhaal = prentenboek(d.verhaal || [], { titel: d.titel, beelden: p.beelden });
+    w.appendChild(el("section", { klas: "boek-sectie" }, [el("div", { klas: "boek-kop" }, [herkomst("verwerking", "Het verhaal, verteld voor kinderen")]), verhaal]));
     if (d.kern) w.appendChild(blok("Wat leren we?", [el("p", { klas: "kern", tekst: d.kern })]));
     if (d.onthoudtekst) w.appendChild(blok("Om te onthouden", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(d.onthoudtekst)], "onthoud"));
     var acts = activiteitenBlok(d.activiteiten, { niveau: niv, titel: "Spelletjes en opdrachten" });
     if (acts) w.appendChild(acts);
-    w.appendChild(blok("Kleurplaat", [el("p", { tekst: "Kies woorden uit het verhaal en maak je eigen kleurplaat. Daarna kun je hem printen." }), el("a", { klas: "knop", href: link("kleurplaat?preek=" + p.slug), "data-nav": "kleurplaat?preek=" + p.slug, tekst: "Maak een kleurplaat" })]));
+    w.appendChild(blok("Kleurplaat", [el("p", { tekst: "Kies een kleurplaat bij het verhaal, of maak er zelf een. Daarna kun je hem printen." }), el("a", { klas: "knop", href: link("kleurplaat?preek=" + p.slug), "data-nav": "kleurplaat?preek=" + p.slug, tekst: "Naar de kleurplaat" })]));
     var rij = el("div", { klas: "blok-rij" });
     if (d.thuis) rij.appendChild(blok("Thuis samen doen", [herkomst("verwerking", "Opdracht"), el("p", { tekst: d.thuis })]));
     if (d.gebed) rij.appendChild(blok("Samen bidden", [herkomst("verwerking", "Gebed"), el("p", { tekst: d.gebed, style: "font-size:1.15rem" })]));
@@ -693,16 +913,13 @@
       sam.appendChild(mb);
     }
     var woorden = (i.samenvatting && i.samenvatting.kort || "").split(/\s+/).length;
-    w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: "Leestijd ongeveer " + Math.max(1, Math.round(woorden / 200)) + " minuten" }), voorleesKnop(function () { return alinea.join(" "); }), el("div", { style: "height:10px" }), sam]));
+    w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: (function (m) { return "Leestijd ongeveer " + m + (m === 1 ? " minuut" : " minuten"); })(Math.max(1, Math.round(woorden / 200))) }), voorleesKnop(function () { return alinea; }), el("div", { style: "height:10px" }), sam]));
     if (i.kerntekst) w.appendChild(blok("Kerntekst", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(i.kerntekst)]));
     var uit = (i.uitspraken || []).filter(function (u) { return u.herkomst === "predikant"; });
     if (uit.length) w.appendChild(blok("Om te onthouden", [herkomst("predikant", "Uit de preek")].concat(uit.map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))));
     if (v.punten && v.punten.length) w.appendChild(blok("De belangrijkste punten", [herkomst("samenvatting", "Samenvatting"), lijst(v.punten, "ol")]));
-    if (i.verbanden && i.verbanden.length) {
-      var vb = blok("Bijbelse verbanden", [herkomst("uitleg", "Verbanden in de Schrift")]);
-      i.verbanden.forEach(function (x) { vb.appendChild(el("div", { klas: "verband" }, [el("div", {}, [el("span", { klas: "ref", tekst: x.ref }), el("span", { klas: "testament", tekst: (x.testament === "NT" ? "Nieuwe Testament" : "Oude Testament") + (x.herkomst === "preek" ? " · genoemd in de preek" : " · aanvulling") })]), el("div", {}, [el("strong", { tekst: x.titel }), el("p", { tekst: x.uitleg, style: "margin:4px 0 0" })])])); });
-      w.appendChild(vb);
-    }
+    // Schriftverbanden staan uitgebreid bij Verdieping; hier alleen een verwijzing (geen dubbele teksten).
+    if (i.verbanden && i.verbanden.length) w.appendChild(el("p", { klas: "klein" }, ["Verder lezen in de Bijbel: " + i.verbanden.slice(0, 4).map(function (x) { return x.ref; }).join(" · ") + ". ", nav("verdieping/" + p.slug, "Meer bij Verdieping →")]));
     var rij = el("div", { klas: "blok-rij" });
     if (v.bezinning && v.bezinning.length) rij.appendChild(blok("Voor jezelf", [herkomst("verwerking", "Bezinning"), lijst(v.bezinning)]));
     if (v.toepassing && v.toepassing.length) rij.appendChild(blok("In de praktijk", [herkomst("verwerking", "Toepassing"), lijst(v.toepassing)]));
@@ -727,7 +944,7 @@
     var w = el("div", { klas: "wrap inhoud smal" });
     var lang = el("div", { klas: "leeskolom" });
     (i.samenvatting && i.samenvatting.lang || []).forEach(function (x) { if (x.kop) lang.appendChild(el("h3", { tekst: x.kop })); String(x.tekst || "").split(/\n\n+/).forEach(function (t) { lang.appendChild(el("p", { tekst: t })); }); });
-    w.appendChild(blok("De preek", [herkomst("samenvatting", "Uitgebreide samenvatting van de preek"), voorleesKnop(lang), el("div", { style: "height:10px" }), lang]));
+    w.appendChild(blok("De preek", [herkomst("samenvatting", "Uitgebreide samenvatting van de preek"), voorleesKnop(function () { return (i.samenvatting && i.samenvatting.lang || []).reduce(function (a, x) { return a.concat([x.kop ? x.kop + "." : ""], String(x.tekst || "").split(/\n\n+/)); }, []); }), el("div", { style: "height:10px" }), lang]));
     if (i.opbouw && i.opbouw.length) {
       var ob = blok("Opbouw van de preek", [herkomst("samenvatting", "Samenvatting")]);
       i.opbouw.forEach(function (x) { ob.appendChild(el("h3", { tekst: x.kop })); ob.appendChild(lijst(x.punten)); });
@@ -769,7 +986,9 @@
   // ---------- woensdag ----------
   function woensdag(slug) {
     titel("Even stilstaan");
-    var kies = slug || ((dezeWeek()[0] || {}).slug);
+    var week = dezeWeek();
+    // Eén woensdagmoment per week: van de centrale preek van zondag (anders de eerste dienst die er een heeft).
+    var kies = slug || ((week.filter(function (x) { return x.woensdag_vanaf; })[0] || week[0] || {}).slug);
     if (!kies) return Promise.resolve(el("div", { klas: "wrap inhoud" }, [el("p", { tekst: "Er is nog geen preek." })]));
     return preek(kies).then(function (p) {
       thema(p.datum);
@@ -800,7 +1019,10 @@
         kaart.appendChild(el("p", { klas: "kern", tekst: x.kern || ws.kernvraag }));
         var stappen = [["1", "Lees", x.tekst ? bijbeltekst(x.tekst) : null], ["2", "Denk na", x.vraag ? el("p", { tekst: x.vraag, style: "font-weight:600;font-size:1.1rem" }) : null], ["3", "Doe", x.toepassing ? el("p", { tekst: x.toepassing }) : null], ["4", "Bid", x.gebed ? el("p", { tekst: x.gebed }) : null]];
         stappen.forEach(function (s) { if (s[2]) kaart.appendChild(el("div", { klas: "ws-stap" }, [el("b", { tekst: s[0] }), el("div", {}, [el("h3", { tekst: s[1] }), s[2]])])); });
-        var vk = voorleesKnop(kaart); if (vk) kaart.appendChild(vk);
+        var vk = voorleesKnop(function () {
+          return [x.kern || ws.kernvraag, x.tekst && x.tekst.tekst ? "Uit de Bijbel, " + x.tekst.ref + ". " + x.tekst.tekst : "", x.vraag ? "Om over na te denken. " + x.vraag : "", x.toepassing ? "Voor deze week. " + x.toepassing : "", x.gebed ? "Laten we bidden. " + x.gebed : ""];
+        });
+        if (vk) kaart.appendChild(vk);
       }
       [["kinderen", "Kinderen"], ["tieners", "Tieners"], ["volwassenen", "Volwassenen"], ["verdieping", "Verdieping"]].forEach(function (g) { tabs.appendChild(el("button", { type: "button", klas: "chip", "data-g": g[0], tekst: g[1], onclick: function () { tekenGroep(g[0]); } })); });
       w.appendChild(tabs); w.appendChild(kaart);
@@ -871,7 +1093,10 @@
           if (bij.length) { var pl = el("div", { klas: "preeklinks" }); bij.forEach(function (p) { pl.appendChild(nav("preek/" + p.slug, "Preek: " + p.titel)); }); li.appendChild(pl); }
           ol.appendChild(li);
         });
-        vak.appendChild(blok("De Bijbelse tijdlijn", [el("p", { klas: "klein", tekst: "Geschiedenis staat in Bijbelse volgorde, zonder jaartallen. De wederkomst en de nieuwe aarde zijn Bijbelse verwachting: we weten dat ze komen, niet wanneer." }), ol]));
+        // De reisgenoot uit het beeldmerk loopt één keer aan boven de tijdlijn en blijft dan staan (merk/, via merk.js).
+        var band = el("div", { "aria-hidden": "true" });
+        try { if (window.BRMerk) window.BRMerk.reisband(band); } catch (e) { /* zonder reisgenoot blijft de tijdlijn gewoon werken */ }
+        vak.appendChild(blok("De Bijbelse tijdlijn", [band, el("p", { klas: "klein", tekst: "Geschiedenis staat in Bijbelse volgorde, zonder jaartallen. De wederkomst en de nieuwe aarde zijn Bijbelse verwachting: we weten dat ze komen, niet wanneer." }), ol]));
       }
     }
     [["jaar", "Kerkelijk jaar"], ["tijdlijn", "Bijbelse tijdlijn"]].forEach(function (x) { keuze.appendChild(el("button", { type: "button", "data-s": x[0], tekst: x[1], onclick: function () { teken(x[0]); } })); });
@@ -882,6 +1107,14 @@
   }
 
   // ---------- kleurplaat ----------
+  /** Klein voorbeeld van een kleurplaat voor de keuzelijst: de snelle versie (WebP, anders JPEG), anders het origineel. */
+  function kpVoorbeeld(id, beelden) {
+    var v = (beelden && beelden[id]) || [], webp = null, jpg = null;
+    v.forEach(function (x) { if (x.f === "webp") webp = webp || x; else jpg = jpg || x; });
+    var img = el("img", { src: beeld("/kleurplaat/" + (jpg ? jpg.id : id) + ".jpg"), alt: "", loading: "lazy", decoding: "async", width: "864", height: "1088" });
+    if (!webp) return img;
+    return el("picture", {}, [el("source", { type: "image/webp", srcset: beeld("/kleurplaat/" + webp.id + ".webp") }), img]);
+  }
   function paginaSvg(woorden, variant, onderschrift, beeldUrl) {
     var W = 1000, H = 1414;
     var binnen = beeldUrl
@@ -914,20 +1147,27 @@
     var params = new URLSearchParams(location.search || (location.hash.split("?")[1] || ""));
     var slug = params.get("preek") || ((dezeWeek()[0] || {}).slug);
     var f = document.createDocumentFragment();
-    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · Kleurplaat"]), el("h1", { tekst: "Maak je eigen kleurplaat" }), el("p", { tekst: "Kies hoogstens vier woorden uit de preek. Er verschijnt een eigen kleurplaat die je kunt printen of bewaren als PDF." })])]));
+    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · Kleurplaat"]), el("h1", { tekst: "Kleurplaat" }), el("p", { tekst: "Kies een kleurplaat bij de preek, of maak er zelf een met woorden uit de preek. Je kunt hem printen of bewaren als PDF." })])]));
     var w = el("div", { klas: "wrap inhoud" });
     var opbouw = el("div", { klas: "kp-opbouw" });
     var links = el("div"), rechts = el("div");
     var gekozen = (params.get("w") || "").split(",").filter(GM.teken.kent).slice(0, 4), variant = +(params.get("v") || 0), ai = null;
+    // Kleurplaatscènes bij de preek: in het beheer gekozen lijntekeningen (één samenhangend tafereel per scène).
+    var scene = params.get("kp") !== null && params.get("kp") !== "" ? +params.get("kp") : null;
+    var sceneVak = el("div", { klas: "kp-scenes", role: "group", "aria-label": "Kleurplaten bij de preek" });
+    var sceneKop = el("h2", { tekst: "1. Kies een kleurplaat" }), woordKop = el("h2", { tekst: "1. Kies je woorden" });
+    var sceneDeel = el("div", { hidden: true }, [sceneKop, sceneVak]);
     var onderschrift = "";
     var woordenVak = el("div", { klas: "kp-woorden", role: "group", "aria-label": "Woorden uit de preek" });
     var papier = el("div", { klas: "kp-papier print-doel" });
     var meld = el("p", { klas: "act-melding", role: "status", "aria-live": "polite" });
     function teken() {
-      [].forEach.call(woordenVak.children, function (b) { b.setAttribute("aria-pressed", String(gekozen.indexOf(b.getAttribute("data-w")) >= 0)); });
+      [].forEach.call(woordenVak.children, function (b) { b.setAttribute("aria-pressed", String(scene === null && gekozen.indexOf(b.getAttribute("data-w")) >= 0)); });
+      [].forEach.call(sceneVak.children, function (b) { b.setAttribute("aria-pressed", String(scene !== null && +b.getAttribute("data-n") === scene)); });
       papier.innerHTML = paginaSvg(gekozen, variant, onderschrift, ai);
     }
     function kies(woord) {
+      if (scene !== null) { scene = null; gekozen = []; } // van een getekende kleurplaat naar zelf samenstellen
       var i = gekozen.indexOf(woord);
       if (i >= 0) gekozen.splice(i, 1);
       else if (gekozen.length >= 4) { meld.textContent = "Je kunt hoogstens vier woorden kiezen. Haal er eerst één weg."; return; }
@@ -935,7 +1175,8 @@
       ai = null; meld.textContent = ""; teken();
     }
     function woordKnop(woord) { return el("button", { type: "button", klas: "chip", "data-w": woord, "aria-pressed": "false", tekst: woord, onclick: function () { kies(woord); } }); }
-    links.appendChild(el("h2", { tekst: "1. Kies je woorden" }));
+    links.appendChild(sceneDeel);
+    links.appendChild(woordKop);
     links.appendChild(woordenVak);
     var zoekIn = el("input", { type: "text", id: "kpZoek", list: "kpLijst", autocomplete: "off", maxlength: "20", "aria-describedby": "kpZoekUitleg", placeholder: "Bijvoorbeeld: duif" });
     var dl = el("datalist", { id: "kpLijst" }); GM.teken.woorden.forEach(function (x) { dl.appendChild(el("option", { value: x })); });
@@ -944,14 +1185,15 @@
       var v = zoekIn.value.toLowerCase().trim();
       if (!GM.teken.kent(v)) { meld.textContent = "Dat woord kennen we (nog) niet. Kies een woord uit de lijst die verschijnt als je typt."; return; }
       if (!woordenVak.querySelector('[data-w="' + v + '"]')) woordenVak.appendChild(woordKnop(v));
-      zoekIn.value = ""; if (gekozen.indexOf(v) < 0) kies(v);
+      zoekIn.value = ""; if (scene !== null || gekozen.indexOf(v) < 0) kies(v);
     } })]));
     links.appendChild(el("p", { id: "kpZoekUitleg", klas: "klein", tekst: "Alleen woorden uit onze tekenset: zo past de plaat altijd bij de Bijbel en komt er niets vreemds op." }));
     links.appendChild(meld);
     var acties = el("div", { klas: "kp-acties" });
-    acties.appendChild(el("button", { type: "button", klas: "knop knop-zacht", tekst: "Andere variant", onclick: function () { variant++; ai = null; teken(); } }));
+    var variantKnop = el("button", { type: "button", klas: "knop knop-zacht", tekst: "Andere variant", onclick: function () { if (scene !== null) { scene = null; if (!gekozen.length) gekozen = standaard.slice(0, 3); } variant++; ai = null; teken(); } });
+    acties.appendChild(variantKnop);
     if (APP) {
-      var maakLink = function () { return "https://bijbelreis.nl/" + KERK + "/kleurplaat?w=" + encodeURIComponent(gekozen.join(",")) + "&v=" + variant + (slug ? "&preek=" + slug : ""); };
+      var maakLink = function () { return "https://bijbelreis.nl/" + KERK + "/kleurplaat?" + (scene !== null ? "kp=" + scene : "w=" + encodeURIComponent(gekozen.join(",")) + "&v=" + variant) + (slug ? "&preek=" + slug : ""); };
       var a = el("a", { klas: "knop", href: "#", target: "_blank", rel: "noopener", tekst: "Printen of bewaren (in Safari)" });
       a.addEventListener("click", function () { a.href = maakLink(); });
       acties.appendChild(a);
@@ -959,7 +1201,7 @@
       acties.appendChild(el("button", { type: "button", klas: "knop", tekst: "Afdrukken", onclick: function () { document.body.classList.add("print-kleurplaat"); setTimeout(function () { window.print(); document.body.classList.remove("print-kleurplaat"); }, 50); } }));
       acties.appendChild(el("button", { type: "button", klas: "knop knop-rand", style: "color:var(--accent-tekst)", tekst: "Bewaar als PDF", onclick: function () {
         meld.textContent = "PDF wordt gemaakt…";
-        GM.pdf.svgNaarJpeg(paginaSvg(gekozen, variant, onderschrift, ai), 1654, 2339, 0.9).then(function (j) { GM.pdf.bewaar(GM.pdf.maak([j], "Kleurplaat"), "kleurplaat-" + (gekozen.join("-") || "reis") + ".pdf"); meld.textContent = "De PDF staat in je downloads."; }).catch(function () { meld.textContent = "Het maken van de PDF lukte niet. Gebruik Afdrukken."; });
+        GM.pdf.svgNaarJpeg(paginaSvg(gekozen, variant, onderschrift, ai), 1654, 2339, 0.9).then(function (j) { GM.pdf.bewaar(GM.pdf.maak([j], "Kleurplaat"), "kleurplaat-" + (scene !== null ? "preek-" + (scene + 1) : gekozen.join("-") || "reis") + ".pdf"); meld.textContent = "De PDF staat in je downloads."; }).catch(function () { meld.textContent = "Het maken van de PDF lukte niet. Gebruik Afdrukken."; });
       } }));
     }
     if (staat.start.kerk.ai_kleurplaat) {
@@ -975,31 +1217,52 @@
     opbouw.appendChild(links); opbouw.appendChild(rechts);
     w.appendChild(opbouw);
     var voorbeelden = blok("Klaar om te kleuren", [el("p", { tekst: "Goedgekeurde kleurplaten bij deze preek: tik er een aan om hem te openen." })]);
+    voorbeelden.hidden = true; // pas tonen als er iets in staat
     var vb = el("div", { klas: "kp-voorbeelden" });
     voorbeelden.appendChild(vb);
     w.appendChild(voorbeelden);
     f.appendChild(w);
     // woorden uit de preek
+    var standaard = [];
+    function kiesScene(n, sc) {
+      meld.textContent = "De kleurplaat wordt klaargezet…";
+      return zwartWit(beeld("/kleurplaat/" + sc.beeld_id + ".jpg")).then(function (u) { scene = n; ai = u; meld.textContent = ""; teken(); }, function () { meld.textContent = "Deze kleurplaat kon niet worden geladen. Probeer het opnieuw of maak er zelf een."; });
+    }
     var start = function (p) {
-      var woorden = (p && p.inhoud.kleurplaat && p.inhoud.kleurplaat.woorden || ["licht", "sterren", "nieuwe aarde", "kerk", "regenboog", "familie", "hoop"]).filter(GM.teken.kent);
-      onderschrift = (p && p.inhoud.kleurplaat && p.inhoud.kleurplaat.onderschrift) || "";
+      var kp = (p && p.inhoud.kleurplaat) || {};
+      var woorden = (kp.woorden || ["licht", "sterren", "nieuwe aarde", "kerk", "regenboog", "familie", "hoop"]).filter(GM.teken.kent);
+      onderschrift = kp.onderschrift || "";
       gekozen.forEach(function (g) { if (woorden.indexOf(g) < 0) woorden.push(g); });
       woorden.forEach(function (x) { woordenVak.appendChild(woordKnop(x)); });
+      standaard = woorden;
+      var scenes = (kp.scenes || []).map(function (sc, n) { return { sc: sc, n: n }; }).filter(function (x) { return x.sc.beeld_id; });
+      if (scenes.length) {
+        sceneDeel.hidden = false;
+        woordKop.textContent = "Of maak er zelf een met woorden";
+        scenes.forEach(function (x) {
+          var b = el("button", { type: "button", klas: "kp-scene", "data-n": String(x.n), "aria-pressed": "false" }, [kpVoorbeeld(x.sc.beeld_id, p && p.beelden), el("span", { tekst: x.sc.titel || "Kleurplaat" })]);
+          b.addEventListener("click", function () { kiesScene(x.n, x.sc).then(function () { if (matchMedia("(max-width: 760px)").matches) papier.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
+          sceneVak.appendChild(b);
+        });
+      }
+      var eerste = scenes.filter(function (x) { return x.n === scene; })[0] || (!gekozen.length && scenes[0]);
       if (!gekozen.length) gekozen = woorden.slice(0, 3);
-      teken();
-      // Vaste combinaties uit de inhoud (sets) of de eerste woorden in groepjes.
-      var sets = (p && p.inhoud.kleurplaat && p.inhoud.kleurplaat.sets) || [woorden.slice(0, 3), woorden.slice(2, 5), [woorden[0], woorden[3], woorden[5]].filter(Boolean)];
+      if (eerste) { scene = eerste.n; teken(); kiesScene(eerste.n, eerste.sc); } else { scene = null; teken(); }
+      // Vaste combinaties uit de tekenset alleen als er (nog) geen getekende kleurplaten bij de preek zijn.
+      var sets = scenes.length ? [] : kp.sets || [woorden.slice(0, 3), woorden.slice(2, 5), [woorden[0], woorden[3], woorden[5]].filter(Boolean)];
       sets.forEach(function (s, n) {
         var b = el("button", { type: "button", "aria-label": "Kleurplaat met " + s.join(", ") });
         b.innerHTML = paginaSvg(s, n + 3, onderschrift);
-        b.addEventListener("click", function () { gekozen = s.slice(0, 4); variant = n + 3; ai = null; [].forEach.call(woordenVak.querySelectorAll(".chip"), function () {}); s.forEach(function (x) { if (!woordenVak.querySelector('[data-w="' + x + '"]')) woordenVak.appendChild(woordKnop(x)); }); teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); });
+        voorbeelden.hidden = false;
+        b.addEventListener("click", function () { gekozen = s.slice(0, 4); variant = n + 3; ai = null; scene = null; [].forEach.call(woordenVak.querySelectorAll(".chip"), function () {}); s.forEach(function (x) { if (!woordenVak.querySelector('[data-w="' + x + '"]')) woordenVak.appendChild(woordKnop(x)); }); teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); });
         vb.appendChild(b);
       });
       haal("/kleurplaten").then(function (j) {
         (j.kleurplaten || []).filter(function (k) { return !k.preek || k.preek === slug; }).forEach(function (k) {
           var b = el("button", { type: "button", "aria-label": "Kleurplaat: " + k.titel }, [el("img", { src: beeld("/kleurplaat/" + k.id + ".jpg"), alt: "" })]);
-          b.addEventListener("click", function () { zwartWit(beeld("/kleurplaat/" + k.id + ".jpg")).then(function (u) { ai = u; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
+          b.addEventListener("click", function () { zwartWit(beeld("/kleurplaat/" + k.id + ".jpg")).then(function (u) { ai = u; scene = null; teken(); papier.scrollIntoView({ behavior: "smooth", block: "center" }); }); });
           vb.appendChild(b);
+          voorbeelden.hidden = false;
         });
       }).catch(function () {});
     };
@@ -1189,14 +1452,22 @@
       "We maken steeds zichtbaar wat Bijbeltekst is, wat uit de preek komt, wat samenvatting is en wat uitleg of verwerking. AI schrijft nooit iets toe aan de predikant.",
       "Bijbelteksten zijn uit de Herziene Statenvertaling © Stichting HSV en Royal Jongbloed 2010–2017. Lees ook in uw eigen Bijbel.",
     ])]));
-    w.appendChild(blok("Privacy", [lijst([
+    if (APP) w.appendChild(blok("Privacy", [lijst([
+      "Je hebt geen account nodig. Er zijn geen cookies, geen advertenties en geen volgsoftware.",
+      "De app haalt de uitwerking van de preken op van bijbelreis.nl. Daarbij wordt niets over jou opgeslagen.",
+      "Aantekeningen, keuzes en ‘gedaan’-vinkjes blijven alleen op je eigen apparaat.",
+      "In de app kun je niets insturen. Kleurplaten insturen en het prikbord staan alleen op de website.",
+    ])]));
+    else w.appendChild(blok("Privacy", [lijst([
       "Je hebt geen account nodig en we gebruiken geen cookies voor bezoekers, geen advertenties en geen volgsoftware.",
       "Aantekeningen, keuzes en ‘gedaan’-vinkjes blijven alleen op je eigen apparaat.",
       "Kleurplaten insturen: alleen een foto van de tekening, zonder namen of personen. De foto wordt opnieuw opgeslagen zonder locatie- en toestelgegevens, eerst bekeken door de beheerder, en pas na goedkeuring getoond. Afgewezen foto's worden meteen gewist; niet beoordeelde inzendingen na 30 dagen; goedgekeurde na een jaar.",
       "Verwijderen kan altijd met het nummer en de code die je na het insturen krijgt (Prikbord → Mijn inzendingen). Of mail de beheerder via de kerk.",
       "Om misbruik te voorkomen tellen we kort hoe vaak er vanaf een adres iets wordt ingestuurd. Daarvoor bewaren we geen IP-adres, maar een onleesbare code die elke dag verandert.",
     ])]));
-    w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
+    // Alleen zolang de omgeving niet openbaar is, of voor wie al een code gebruikt (om hem te kunnen weghalen).
+    if (!(staat.start && staat.start.openbaar) || code()) w.appendChild(blok("Voorvertoning", [el("p", { tekst: "Heb je van de beheerder een voorvertoningscode gekregen? Vul hem hier in om de inhoud te bekijken die nog niet openbaar is. De code blijft alleen op dit apparaat." }), codeVak(function () { toon(); })]));
+    if (!APP) w.appendChild(blok("De app", [el("p", { tekst: "Bijbelreis is ook een gratis app voor iPhone en iPad, met ‘Reis met ons mee’ erin. " }, [el("a", { href: "https://apps.apple.com/nl/app/bijbelreis/id6835958573", tekst: "Download Bijbelreis in de App Store" })])]));
     w.appendChild(blok("Gemaakt door", [el("p", { tekst: "Bijbelreis is gemaakt door Denckh. De omgeving ‘Reis met ons mee’ is ontwikkeld voor de Sionkerk in Houten." })]));
     f.appendChild(w);
     return f;
@@ -1219,7 +1490,8 @@
   var eerste = true;
   function toon() {
     var r = route();
-    if (spraak) spraak.cancel();
+    if (openBoek) { openBoek.ruimOp(); openBoek = null; }
+    if (GM.voorlees) GM.voorlees.stop();
     var delen = r.split("/");
     var p0 = delen[0];
     var klaar = function (inhoud) {
