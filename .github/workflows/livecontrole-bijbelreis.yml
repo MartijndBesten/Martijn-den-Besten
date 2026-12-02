@@ -1,0 +1,20 @@
+name: Livecontrole bijbelreis.nl
+
+# Alleen lezen, als gewone bezoeker; geen geheimen nodig. Schrijft alleen openbare gegevens (slugs, status) naar het logboek.
+on:
+  workflow_dispatch:
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Wat staat er live?
+        run: |
+          node scripts/bijbelreis-livecontrole.mjs voor | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log("openbaar:",j.openbaar);console.log("diensten in de navigatie:",j.preken.map(p=>p.slug+" ("+p.dienst+")").join(", ")||"(leeg)")'
+          for p in /bijbelreis/gemeente/week.js /sionkerk/beheer /api/g/sionkerk/beheer/week; do printf "%s -> " $p; curl -s -o /dev/null -w "%{http_code}\n" https://bijbelreis.nl$p; done
+          echo "beheer.js bevat het weekscherm:"; curl -s https://bijbelreis.nl/bijbelreis/gemeente/beheer.js | grep -c "GM.week" || true
+          echo "start: velden die alleen de oude versie geeft (status/openbaar per dienst):"; curl -s https://bijbelreis.nl/api/g/sionkerk/start | grep -o '"status"' | wc -l
