@@ -278,5 +278,10 @@ Martijn met één handeling per preek (Beheer → preek → Goedkeuren → Publi
 
 ### Verbruik 2 december (eigen administratie, 01:40 UTC)
 
-37 tekeningen: 30 platen en 7 kleurplaten, 4.229 neurons, geen mislukte aanroepen. Ruim onder de 9.500. De vergelijking
-met het werkelijke accountverbruik is aangevraagd bij de uitrolhulp.
+37 tekeningen: 30 platen en 7 kleurplaten, 4.229 neurons, geen mislukte aanroepen. Ruim onder de 9.500.
+
+**Tegen het accountverbruik (uitrolhulp, GraphQL, 00:40 UTC):** werkelijk 3.975 neurons, alleen FLUX.2, 37 aanroepen,
+één-op-één gelijk aan de eigen administratie. Eigen boeking ligt **6,4% boven werkelijk**: zonder voorbeeld +5,0%
+(109,4 tegen 104,2), met één voorbeeld +6,6% (115,1 tegen 107,9), met twee +8,1% (120,7 tegen 111,7). Het interne
+plafond van 9.500 wordt dus bereikt bij een werkelijk verbruik van ±8.900–9.050: via deze Worker komt het account niet
+boven de 10.000. Geen ander verbruik op het account. **De harde grens is daarmee in de praktijk bevestigd.**
