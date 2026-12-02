@@ -298,13 +298,6 @@ export const CONTROLEPUNTEN = ["theologie", "verwijzingen", "predikant", "herkom
 // Engelse woorden die in Nederlandse kerkelijke tekst niet thuishoren (taalregel); losse leenwoorden als ‘quiz’ mogen.
 const ENGELS = /\b(challenge|mindset|feedback|takeaway|reminder|journaling|highlights?|awesome|stuff|nice)\b/i;
 
-// Bijbelse personen die vaak in een kinderverhaal staan: Nederlandse naam (HSV) en hoe het storyboard (Engels of Nederlands)
-// ze kan noemen. Niet: God en de Heere Jezus, die worden nooit afgebeeld.
-const BIJBELNAMEN: [string, string[]][] = [
-  ["Johannes", ["john", "johannes"]], ["Petrus", ["peter", "petrus"]], ["Paulus", ["paul"]], ["Mozes", ["moses", "mozes"]],
-  ["Noach", ["noah", "noach"]], ["Abraham", ["abraham"]], ["David", ["david"]], ["Maria", ["mary", "maria"]], ["Jozef", ["joseph", "jozef"]],
-  ["Elia", ["elijah", "elia"]], ["Jona", ["jonah", "jona"]], ["Daniël", ["daniel"]], ["Zacheüs", ["zacchaeus", "zache"]], ["Herodes", ["herod", "king"]],
-];
 // Moderne voorwerpen die in een Bijbels tafereel niet thuishoren (in het storyboard).
 const MODERN = /\b(electric\w*|light ?bulbs?|lampshades?|(?:wall )?sockets?|switch(?:es)?|cables?|clocks?|glasses|spectacles|television|phones?|cars?|bus|bicycles?|plastic|stopcontact|lamp(?:en)? met kap|klok|bril|telefoon|auto|fiets)\b/i;
 
@@ -373,9 +366,8 @@ export function controleerInhoud(inhoud: Record<string, unknown>, bronTekst = ""
       const pl = b.plaat ?? {};
       const sb = `${pl.prompt ?? ""} ${pl.personen ?? ""} ${pl.beschrijving ?? ""}`;
       if (!sb.trim()) return;
-      const sbKlein = sb.toLowerCase();
-      const ontbreekt = BIJBELNAMEN.filter(([nl, en]) => new RegExp(`(^|[^\\p{L}])${nl}([^\\p{L}]|$)`, "u").test(b.tekst ?? "") && !en.some((x) => sbKlein.includes(x)));
-      if (ontbreekt.length) w.push(`Prentenboek ${naam}, bladzijde ${n + 1}: de tekst noemt ${ontbreekt.map(([nl]) => nl).join(" en ")}, maar het storyboard van de plaat niet. Controleer of de plaat laat zien wat de bladzijde vertelt.`);
+      // Besluit Martijn 02-12-2026: niet iedere persoon in de verhaaltekst hoeft op de plaat te staan (een plaat toont
+      // het beeldmoment, niet elke naam); daarom geen waarschuwing meer op ontbrekende personen in het storyboard.
       // ‘No lamps, no electric light’ is juist goed: ontkenningen tellen niet mee.
       const modern = bijbelsTafereel(sb, pl.tijd as string | undefined) && MODERN.exec(sb.replace(/\b(no|not|without|nothing|geen|zonder|niets)\s+(?:[\w-]+\s+){0,2}?[\w-]+/gi, " "));
       if (modern) w.push(`Prentenboek ${naam}, bladzijde ${n + 1}: Bijbels tafereel met iets moderns in het storyboard (‘${modern[1]}’). Haal het weg.`);

@@ -3,6 +3,15 @@
 **Stand:** 29 november 2026, 15:00. **Volgende actor:** Martijn (goedkeuren en openbaar zetten), daarna AI voor de volgende preek.
 Projectkennis, vragen en de (onbewerkte) bron: workbench `projects/bijbelreis-sionkerk/` (privé). Techniek: [README.md](README.md).
 
+## Stand 2 december 2026 (vereenvoudigd beheer, nog niet uitgerold)
+
+Gebouwd op branch `claude/bijbelreis-1.1.0-integratie` (pull request 115, samenvoeging van 1.1.0, Sionkerk-stand 2-12 en
+`main`): weekscherm, gezamenlijk publiceren, navigatie alleen met echte gepubliceerde diensten, foutpositief verwijderd.
+Werkwijze: [beheer-week.md](beheer-week.md). **Niet uitgerold**: er is geen Cloudflare-toegang in de bouwsessie en
+bijbelreis.nl wordt met `npm run deploy:bijbelreis` uitgerold (CI deployt alleen de hoofdsite). De huidige gepubliceerde
+inhoud is niet aangeraakt. Na uitrol: live controleren dat de twee echte diensten verschijnen en geen QA-preek; staat
+een echte preek met een titel die met TEST/QA begint, hernoem die dan.
+
 ## Live
 
 | | |

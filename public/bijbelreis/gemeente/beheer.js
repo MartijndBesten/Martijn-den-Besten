@@ -7,7 +7,7 @@
   var API = "/api/g/" + KERK + "/beheer";
   var PUB = "/api/g/" + KERK;
   var main = document.getElementById("hoofd"), tabs = document.getElementById("tabs");
-  var data = null, tab = location.hash.replace("#", "") || "preken";
+  var data = null, tab = location.hash.replace("#", "") || "week";
 
   function vraag(methode, pad, body) {
     return fetch(API + pad, { method: methode, credentials: "same-origin", headers: Object.assign({ "X-Bijbelreis": "beheer" }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined })
@@ -42,19 +42,33 @@
     }, function (e) { if (!/Log/.test(e.message)) { leeg(main); main.appendChild(melding("fout", e.message)); } });
   }
   document.getElementById("uitloggen").addEventListener("click", function () { post("/uitloggen").then(inloggen); });
-  var TABS = [["preken", "Preken"], ["inzendingen", "Inzendingen"], ["kleurplaten", "Kleurplaten"], ["stem", "Luisterstudio"], ["reis", "Series en kerkelijk jaar"], ["instellingen", "Instellingen"], ["kosten", "AI-verbruik"], ["logboek", "Logboek"]];
+  // Standaard: ‘Deze week’. Alles wat technisch of zeldzaam is staat onder ‘Geavanceerd beheer’ (besluit Martijn, 2-12-2026).
+  var GEAVANCEERD = [["preken", "Alle preken"], ["inzendingen", "Inzendingen"], ["kleurplaten", "Kleurplaten"], ["stem", "Luisterstudio"], ["reis", "Series en kerkelijk jaar"], ["instellingen", "Instellingen"], ["kosten", "AI-verbruik"], ["logboek", "Logboek"]];
+  function inGeavanceerd() { return tab !== "week"; }
   function tekenTabs() {
     leeg(tabs);
-    TABS.forEach(function (t) {
-      var b = el("button", { type: "button", tekst: t[1] + (t[0] === "inzendingen" && data.wachtrij ? " (" + data.wachtrij + ")" : ""), "aria-current": tab === t[0] || (tab.indexOf("preek/") === 0 && t[0] === "preken") ? "page" : null });
+    var hoofd = [["week", "Deze week"], ["preken", "Geavanceerd beheer"]];
+    hoofd.forEach(function (t) {
+      var actief = t[0] === "week" ? tab === "week" : inGeavanceerd();
+      var b = el("button", { type: "button", tekst: t[1], "aria-current": actief ? "page" : null });
       b.addEventListener("click", function () { tab = t[0]; location.hash = tab; tekenTabs(); toon(); });
       tabs.appendChild(b);
     });
+    if (inGeavanceerd()) {
+      var sub = el("div", { klas: "wk-sub", role: "group", "aria-label": "Geavanceerd beheer" });
+      GEAVANCEERD.forEach(function (t) {
+        var b = el("button", { type: "button", tekst: t[1] + (t[0] === "inzendingen" && data.wachtrij ? " (" + data.wachtrij + ")" : ""), "aria-current": tab === t[0] || (tab.indexOf("preek/") === 0 && t[0] === "preken") ? "page" : null });
+        b.addEventListener("click", function () { tab = t[0]; location.hash = tab; tekenTabs(); toon(); });
+        sub.appendChild(b);
+      });
+      tabs.appendChild(sub);
+    }
   }
   window.addEventListener("hashchange", function () { var h = location.hash.replace("#", ""); if (h && h !== tab) { tab = h; if (!data) return; /* nog niet ingelogd: na het laden opent deze tab */ tekenTabs(); toon(); } });
   function toon() {
     leeg(main);
     if (tab.indexOf("preek/") === 0) return preek(+tab.split("/")[1]);
+    if (tab === "week") return GM.week(main, { get: get, post: post, leeg: leeg, melding: melding, tijd: tijd, maakVarianten: maakVarianten, KERK: KERK, wachtrij: data.wachtrij || 0, actief: function () { return tab === "week"; } });
     ({ preken: preken, inzendingen: inzendingen, kleurplaten: kleurplaten, stem: luisterstudio, reis: reisBeheer, instellingen: instellingen, kosten: kosten, logboek: logboek }[tab] || preken)();
   }
   function ververs() { return get("/overzicht").then(function (j) { data = j; tekenTabs(); }); }

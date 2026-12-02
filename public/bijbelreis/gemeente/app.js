@@ -228,16 +228,18 @@
       // In de iOS-app alleen lezen: geen kleurplaten insturen, geen prikbord en geen AI-kleurplaat. Zo verstuurt de app
       // geen gegevens van gebruikers (privacylabel ‘Geen gegevens verzameld’); dit kan op de website.
       if (APP && j.kerk) { j.kerk.inzenden_open = false; j.kerk.prikbord_open = false; j.kerk.ai_kleurplaat = false; }
+      // Alleen echte, gepubliceerde diensten in de navigatie, ook uit een oudere cache van een beheerder.
+      if (j.preken) j.preken = j.preken.filter(function (p) { return p.openbaar !== false && !p.test; });
       staat.start = j;
       document.getElementById("kerkNaam").textContent = j.kerk.naam + " " + j.kerk.plaats;
       var balk = document.getElementById("voorbeeldbalk");
       if (j.voorbeeld) {
         balk.hidden = false; leeg(balk);
         if (j.beheerder) {
-          balk.appendChild(document.createTextNode(j.openbaar ? "Je bent ingelogd als beheerder: je ziet ook inhoud die nog niet is gepubliceerd. " : "Voorvertoning: deze omgeving is nog niet openbaar. Alleen jij (beheerder) ziet dit. "));
+          balk.appendChild(document.createTextNode(j.openbaar ? "Je bent ingelogd als beheerder. Je ziet hier dezelfde diensten als bezoekers; concepten en testpreken open je via het beheer. " : "Voorvertoning: deze omgeving is nog niet openbaar. Alleen jij (beheerder) ziet dit. "));
           if (!APP) balk.appendChild(el("a", { href: BASIS + "/beheer", tekst: "Naar het beheer" }));
         } else {
-          balk.appendChild(document.createTextNode("Voorvertoning met code: je ziet ook inhoud die nog niet openbaar is. "));
+          balk.appendChild(document.createTextNode("Voorvertoning met code: je ziet dezelfde diensten als bezoekers; een concept open je via een directe link. "));
           balk.appendChild(el("a", { href: link("over"), "data-nav": "over", tekst: "Code beheren" }));
         }
       }

@@ -5,6 +5,12 @@ Ontwikkeld door Denckh. Begonnen 29 november 2026 (eerste adventszondag). Status
 **Definitieve acceptatielijst (01-12-2026)** met per onderdeel status, testresultaat en resterende blokkade, en de
 zondagsroute: `projects/bijbelreis-sionkerk/ACCEPTATIE.md` in de workbench-repository (ook op `main`).
 
+## Besluit 2 december 2026: vereenvoudigd beheer
+
+Standaardscherm ‘Deze week’, één handeling om goed te keuren en te publiceren (ook meerdere preken), alleen gewijzigde
+onderdelen bij wijzigingen, test-/QA-preken apart, bezoekersnavigatie alleen met echte gepubliceerde diensten.
+Volledig: [beheer-week.md](beheer-week.md). Streven: ≤ 5 minuten actieve beheertijd per zondag.
+
 ## Besluiten 1 december 2026 (kort)
 
 - **Eén preek per zondag** als voorkeurswerkwijze (bij voorkeur de eigen predikant; Martijn kiest). Eén centrale preek

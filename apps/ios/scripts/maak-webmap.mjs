@@ -35,7 +35,7 @@ export const NIET_MEE = new Set([
   "bezoek.js", "boekje.html", "boekje.js", "boekje-inhoud.js", "boekje-kaart.js", "boekje-speler.js",
   "verhuis.js", "pwa.js", "manifest.webmanifest", "icoon-192.png", "icoon-512.png", "icoon-maskable-192.png", "icoon-maskable-512.png",
   // Het beheer van de gemeenteomgeving hoort niet in de app (alleen in de browser, met inlog).
-  "gemeente/beheer.html", "gemeente/beheer.js", "gemeente/beheer.css", "gemeente/uitschrijven.js",
+  "gemeente/beheer.html", "gemeente/beheer.js", "gemeente/beheer.css", "gemeente/week.js", "gemeente/uitschrijven.js",
 ]);
 // boekje.css gaat wél mee: de lesroutes, privacy en hulp gebruiken de kopbalk en voet daaruit.
 

@@ -124,3 +124,26 @@ body.beheer { background: #f3f1ec; }
 /* Centrale preek van een zondag (voorkeur: één preek per zondag) */
 .centraal-keuze { margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: #f0eee8; }
 .centraal-keuze p { margin: 4px 0; }
+
+/* Deze week: het vereenvoudigde standaardscherm (besluit Martijn, 2-12-2026) */
+.wk-sub { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; padding-top: 6px; border-top: 1px solid var(--lijn); }
+.wk-sub button { font-size: 0.9rem; }
+.wk-datum { font-family: var(--sans); font-size: 1.15rem; margin: 22px 0 10px; }
+.wk-preek h3 { margin: 0 0 6px; font-size: 1.1rem; }
+.wk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.wk-aandacht { margin: 8px 0; padding-left: 1.2em; }
+.wk-a-fout, .wk-a-actie { color: #a5422f; }
+.wk-a-let { color: #7c5a12; }
+.wk-gewijzigd { margin: 8px 0; }
+.wk-vergelijk { display: grid; gap: 14px; margin: 10px 0; }
+.wk-waar { font-weight: 600; margin-bottom: 4px; }
+.wk-rij { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
+.wk-rij figure { margin: 0; }
+.wk-beeld { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--lijn); background: #fff; }
+.wk-leeg { padding: 40px 8px; text-align: center; border: 1px dashed var(--lijn-sterk); border-radius: 10px; color: #777; }
+.wk-rij figcaption { font-size: 0.85rem; color: #666; margin-top: 4px; }
+.wk-kies { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.wk-balk { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--achtergrond, #faf8f3) 70%, transparent); }
+.wk-publiceer { width: 100%; min-height: 48px; font-size: 1.05rem; }
+.wk-publiceer:disabled { opacity: .55; }
+.wk-test summary, .wk-geavanceerd { cursor: pointer; }

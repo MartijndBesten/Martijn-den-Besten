@@ -593,6 +593,12 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect(na.preek.versie).toBe(voor.preek.versie);
     expect(na.preek.status).toBe(voor.preek.status);
     const dag = (j: any) => j.preken.filter((p: any) => p.datum === "2026-12-13").map((p: any) => [p.dienst, !!p.centraal]);
+    // De gewone navigatie (/start) toont alleen gepubliceerde diensten (besluit Martijn, 2-12-2026): eerst publiceren.
+    expect((await vraag("GET", "start")).json!.preken.filter((p: any) => p.datum === "2026-12-13")).toEqual([]);
+    for (const id of [a, b]) {
+      await vraag("PUT", `beheer/preek/${id}`, { inhoud: { thema: "Thema", kerntekst: { tekst: "De Heere is mijn Herder.", ref: "Psalmen 23:1" } } });
+      expect((await vraag("POST", "beheer/week/publiceer", { ids: [id] })).json!.uitkomsten[0].ok).toBe(true);
+    }
     expect(dag((await vraag("GET", "start")).json!)).toEqual([["middag", true], ["ochtend", false]].sort((x, y) => (x[0] < y[0] ? -1 : 1)));
     // Een andere preek aanwijzen vervangt de vorige; loslaten kan alleen door de centrale zelf.
     await vraag("POST", `beheer/preek/${a}/centraal`, { aan: true });
