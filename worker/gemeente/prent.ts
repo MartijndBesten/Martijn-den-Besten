@@ -78,7 +78,7 @@ export function prentOpdracht(plaat: Storyboard, tekenstijl: string, opt: { perP
   const johannesInStijl = personages(tekenstijl).find((p) => p.beschrijving === JOHANNES_DE_DOPER);
   const noemtJohannes = IS_JOHANNES.test(kern0) || (!!johannesInStijl && new RegExp(`\\b(${johannesInStijl.naam === "the main character" ? "john|johannes" : johannesInStijl.naam.replace(/[^\p{L} ]/gu, "")})\\b`, "iu").test(kern0));
   const kern = noemtJohannes || op.some((p) => p.beschrijving === JOHANNES_DE_DOPER) ? zuiverJohannes(kern0) : kern0;
-  const johannes = noemtJohannes && !op.some((p) => p.beschrijving === JOHANNES_DE_DOPER) ? ` John the Baptist: ${JOHANNES_DE_DOPER}.` : "";
+  const johannes = noemtJohannes && !op.some((p) => p.beschrijving === JOHANNES_DE_DOPER) ? ` John the Baptist is ${JOHANNES_DE_DOPER}.` : "";
   const tekst = `${plaat.prompt ?? ""} ${plaat.personen ?? ""} ${plaat.beschrijving ?? ""} ${plaat.omgeving ?? ""}`;
   const tijd = bijbelsTafereel(`${tekst} ${op.map((p) => p.beschrijving).join(" ")}`, plaat.tijd) ? ` ${BIJBELTIJD}` : "";
   // Volgorde: eerst wat er gebeurt (de handeling van deze bladzijde), dan wie, dan stijl en grenzen.
@@ -125,7 +125,7 @@ export function kleurplaatOpdracht(sc: KleurplaatScene): string {
   const kern = sc.prompt?.trim() || [sc.beschrijving, sc.woorden?.length ? `Include: ${sc.woorden.join(", ")}` : ""].filter(Boolean).join(". ");
   const tekst = `${sc.prompt ?? ""} ${sc.beschrijving ?? ""} ${sc.titel ?? ""}`;
   const metJohannes = IS_JOHANNES.test(kern);
-  const johannes = metJohannes ? ` John the Baptist: ${JOHANNES_DE_DOPER}.` : "";
+  const johannes = metJohannes ? ` John the Baptist is ${JOHANNES_DE_DOPER}.` : "";
   const tijd = bijbelsTafereel(tekst, sc.tijd) ? ` ${BIJBELTIJD}` : "";
   return `${(metJohannes ? zuiverJohannes(kern) : kern).replace(/\.+$/, "")}.${johannes}${tijd} ${KLEURPLAAT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }

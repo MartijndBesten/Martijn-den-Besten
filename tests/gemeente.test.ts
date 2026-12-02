@@ -368,6 +368,32 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect(kind.referenties).toEqual({ John: t.json!.id });
   });
 
+  it("drie vaste personages op één plaat: de eigen voorbeelden van de eerste twee, nooit de oude gezamenlijke plaat (02-12-2026)", async () => {
+    const aanroepen: { prompt: string; beelden: number }[] = [];
+    env.AI = {
+      run: async (_m: string, input: any) => {
+        const f = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
+        aanroepen.push({ prompt: String(f.get("prompt")), beelden: [...f.keys()].filter((k) => k.startsWith("input_image_")).length });
+        return { image: b64(jpegMetExif()) };
+      },
+    };
+    await inloggen();
+    const stijl = "John: John the Baptist; Young disciple: a young man in a blue robe; Elder disciple: an old man in a green robe";
+    const blad = { tekst: "De vrienden vertellen het aan Johannes.", beeld: "kaars", plaat: { prompt: "John sits on a bench; Young disciple and Elder disciple sit beside him", referentie: true } };
+    const id = await preekKlaar({ thema: "Proef", groepen: { kinderen: { jong: { titel: "Proef", tekenstijl: stijl, verhaal: [blad] } } } });
+    const ref = async (naam?: string) => (await vraag("POST", `beheer/preek/${id}/plaat`, naam ? { niveau: "jong", referentie: true, naam } : { niveau: "jong", referentie: true })).json!.id as number;
+    const oud = await ref();
+    await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", referentie: true, id: oud }); // oude gezamenlijke plaat
+    for (const naam of ["John", "Young disciple", "Elder disciple"]) await vraag("POST", `beheer/preek/${id}/plaatkies`, { niveau: "jong", referentie: true, naam, id: await ref(naam) });
+    aanroepen.length = 0;
+    expect((await vraag("POST", `beheer/preek/${id}/plaat`, { niveau: "jong", n: 0 })).status).toBe(200);
+    expect(aanroepen[0].beelden).toBe(2);
+    expect(aanroepen[0].prompt).toContain("Draw John exactly like the person in reference image 0");
+    expect(aanroepen[0].prompt).toContain("Draw Young disciple exactly like the person in reference image 1");
+    expect(aanroepen[0].prompt).toContain("Also Elder disciple:");
+    expect(aanroepen[0].prompt).not.toContain("John the Baptist:");
+  });
+
   // ---- illustraties: beschikbaarheid, snelle versies en de controle vóór publicatie (30-11-2026) ----
   // Nagebootste bestanden met echte koppen: een JPEG van 1024 × 768 en WebP's (VP8X) in een opgegeven maat.
   const jpeg = (breedte: number, hoogte: number, vulling = 2400): Uint8Array => {

@@ -43,7 +43,10 @@ export async function tekenVoorPreek(
       // twee), of anders de gezamenlijke personageplaat (oudere preken).
       const op = blad.plaat?.referentie ? personagesOpPlaat(blad.plaat, kind.tekenstijl || "") : [];
       const eigen = op.map((p) => kind.referenties?.[p.naam]).filter((x: unknown): x is number => Number.isInteger(x));
-      const perPersonage = eigen.length > 0 && eigen.length === Math.min(op.length, 2);
+      // Hoogstens twee voorbeeldplaten per tekening. Staan er drie of meer vaste personages op, dan krijgen de eerste twee
+      // hun eigen voorbeeld en de rest alleen de beschrijving; nooit terugvallen op de oude gezamenlijke plaat als er
+      // eigen voorbeelden zijn (fout gevonden 02-12-2026: Johannes kwam dan terug met zijn oude, lange haar).
+      const perPersonage = eigen.length > 0 && eigen.length >= Math.min(op.length, 2);
       const ids: number[] = perPersonage ? eigen.slice(0, 2) : op.length && kind.referentie_id ? [kind.referentie_id] : [];
       for (const id of ids) {
         const ref = await db.prepare("SELECT beeld FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3").bind(kerk, id, preekId).first<{ beeld: ArrayBuffer }>();

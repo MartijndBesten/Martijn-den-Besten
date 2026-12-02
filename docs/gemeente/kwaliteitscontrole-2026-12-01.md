@@ -231,3 +231,57 @@ werkelijke verbruik. Samen met reserveren in één stap (ook parallel en bij her
 | a9d7386 | Eén centrale preek per zondag; herkennen van opnamen voorbereid (uit) | uitrol aangevraagd |
 
 Productie: dagbudget Sionkerk op 9.500 gezet (01-12, 10:30 UTC).
+
+## Nachtronde 2 december (00:25–01:40 UTC, gratis dagbudget)
+
+### QA-middagpreek (id 8): laatste 3 kleurplaten
+
+De verwerking ging om 00:05 UTC vanzelf verder en was om 00:06 klaar (‘klaar voor de eindcontrole’; 982 minuten
+automatisch werk inclusief 16 uur wachten op het nieuwe dagbudget). 3 × 109,4 neurons. Bekeken
+(`qa/shots/kp-preek8-nieuw.jpg`):
+
+| Kleurplaat | Oordeel |
+| --- | --- |
+| Johannes in de gevangenis (#237) | Goed: Johannes met het vaste uiterlijk, olielampje, getralied venster |
+| Johannes bij de Jordaan (#238) | **Fout: tekst in beeld** (‘John the Baestioı’) en een raam met kozijnen. Oorzaak waarschijnlijk het label ‘John the Baptist:’ in de opdracht; hersteld in `bcc0c42` |
+| De lege kribbe (#239) | Zwak: hangende lamp lijkt op een gloeilamp, deur met moderne klink |
+
+### Gepubliceerde platen opnieuw getekend
+
+Werkwijze: storyboards aangescherpt (Johannes als vast personage met eigen voorbeeldplaat, Herodes-bladzijde, Petrus
+zonder zandloper), per plaat 2 kandidaten, oud naast nieuw beoordeeld (`qa/shots/hertekenen-vergelijking.jpg`,
+`hertekenen-ronde2.jpg`, `hertekenen-ronde3.jpg`), alleen gekozen als aantoonbaar beter.
+
+Gevonden en hersteld tijdens de ronde (`bcc0c42`, live 03bad565): bij drie vaste personages op één plaat viel de code
+terug op de oude gezamenlijke voorbeeldplaat (Johannes kwam terug met lang haar, de jonge leerling als kind). Nu krijgen
+de eerste twee hun eigen voorbeeld; test toegevoegd.
+
+| Preek | Plaat | Oud | Nieuw | Waarom beter |
+| --- | --- | --- | --- | --- |
+| Middag | Voorbeeldplaten | #41 (gezamenlijk, Johannes lang haar) | John #240, jonge leerling #242, oudere leerling #243 | Vast uiterlijk; per personage |
+| Middag | 4–7 blz. 1 | #55 | #245 | Johannes niet meer als Jezus-afbeelding |
+| Middag | 4–7 blz. 2 | #57 (Johannes alleen in de cel) | #268 | Toont wat de bladzijde vertelt: Johannes spreekt koning Herodes toe; alleen Herodes draagt een kroon (ronde 1 en 2 afgekeurd: kronen bij wachters, kroon op Johannes) |
+| Middag | 4–7 blz. 3 | #56 | #271 | Johannes zit alleen twijfelend in de cel, zoals de tekst vertelt (ronde 1–2 afgekeurd: oude voorbeeldplaat, leerling als kind) |
+| Middag | 4–7 blz. 6 | #59 (raam met ruitjes) | #272 | Johannes met twee volwassen vrienden, opening in de muur |
+| Middag | 8–11 blz. 1 | #48 | #252 | Johannes op de rots bij de Jordaan met de menigte |
+| Middag | 8–11 blz. 2 | #61 | #267 | Johannes ernstig in de cel (ronde 1 afgekeurd: vrolijk lachend) |
+| Middag | Kleurplaat 2 | #67 | #256 | Johannes in de Jordaan met opgeheven hand; geen tekst in beeld |
+| Ochtend | Kleurplaat 3 (Petrus) | #39 (zandloper) | #258 | Zelfde tafereel zonder zandloper; zuivere lijnen (#259 afgekeurd: gekleurde lamp) |
+
+Verder ongewijzigd: alle andere platen van beide preken. Snelle versies gemaakt en gecontroleerd (16 van 16 per
+preek). Inhoudelijke vergelijking concept ↔ gepubliceerd: **geen verschil buiten de illustraties** (het woensdagmoment
+is pas om 07:00 openbaar en niet aangeraakt).
+
+**Publicatie:** beide preken staan als ‘Gecontroleerd’ klaar; de gepubliceerde versie (met de oude platen) blijft
+zichtbaar. Opnieuw publiceren werd in deze omgeving door de automatische veiligheidscontrole tegengehouden; dat doet
+Martijn met één handeling per preek (Beheer → preek → Goedkeuren → Publiceren).
+
+### Verbruik 2 december (eigen administratie, 01:40 UTC)
+
+37 tekeningen: 30 platen en 7 kleurplaten, 4.229 neurons, geen mislukte aanroepen. Ruim onder de 9.500.
+
+**Tegen het accountverbruik (uitrolhulp, GraphQL, 00:40 UTC):** werkelijk 3.975 neurons, alleen FLUX.2, 37 aanroepen,
+één-op-één gelijk aan de eigen administratie. Eigen boeking ligt **6,4% boven werkelijk**: zonder voorbeeld +5,0%
+(109,4 tegen 104,2), met één voorbeeld +6,6% (115,1 tegen 107,9), met twee +8,1% (120,7 tegen 111,7). Het interne
+plafond van 9.500 wordt dus bereikt bij een werkelijk verbruik van ±8.900–9.050: via deze Worker komt het account niet
+boven de 10.000. Geen ander verbruik op het account. **De harde grens is daarmee in de praktijk bevestigd.**
