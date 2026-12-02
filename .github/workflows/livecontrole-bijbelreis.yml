@@ -20,3 +20,19 @@ jobs:
           for p in /bijbelreis/gemeente/week.js /sionkerk/beheer /api/g/sionkerk/beheer/week; do printf "%s -> " $p; curl -s -o /dev/null -w "%{http_code}\n" https://bijbelreis.nl$p; done
           echo "beheer.js bevat het weekscherm:"; curl -s https://bijbelreis.nl/bijbelreis/gemeente/beheer.js | grep -c "GM.week" || true
           echo "start: velden die alleen de oude versie geeft (status/openbaar per dienst):"; curl -s https://bijbelreis.nl/api/g/sionkerk/start | grep -o '"status"' | wc -l
+      - name: Voorwaarden (na uitrol 2-12-2026)
+        run: |
+          set -e
+          node scripts/bijbelreis-livecontrole.mjs voor > nu.json
+          node -e '
+            const j=JSON.parse(require("fs").readFileSync("nu.json","utf8")); const slugs=j.preken.map(p=>p.slug);
+            if(slugs.join()!=="2026-11-29-middag") throw new Error("verwachtte alleen 2026-11-29-middag, kreeg: "+slugs.join());
+            const p=j.preken[0]; if(!p.woensdag_vanaf) throw new Error("woensdagmoment ontbreekt bij de middagdienst"); console.log("middagdienst: woensdagmoment aanwezig, schrift:",p.schrift);'
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/bijbelreis/gemeente/week.js)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/sionkerk)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/sionkerk/preek/2026-11-29-middag)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/)" = 200
+          test "$(curl -s https://bijbelreis.nl/api/g/sionkerk/preek/2026-11-29-middag -o /dev/null -w '%{http_code}')" = 200
+          for s in 2026-11-22-ochtend 2026-11-29-avond 2026-11-29-extra 2026-11-29-ochtend; do test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/api/g/sionkerk/preek/$s)" = 404 || { echo "bezoeker ziet $s"; exit 1; }; done
+          curl -s https://bijbelreis.nl/bijbelreis/gemeente/beheer.js | grep -q "GM.week"
+          echo "Alle voorwaarden in orde."
