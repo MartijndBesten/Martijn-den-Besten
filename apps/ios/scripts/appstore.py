@@ -424,6 +424,7 @@ def masker(e: str) -> str:
 
 
 def testflight(app):
+    app = app["id"]
     kop("TestFlight: groepen, testers en builds (alleen lezen; adressen afgeschermd)")
     st, g = api(f"/v1/apps/{app}/betaGroups?limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled")
     for grp in (g.get("data") or []):
