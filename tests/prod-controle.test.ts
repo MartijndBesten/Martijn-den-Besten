@@ -33,6 +33,14 @@ describe.skipIf(!dump)("echte database (kopie, alleen lezen)", () => {
     for (const p of kaarten) { expect(p.test).toBe(false); if (p.klaar) expect(["nieuw", "wijziging"]).toContain(p.soort); if (p.soort === "wijziging") expect(p.verschil.tekst.length + p.verschil.platen.length + (p.verschil.voorlezen ? 1 : 0)).toBeGreaterThan(0); }
     // Een gepubliceerde preek zonder wijziging wordt nooit aangeboden.
     for (const p of kaarten.filter((x) => x.soort === "ongewijzigd")) expect(p.klaar).toBe(false);
-    expect(echtGepubliceerd.length).toBeGreaterThan(0);
+    // Poort: een nu zichtbare dienst die alleen op TITEL als test geldt (geen markering) verdwijnt na de uitrol uit de navigatie.
+    // Dat gebeurt alleen als dit bewust is opgegeven (LIVE_TEST_SLUGS); anders stopt de uitrol hier.
+    const bewust = new Set((process.env.LIVE_TEST_SLUGS || "").split(",").filter(Boolean));
+    const zichtbaarNu = rijen.filter((r) => r.pub && r.status !== "ingetrokken");
+    const alleenTitel = zichtbaarNu.filter((r) => isTest(r, markering) && !markering.has(r.id)).map((r) => r.slug);
+    console.log("— nu zichtbaar en alleen op titel als test herkend: " + (alleenTitel.join(", ") || "(geen)"));
+    for (const slug of alleenTitel) expect(bewust.has(slug), `${slug} is nu zichtbaar voor bezoekers en wordt als test herkend; geef hem bewust op (test_slugs) of markeer/hernoem hem eerst`).toBe(true);
+    // Na de uitrol moet er voor bezoekers minstens één echte dienst overblijven, tenzij er nu ook geen is.
+    expect(echtGepubliceerd.length > 0 || zichtbaarNu.length === 0).toBe(true);
   });
 });

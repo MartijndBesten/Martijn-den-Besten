@@ -21,7 +21,14 @@ beheer). Werkwijze: [beheer-week.md](beheer-week.md).
   Travel-bladwijzer), alleen-lezen controle op een kopie van de echte gemeentedatabase (`tests/prod-controle.test.ts`,
   alleen id's en categorieën in het openbare logboek), uitrol, livecontrole als bezoeker (`scripts/bijbelreis-livecontrole.mjs`:
   gepubliceerde diensten, titels, schrift en woensdagmoment ongewijzigd; niets nieuws zichtbaar) en automatisch terugdraaien.
-  **Nog niet gedraaid:** de bouwsessie heeft geen Cloudflare-toegang en kon de GitHub-geheimen niet inzien.
+  Poort vóór de uitrol: een nu zichtbare dienst die alleen op titel als test geldt blokkeert de uitrol tenzij hij bewust is
+  opgegeven (invoer `test_slugs`) of eerst is gemarkeerd/hernoemd. Optie `alleen_controle` doet alles behalve uitrollen.
+  **Status 2-12: niet gedraaid.** Het GitHub-geheim `CLOUDFLARE_API_TOKEN` bestaat niet (de workflow stopt bij ‘Token
+  aanwezig?’); wrangler is in de bouwsessie niet ingelogd en bijbelreis.nl is vanuit de sessie geblokkeerd. Live als
+  bezoeker (workflow ‘Livecontrole bijbelreis.nl’, zonder geheimen): nu één dienst in de navigatie (`2026-11-29-middag`),
+  `week.js` geeft 404, dus de nieuwe versie is nog niet live. Pull request 115 is gemerged (CI groen, iOS-simulator groen).
+  Vervolg: geheim `CLOUDFLARE_API_TOKEN` (Workers + D1, account c5472db2…) zetten in GitHub → daarna ‘Uitrol bijbelreis.nl’
+  starten, eerst met `alleen_controle`.
 - **TestFlight (2-12):** build 190 staat in groep ‘Bijbelreis intern’. De groep had **geen testers**; het
   accounthouder-account is toegevoegd (staat: INVITED: de uitnodiging per e-mail accepteren in de TestFlight-app).
   Hulpmiddelen in `apps/ios/scripts/appstore.py` en ios.yml (`appstore`: `testflight` leest alleen, `testflight-tester`

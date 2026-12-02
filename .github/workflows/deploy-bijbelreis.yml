@@ -51,7 +51,7 @@ jobs:
       - name: Alleen-lezen controle op een kopie van de echte database
         run: |
           npx wrangler d1 export bijbelreis-gemeente --remote --output "$RUNNER_TEMP/gemeente.sql" -c wrangler.bijbelreis.jsonc
-          PROD_DB_SQL="$RUNNER_TEMP/gemeente.sql" npx vitest run tests/prod-controle.test.ts --reporter=verbose 2>&1 | tee prod-controle.log
+          PROD_DB_SQL="$RUNNER_TEMP/gemeente.sql" LIVE_TEST_SLUGS="${{ inputs.test_slugs }}" npx vitest run tests/prod-controle.test.ts --reporter=verbose 2>&1 | tee prod-controle.log
           grep -E "^(#|—)" prod-controle.log >> "$GITHUB_STEP_SUMMARY" || true
           rm -f "$RUNNER_TEMP/gemeente.sql"
       - name: Alleen controle - gestopt vóór de uitrol
