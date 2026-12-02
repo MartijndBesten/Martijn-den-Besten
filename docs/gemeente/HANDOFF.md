@@ -23,12 +23,18 @@ beheer). Werkwijze: [beheer-week.md](beheer-week.md).
   gepubliceerde diensten, titels, schrift en woensdagmoment ongewijzigd; niets nieuws zichtbaar) en automatisch terugdraaien.
   Poort vóór de uitrol: een nu zichtbare dienst die alleen op titel als test geldt blokkeert de uitrol tenzij hij bewust is
   opgegeven (invoer `test_slugs`) of eerst is gemarkeerd/hernoemd. Optie `alleen_controle` doet alles behalve uitrollen.
-  **Status 2-12: niet gedraaid.** Het GitHub-geheim `CLOUDFLARE_API_TOKEN` bestaat niet (de workflow stopt bij ‘Token
-  aanwezig?’); wrangler is in de bouwsessie niet ingelogd en bijbelreis.nl is vanuit de sessie geblokkeerd. Live als
-  bezoeker (workflow ‘Livecontrole bijbelreis.nl’, zonder geheimen): nu één dienst in de navigatie (`2026-11-29-middag`),
-  `week.js` geeft 404, dus de nieuwe versie is nog niet live. Pull request 115 is gemerged (CI groen, iOS-simulator groen).
-  Vervolg: geheim `CLOUDFLARE_API_TOKEN` (Workers + D1, account c5472db2…) zetten in GitHub → daarna ‘Uitrol bijbelreis.nl’
-  starten, eerst met `alleen_controle`.
+  **Uitgerold op 2-12-2026** via wrangler met een Cloudflare-token dat via het beveiligde formulier van de sessie is
+  opgeslagen (de GitHub-workflow kon niet draaien: er is geen GitHub-geheim `CLOUDFLARE_API_TOKEN`). Worker `bijbelreis`
+  versie `21210997-385f-422e-9bce-49ffa8ab3d8d` (commit a60a68ba). **Herstelpunten:** Worker-versie
+  `03bad565-b40c-4d69-b41c-cc74beb8849b` (terug: `npx wrangler rollback 03bad565-b40c-4d69-b41c-cc74beb8849b -c
+  wrangler.bijbelreis.jsonc`); D1 Time Travel-bladwijzer bijbelreis-gemeente
+  `00000371-00000000-00005135-5dd0745e5246b942aa23dbfd1e639ae4`. Geen schemawijziging, geen datawijziging.
+  **Controle vóór uitrol** op een kopie van de echte database (alleen lezen): #3 `2026-11-29-middag` echt en zichtbaar;
+  #1 `2026-11-29-ochtend` is **ingetrokken** (niet live; zijn woensdagmoment van 2-12 is dus nu niet zichtbaar; opnieuw
+  publiceren onder Geavanceerd beheer of na ‘Terugzetten’); #6, #7, #8 zijn niet-gepubliceerde testpreken (titel) en staan
+  nu in het test-overzicht; er is niets om te publiceren. **Livecontrole na uitrol** (workflow ‘Livecontrole
+  bijbelreis.nl’, bezoeker): navigatie = alleen `2026-11-29-middag`, `week.js` en nieuw beheer geladen, testpreken geven
+  404, atlas en Sionkerk 200. Het beheer zelf (met inlog) is niet door de AI getest tegen productie.
 - **TestFlight (2-12):** build 190 staat in groep ‘Bijbelreis intern’. De groep had **geen testers**; het
   accounthouder-account is toegevoegd (staat: INVITED: de uitnodiging per e-mail accepteren in de TestFlight-app).
   Hulpmiddelen in `apps/ios/scripts/appstore.py` en ios.yml (`appstore`: `testflight` leest alleen, `testflight-tester`
