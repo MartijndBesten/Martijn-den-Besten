@@ -7,6 +7,10 @@ name: Uitrol bijbelreis.nl
 on:
   workflow_dispatch:
     inputs:
+      alleen_controle:
+        description: "Alleen controleren (herstelpunt, basislijn, alleen-lezen controle op de echte database); niets uitrollen"
+        type: boolean
+        default: false
       test_slugs:
         description: "Diensten (slugs, komma-gescheiden) die na de uitrol bewust uit de bezoekersnavigatie verdwijnen (test/QA)"
         required: false
@@ -50,7 +54,11 @@ jobs:
           PROD_DB_SQL="$RUNNER_TEMP/gemeente.sql" npx vitest run tests/prod-controle.test.ts --reporter=verbose 2>&1 | tee prod-controle.log
           grep -E "^(#|—)" prod-controle.log >> "$GITHUB_STEP_SUMMARY" || true
           rm -f "$RUNNER_TEMP/gemeente.sql"
+      - name: Alleen controle - gestopt vóór de uitrol
+        if: ${{ inputs.alleen_controle }}
+        run: echo "Alleen controle gevraagd; er is niets uitgerold." >> "$GITHUB_STEP_SUMMARY"
       - name: Typecheck, tests en build
+        if: ${{ !inputs.alleen_controle }}
         run: |
           npm run typecheck
           npm test
@@ -58,9 +66,11 @@ jobs:
           node scripts/embed-assets.mjs
           npx tsc -p worker/tsconfig.embedded.json --noEmit
       - name: Uitrollen (geen schemawijzigingen; bestaande Worker-secrets blijven behouden)
+        if: ${{ !inputs.alleen_controle }}
         run: npx wrangler deploy -c wrangler.bijbelreis.jsonc
       - name: Livecontrole als bezoeker
         id: live
+        if: ${{ !inputs.alleen_controle }}
         env:
           LIVE_TEST_SLUGS: ${{ inputs.test_slugs }}
         run: |
