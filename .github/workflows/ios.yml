@@ -35,9 +35,9 @@ on:
         type: string
         default: ""
       appstore:
-        description: "App Store (apps/ios/scripts/appstore.py): status lezen, productpagina voorbereiden of indienen voor review"
+        description: "App Store (apps/ios/scripts/appstore.py): status lezen, TestFlight-groepen en testers lezen, productpagina voorbereiden of indienen voor review"
         type: choice
-        options: [geen, status, voorbereiden, indienen]
+        options: [geen, status, voorbereiden, indienen, testflight]
         default: geen
       asc_build:
         description: "App Store: dit buildnummer koppelen (leeg = nieuwste geldige build)"

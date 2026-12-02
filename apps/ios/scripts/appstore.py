@@ -415,9 +415,40 @@ def indienen(app, vid):
     print(f"INGEDIEND: indiening {sub['id']}, staat {j['data']['attributes'].get('state')}.")
 
 
+# ---------------------------------------------------------------- TestFlight (alleen lezen)
+def masker(e: str) -> str:
+    """Logboeken van deze repository zijn openbaar: e-mailadressen alleen afgeschermd tonen."""
+    naam, _, dom = (e or "").partition("@")
+    d1, _, rest = dom.partition(".")
+    return (naam[:1] + "***@" + d1[:1] + "***." + rest) if dom else "(geen adres)"
+
+
+def testflight(app):
+    kop("TestFlight: groepen, testers en builds (alleen lezen; adressen afgeschermd)")
+    st, g = api(f"/v1/apps/{app}/betaGroups?limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled")
+    for grp in (g.get("data") or []):
+        a = grp["attributes"]
+        print(f"- groep ‘{a.get('name')}’ intern={a.get('isInternalGroup')} alle_builds={a.get('hasAccessToAllBuilds')} publieke_link={a.get('publicLinkEnabled')}")
+        st, b = api(f"/v1/betaGroups/{grp['id']}/builds?limit=20&fields[builds]=version,processingState,expired")
+        print("  builds in de groep: " + (", ".join(f"{x['attributes'].get('version')}({x['attributes'].get('processingState')}{', verlopen' if x['attributes'].get('expired') else ''})" for x in (b.get('data') or [])) or "geen"))
+        st, t = api(f"/v1/betaGroups/{grp['id']}/betaTesters?limit=50&fields[betaTesters]=email,state,inviteType")
+        for x in (t.get("data") or []):
+            ta = x["attributes"]
+            print(f"  tester {masker(ta.get('email'))}: {ta.get('state')} ({ta.get('inviteType')})")
+        if not (t.get("data") or []):
+            print("  geen testers in deze groep")
+    st, u = api("/v1/users?limit=50&fields[users]=roles,username,allAppsVisible")
+    print("== Gebruikers van het team (rol, afgeschermd adres):")
+    for x in (u.get("data") or []):
+        ua = x["attributes"]
+        print(f"  {masker(ua.get('username'))}: {','.join(ua.get('roles') or [])} alle_apps={ua.get('allAppsVisible')}")
+
+
 if __name__ == "__main__":
     actie = (sys.argv[1] if len(sys.argv) > 1 else "status").strip()
     app, s = status()
+    if actie == "testflight":
+        testflight(app)
     if actie in ("voorbereiden", "indienen"):
         vid = voorbereiden(app, s)
         if vid and actie == "indienen":
