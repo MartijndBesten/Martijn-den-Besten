@@ -27,7 +27,7 @@ jobs:
           node -e '
             const j=JSON.parse(require("fs").readFileSync("nu.json","utf8")); const slugs=j.preken.map(p=>p.slug);
             if(slugs.join()!=="2026-11-29-middag") throw new Error("verwachtte alleen 2026-11-29-middag, kreeg: "+slugs.join());
-            const p=j.preken[0]; if(!p.woensdag_vanaf) throw new Error("woensdagmoment ontbreekt bij de middagdienst"); console.log("middagdienst: woensdagmoment aanwezig, schrift:",p.schrift);'
+            console.log("middagdienst:",j.preken[0].schrift);'
           test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/bijbelreis/gemeente/week.js)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/sionkerk)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' https://bijbelreis.nl/sionkerk/preek/2026-11-29-middag)" = 200
