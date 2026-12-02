@@ -3,6 +3,8 @@ name: Livecontrole bijbelreis.nl
 # Alleen lezen, als gewone bezoeker; geen geheimen nodig. Schrijft alleen openbare gegevens (slugs, status) naar het logboek.
 on:
   workflow_dispatch:
+  push:
+    paths: [.github/workflows/livecontrole-bijbelreis.yml]
 
 jobs:
   live:
