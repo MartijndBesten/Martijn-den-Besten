@@ -167,6 +167,8 @@ de groep waarnaar de stappen verwijzen), daarna ‘Verder per leeftijd’. Lange
   referentie gebruiken; het vaste uiterlijk van Johannes komt dan uit de tekst.
 - ‘Bijbelse tijd’ somt geen voorwerpen meer op; daarvoor zette het model huizen, kruiken en lampen in elk landschap
   (`BIJBELTIJD` in `prent.ts`). Een weg in een Bijbelse scène is ‘unpaved, packed earth’.
+- De kleurplaatregel noemt geen maan of sterren meer als voorbeeld; daardoor stonden die op elke kleurplaat, ook overdag
+  naast de zon (`KLEURPLAAT_STIJL`).
 - Een bladzijde over ‘jij mag een ander troosten’ mag een scène van nu zijn (`tijd: "nu"`, meisjes in rok of jurk).
 
 ## Prikbord en privacy
