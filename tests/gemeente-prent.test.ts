@@ -76,7 +76,8 @@ describe("prentenboek: vaste regels voor Bijbelse taferelen", () => {
       { tekst: "Johannes hoort het goede nieuws.", plaat: { prompt: "John listens to his two friends in the prison. No lamps, no electric light", beeld_id: 3 } },
     ] } } } };
     const w = controleerInhoud(inhoud as any).join("\n");
-    expect(w).toContain("bladzijde 1: de tekst noemt Johannes");
+    // Besluit Martijn 02-12-2026: niet iedere genoemde persoon hoeft op de plaat te staan (geen foutpositieven).
+    expect(w).not.toContain("bladzijde 1");
     expect(w).toContain("bladzijde 2: Bijbels tafereel met iets moderns");
     expect(w).not.toContain("bladzijde 3");
   });

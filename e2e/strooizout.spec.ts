@@ -538,12 +538,15 @@ test("strooizout: bedrijfsformulier: levertoelichting staat op één regel onder
   await page.getByLabel("Bedrijf", { exact: true }).check();
   const tekst = page.getByText("Zakelijke bestellingen leveren we binnen 2 dagen.");
   await expect(tekst).toBeVisible();
-  const t = (await tekst.boundingBox())!;
-  const keuze = (await page.getByLabel("Bedrijf", { exact: true }).boundingBox())!;
-  const eerste = (await page.getByLabel("Bedrijfsnaam").boundingBox())!;
-  expect(t.height).toBeLessThan(40);
-  expect(t.y).toBeGreaterThan(keuze.y);
-  expect(t.y + t.height).toBeLessThan(eerste.y);
+  // Wacht tot de indeling stilstaat (het formulier klapt open); een eenmalige meting midden in die beweging is wisselvallig.
+  await expect.poll(async () => {
+    const t = await tekst.boundingBox(), keuze = await page.getByLabel("Bedrijf", { exact: true }).boundingBox(), eerste = await page.getByLabel("Bedrijfsnaam").boundingBox();
+    if (!t || !keuze || !eerste) return "meting mislukt";
+    if (!(t.height < 40)) return `te hoog: ${t.height}`;
+    if (!(t.y > keuze.y)) return "boven de keuze";
+    if (!(t.y + t.height < eerste.y)) return `tussen de velden: ${t.y + t.height} >= ${eerste.y}`;
+    return "ok";
+  }, { timeout: 5000 }).toBe("ok");
 });
 
 test("strooizout: de balk onderin verschijnt alleen als ‘Bestellen’ uit beeld is en volgt de bestelkaart", async ({ page, request, baseURL }) => {

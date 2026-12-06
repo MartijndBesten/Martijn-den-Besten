@@ -33,10 +33,10 @@ class Stmt {
   }
 }
 
-export function createD1(migraties?: string[]) {
+export function createD1(migraties?: string[], opties: { zonderFk?: boolean } = {}) {
   const db = new DatabaseSync(":memory:");
   // Net als D1: foreign keys aan.
-  db.exec("PRAGMA foreign_keys = ON");
+  db.exec(opties.zonderFk ? "PRAGMA foreign_keys = OFF" : "PRAGMA foreign_keys = ON"); // een export laadt tabellen in willekeurige volgorde
   // Standaard de migraties van de hoofddatabase; de gemeenteomgeving geeft haar eigen migraties mee (tests/gemeente.test.ts).
   const standaard = ["0001_init.sql", "0002_bezoek.sql", "0003_aanvraag.sql", "0004_strooizout.sql", "0005_strooizout_inlog.sql", "0006_strooizout_10kg.sql", "0007_strooizout_10kg_uit_zakken.sql", "0008_strooizout_prijs_zak.sql", "0009_strooizout_zakelijk.sql"].map((m) => `migrations/${m}`);
   for (const m of migraties ?? standaard) db.exec(readFileSync(m, "utf8"));

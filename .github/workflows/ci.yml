@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      visueel_bijwerken:
+        description: "Referentiebeelden van de visuele test opnieuw maken (in het vaste image) en naar branch visueel/<branch> zetten om te beoordelen"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -119,6 +124,39 @@ jobs:
           name: visuele-verschillen
           path: test-results
           retention-days: 7
+
+  visueel-bijwerken:
+    # Alleen met de hand. Maakt de referentiebeelden opnieuw in hetzelfde image als de test en zet de hele map met
+    # beelden op een eigen branch (alleen beelden). Daarna: bekijken, en de gewijzigde beelden overnemen in de werkbranch.
+    name: Referentiebeelden opnieuw maken (ter beoordeling)
+    if: github.event_name == 'workflow_dispatch' && inputs.visueel_bijwerken
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --ipc=host
+    env:
+      HOME: /root
+      CI: "1"
+      BIJBELREIS_VISUEEL: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test e2e/bijbelreis-visueel.spec.ts --update-snapshots
+      - name: Beelden naar branch visueel/<branch>
+        run: |
+          cd e2e/bijbelreis-visueel.spec.ts-snapshots
+          rm -rf .git && git init -q -b beelden
+          git config --global --add safe.directory "$PWD"
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Referentiebeelden opnieuw gemaakt voor ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "beelden:refs/heads/visueel/${GITHUB_REF_NAME}"
 
   deploy:
     name: Deploy naar Cloudflare

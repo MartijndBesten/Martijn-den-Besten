@@ -23,6 +23,7 @@ import {
 import { beeldMaat, schoonJpeg } from "./beeld";
 import { CONTROLEPUNTEN, controleerInhoud, normaliseerInhoud, zuiverTaal } from "./inhoud";
 import { OPDRACHT, opdrachtVoorPreek } from "./opdracht";
+import { isTest, publiceerKlaar, testIds, weekOverzicht, zetTestMarkering } from "./week";
 import { zuiverCitaten } from "./hsv";
 import { BREEDTES, CACHE_OPENBAAR, beeldenVoorBezoeker, bronVan, controleerPlaten, controleerVariant, gebruikteBeelden, isGepubliceerdBeeld, ruimVariantenOp, variantSleutel, variantenVanPreek } from "./platen";
 
@@ -50,7 +51,7 @@ async function centralePreken(db: D1Database, kerk: string): Promise<Map<string,
   const { results } = await db.prepare("SELECT sleutel, waarde FROM gm_waarde WHERE kerk = ?1 AND sleutel LIKE 'centraal:%'").bind(kerk).all<{ sleutel: string; waarde: string }>();
   return new Map(results.map((r) => [r.sleutel.slice(9), Number(r.waarde)]));
 }
-const zichtbaar = (p: PreekRij, nu: number) => p.status !== "ingetrokken" && !!p.gepubliceerd_inhoud && (!p.publiceer_op || p.publiceer_op <= nu);
+const zichtbaar = (p: PreekRij, nu: number, test: Set<number>) => p.status !== "ingetrokken" && !isTest(p, test) && !!p.gepubliceerd_inhoud && (!p.publiceer_op || p.publiceer_op <= nu);
 
 /** Het woensdagmoment weglaten tot het verschijnt (anders kan iemand het vooraf in de API lezen). */
 function openbareInhoud(inhoud: Record<string, unknown>, nu: number, voorbeeld: boolean): Record<string, unknown> {
@@ -131,9 +132,13 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
     if (!open) return json({ ok: true, binnenkort: true, kerk: basisKerk });
     const { results } = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst ASC LIMIT 200").bind(kerk.slug).all<PreekRij>();
     const centraal = await centralePreken(db, kerk.slug);
+    // De gewone navigatie toont voor iedereen, ook voor de beheerder en met voorvertoningscode, alleen echte diensten die
+    // gepubliceerd en zichtbaar zijn (besluit Martijn, 2-12-2026). Concepten en test-/QA-preken zijn alleen te openen via
+    // het geavanceerde beheer (directe link naar de preek); ze verschijnen hier nooit als dienstkeuze.
+    const test = await testIds(db, kerk.slug);
     const preken = results
-      .filter((p) => (voorbeeld ? p.status !== "ingetrokken" : zichtbaar(p, nu)))
-      .map((p) => ({ ...kaart(p, parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud)), ...(centraal.get(p.datum) === p.id ? { centraal: true } : {}), ...(voorbeeld ? { status: p.status, openbaar: zichtbaar(p, nu) } : {}) }));
+      .filter((p) => zichtbaar(p, nu, test))
+      .map((p) => ({ ...kaart(p, parse(p.gepubliceerd_inhoud)), ...(centraal.get(p.datum) === p.id ? { centraal: true } : {}) }));
     const series = (await db.prepare("SELECT id, naam, omschrijving, kleur FROM gm_serie WHERE kerk = ?1 ORDER BY volgorde, id").bind(kerk.slug).all()).results;
     const periodes = (await db.prepare("SELECT sleutel, naam, van, tot, kleur, omschrijving FROM gm_periode WHERE kerk = ?1 ORDER BY van").bind(kerk.slug).all()).results;
     return json({ ok: true, voorbeeld, beheerder, openbaar: inst.openbaar, kerk: basisKerk, preken, series, periodes, nu });
@@ -143,7 +148,7 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
   if (pm && methode === "GET") {
     if (!open) return fout("Nog niet openbaar.", 404);
     const p = await db.prepare("SELECT * FROM gm_preek WHERE kerk = ?1 AND slug = ?2").bind(kerk.slug, pm[1]).first<PreekRij>();
-    if (!p || (!voorbeeld && !zichtbaar(p, nu))) return fout("Deze preek is niet (meer) beschikbaar.", 404);
+    if (!p || (!voorbeeld && !zichtbaar(p, nu, await testIds(db, kerk.slug)))) return fout("Deze preek is niet (meer) beschikbaar.", 404);
     const inhoud = openbareInhoud(parse(voorbeeld ? p.inhoud : p.gepubliceerd_inhoud), nu, voorbeeld);
     // De snelle versies van de illustraties (WebP/JPEG per breedte): de pagina kiest de passende (zie worker/gemeente/platen.ts).
     const beelden = await beeldenVoorBezoeker(db, kerk.slug, p.id, inhoud).catch(() => ({}));
@@ -323,7 +328,8 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
   }
 
   if (rest === "overzicht" && methode === "GET") {
-    const preken = (await db.prepare("SELECT id, slug, datum, dienst, titel, schrift, status, publiceer_op, gepubliceerd_op, versie, gewijzigd, serie_id, (gepubliceerd_inhoud IS NOT NULL) AS heeft_publicatie FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst").bind(kerk.slug).all<PreekRij & { heeft_publicatie: number }>()).results.map((p) => ({ ...p, zichtbaar: !!p.heeft_publicatie && p.status !== "ingetrokken" && (!p.publiceer_op || p.publiceer_op <= nu) }));
+    const markering0 = await testIds(db, kerk.slug);
+    const preken = (await db.prepare("SELECT id, slug, datum, dienst, titel, schrift, status, publiceer_op, gepubliceerd_op, versie, gewijzigd, serie_id, (gepubliceerd_inhoud IS NOT NULL) AS heeft_publicatie FROM gm_preek WHERE kerk = ?1 ORDER BY datum DESC, dienst").bind(kerk.slug).all<PreekRij & { heeft_publicatie: number }>()).results.map((p) => ({ ...p, test: isTest(p, markering0), zichtbaar: !!p.heeft_publicatie && p.status !== "ingetrokken" && !isTest(p, markering0) && (!p.publiceer_op || p.publiceer_op <= nu) }));
     const centraal = await centralePreken(db, kerk.slug);
     for (const p of preken as (typeof preken[number] & { centraal?: boolean })[]) if (centraal.get(p.datum) === p.id) p.centraal = true;
     const wachtrij = await db.prepare("SELECT COUNT(*) AS n FROM gm_inzending WHERE kerk = ?1 AND status = 'wacht'").bind(kerk.slug).first<{ n: number }>();
@@ -333,6 +339,17 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       ok: true, kerk: { slug: kerk.slug, naam: kerk.naam, plaats: kerk.plaats }, instellingen: { ...kerk.instellingen, voorbeeld_hash: undefined, voorbeeldcode_actief: !!kerk.instellingen.voorbeeld_hash }, preken, series, periodes, wachtrij: wachtrij?.n ?? 0,
       ai: { vandaag: Math.round(await verbruikVandaag(db, kerk.slug, nu)), account_vandaag: Math.round(await verbruikVandaag(db, null, nu)), dagbudget: kerk.instellingen.ai_dagbudget, plafond: ACCOUNT_PLAFOND, gekoppeld: !!env.AI },
     });
+  }
+
+  // Vereenvoudigd beheer (2-12-2026): het weekoverzicht en gezamenlijk goedkeuren en publiceren.
+  if (rest === "week" && methode === "GET") return json({ ok: true, ...(await weekOverzicht(db, kerk.slug, await centralePreken(db, kerk.slug), nu)) });
+  if (rest === "week/publiceer" && methode === "POST") {
+    const body = await leesJson(request, 4000);
+    if (body instanceof Response) return body;
+    const ids = Array.isArray(body.ids) ? body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+    if (!ids.length) return fout("Kies minstens één preek.", 422);
+    const uitkomsten = await publiceerKlaar(db, kerk.slug, ids, body.bewust === true, nu, (actie, detail) => log(db, kerk.slug, actie, detail), await centralePreken(db, kerk.slug), await testIds(db, kerk.slug));
+    return json({ ok: uitkomsten.every((x) => x.ok), uitkomsten });
   }
 
   if (rest === "instellingen" && methode === "PUT") {
@@ -455,7 +472,8 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       // Andere preken op dezelfde dag en welke de centrale is (voorkeur: één preek per zondag).
       const zelfde = (await db.prepare("SELECT id, dienst, titel, status FROM gm_preek WHERE kerk = ?1 AND datum = ?2 AND id != ?3 AND status != 'ingetrokken' ORDER BY dienst").bind(kerk.slug, p.datum, id).all<{ id: number; dienst: string; titel: string; status: string }>()).results;
       const c = (await centralePreken(db, kerk.slug)).get(p.datum) ?? 0;
-      return json({ ok: true, preek: { ...p, inhoud, bron, gepubliceerd_inhoud: undefined, heeft_publicatie: !!p.gepubliceerd_inhoud, zichtbaar: zichtbaar(p, nu), centraal: c === id }, zelfde_dag: zelfde.map((x) => ({ ...x, centraal: c === x.id })), versies, waarschuwingen: controleerInhoud(inhoud, bron.tekst ?? "") });
+      const markering = await testIds(db, kerk.slug);
+      return json({ ok: true, preek: { ...p, inhoud, bron, gepubliceerd_inhoud: undefined, heeft_publicatie: !!p.gepubliceerd_inhoud, zichtbaar: zichtbaar(p, nu, markering), test: isTest(p, markering), centraal: c === id }, zelfde_dag: zelfde.map((x) => ({ ...x, centraal: c === x.id })), versies, waarschuwingen: controleerInhoud(inhoud, bron.tekst ?? "") });
     }
 
     if (!actie && methode === "PUT") {
@@ -499,6 +517,8 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       if (body instanceof Response) return body;
       const naar = String(body.status) as Status;
       if (!STATUSSEN.includes(naar)) return fout("Onbekende status.", 422);
+      // Bescherming tegen onbedoelde publicatie: een test-/QA-preek wordt niet gepubliceerd of ingepland zolang de markering staat.
+      if ((naar === "gepubliceerd" || naar === "ingepland") && isTest(p, await testIds(db, kerk.slug))) return fout("Dit is een test-/QA-preek en wordt niet gepubliceerd. Haal eerst de testmarkering weg (Geavanceerd beheer → preek) als dit een echte preek is.", 409);
       const mag: Record<Status, Status[]> = {
         concept: ["gegenereerd", "gecontroleerd", "goedgekeurd", "ingepland", "gepubliceerd", "ingetrokken"],
         gegenereerd: ["concept", "gecontroleerd", "goedgekeurd", "ingepland", "gepubliceerd", "ingetrokken"],
@@ -607,6 +627,17 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       else await db.prepare("INSERT INTO gm_waarde (kerk, sleutel, waarde, tijd) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (kerk, sleutel) DO UPDATE SET waarde = excluded.waarde, tijd = excluded.tijd").bind(kerk.slug, sleutel, String(id), nu).run();
       await log(db, kerk.slug, body.aan === false ? "centrale preek losgelaten" : "centrale preek gekozen", `${p.slug}`);
       return json({ ok: true, centraal: body.aan !== false });
+    }
+
+    // ---- expliciete markering als test-/QA-preek (nooit in de navigatie, nooit mee in het gezamenlijk publiceren) ----
+    if (actie === "test" && methode === "POST") {
+      const body = await leesJson(request, 500);
+      if (body instanceof Response) return body;
+      const aan = body.aan !== false;
+      if (aan && p.gepubliceerd_inhoud && p.status !== "ingetrokken" && body.bevestig !== true) return fout("Deze preek is gepubliceerd. Markeren als test haalt hem uit de navigatie voor bezoekers; bevestig dit bewust.", 409, { bevestig: true });
+      await zetTestMarkering(db, kerk.slug, id, aan, nu);
+      await log(db, kerk.slug, aan ? "preek gemarkeerd als test" : "testmarkering weggehaald", p.slug);
+      return json({ ok: true, test: aan });
     }
 
     // ---- controlelijst: een punt afvinken (geen nieuwe versie, status blijft) ----

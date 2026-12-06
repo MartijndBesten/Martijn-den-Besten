@@ -30,7 +30,9 @@ REVIEW_NOTITIES = """Bijbelreis ("Bible Journey") is a free Dutch-language Bible
 
 No account and no sign-in. The app collects no data: no analytics, no ads, no purchases, no tracking. The atlas is bundled in the app and works fully offline.
 
-"Reis met ons mee" (Travel with us) is part of the app, reachable from the start screen of the atlas ("Reis met ons mee" / Sionkerk Houten). It shows the weekly sermon of one local church, worked out for children (a picture book read aloud, simple games), teenagers, adults and further study, plus a short mid-week moment and a church-year timeline. This part loads read-only content from our own server (https://bijbelreis.nl/api/g/...). It is public: no code or login is needed. Nothing is sent from the app except these read requests; uploading drawings and the message board exist on the website only and are not part of the app. Picture-book illustrations are made by the church editor with an image model and checked by hand before publication; users cannot generate content in the app.
+New in 1.1.0: the app opens with one question, "Wat lees je vandaag?" (What are you reading today?). The user types a Bible passage, a name or a place, or picks a Bible book and chapter, and sees the matching history, journey on the map, people and places. Results come only from content bundled in the app (no network, no AI). Four tabs: Start, Ontdekken (Discover), Gemeente (Church, optional) and Bewaard (Saved passages and progress, stored on the device only).
+
+"Reis met ons mee" (Travel with us) is part of the app, reachable from the tab "Gemeente" (choose Sionkerk, Houten). It shows the weekly sermon of one local church, worked out for children (a picture book read aloud, simple games), teenagers, adults and further study, plus a short mid-week moment and a church-year timeline. This part loads read-only content from our own server (https://bijbelreis.nl/api/g/...). It is public: no code or login is needed. Nothing is sent from the app except these read requests; uploading drawings and the message board exist on the website only and are not part of the app. Picture-book illustrations are made by the church editor with an image model and checked by hand before publication; users cannot generate content in the app.
 
 Parental gate: every link out of the app (websites, mail), the Share button and print buttons first show an adult task (a multiplication written in Dutch words). God, Jesus and angels are never depicted.
 
@@ -214,12 +216,15 @@ def voorbereiden(app, s):
         loc = next((l for l in locs.get("data", []) if l["attributes"].get("locale") == TAAL), None)
         attrs = {"name": META["naam"], "subtitle": META["ondertitel"], "privacyPolicyUrl": META["privacyUrl"]}
         if loc:
-            # Bestaande naam en ondertitel (door Martijn in App Store Connect gekozen) niet overschrijven.
-            attrs = {k: v for k, v in attrs.items() if not loc["attributes"].get(k)} or {"privacyPolicyUrl": META["privacyUrl"]}
-            api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
+            # Een bestaande naam blijft staan. De ondertitel volgt de metadata (positionering ‘Naast je open Bijbel’,
+            # besluit Martijn 1-12-2026). Alleen sturen wat verschilt: Apple weigert een ongewijzigd veld in sommige staten.
+            attrs = {k: v for k, v in attrs.items() if loc["attributes"].get(k) != v and (k != "name" or not loc["attributes"].get(k))}
+            if attrs:
+                api(f"/v1/appInfoLocalizations/{loc['id']}", "PATCH", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": attrs}})
         else:
             api("/v1/appInfoLocalizations", "POST", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": TAAL, **attrs}, "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
-        api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
+        if info.get("categorie") != "EDUCATION":
+            api(f"/v1/appInfos/{info['id']}", "PATCH", {"data": {"type": "appInfos", "id": info["id"], "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "EDUCATION"}}}}})
 
     kop("Versieteksten (nl-NL): beschrijving, trefwoorden, promotietekst, support- en marketing-URL")
     st, locs = api(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
@@ -410,9 +415,71 @@ def indienen(app, vid):
     print(f"INGEDIEND: indiening {sub['id']}, staat {j['data']['attributes'].get('state')}.")
 
 
+# ---------------------------------------------------------------- TestFlight (alleen lezen)
+def masker(e: str) -> str:
+    """Logboeken van deze repository zijn openbaar: e-mailadressen alleen afgeschermd tonen."""
+    naam, _, dom = (e or "").partition("@")
+    d1, _, rest = dom.partition(".")
+    return (naam[:1] + "***@" + d1[:1] + "***." + rest) if dom else "(geen adres)"
+
+
+def testflight(app):
+    app = app["id"]
+    kop("TestFlight: groepen, testers en builds (alleen lezen; adressen afgeschermd)")
+    st, g = api(f"/v1/apps/{app}/betaGroups?limit=50&fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled")
+    for grp in (g.get("data") or []):
+        a = grp["attributes"]
+        print(f"- groep ‘{a.get('name')}’ intern={a.get('isInternalGroup')} alle_builds={a.get('hasAccessToAllBuilds')} publieke_link={a.get('publicLinkEnabled')}")
+        st, b = api(f"/v1/betaGroups/{grp['id']}/builds?limit=20&fields[builds]=version,processingState,expired")
+        print("  builds in de groep: " + (", ".join(f"{x['attributes'].get('version')}({x['attributes'].get('processingState')}{', verlopen' if x['attributes'].get('expired') else ''})" for x in (b.get('data') or [])) or "geen"))
+        st, t = api(f"/v1/betaGroups/{grp['id']}/betaTesters?limit=50&fields[betaTesters]=email,state,inviteType")
+        for x in (t.get("data") or []):
+            ta = x["attributes"]
+            print(f"  tester {masker(ta.get('email'))}: {ta.get('state')} ({ta.get('inviteType')})")
+        if not (t.get("data") or []):
+            print("  geen testers in deze groep")
+    st, u = api("/v1/users?limit=50&fields[users]=roles,username,allAppsVisible")
+    print("== Gebruikers van het team (rol, afgeschermd adres):")
+    for x in (u.get("data") or []):
+        ua = x["attributes"]
+        print(f"  {masker(ua.get('username'))}: {','.join(ua.get('roles') or [])} alle_apps={ua.get('allAppsVisible')}")
+
+
+def tester_toevoegen(app):
+    """Zet de beheerders van het team (accounthouder/admin) als interne testers in de groep ‘Bijbelreis intern’."""
+    app = app["id"]
+    kop("TestFlight: interne testers toevoegen aan ‘Bijbelreis intern’")
+    st, g = api(f"/v1/apps/{app}/betaGroups?limit=50")
+    grp = next((x for x in (g.get("data") or []) if x["attributes"].get("name") == "Bijbelreis intern"), None)
+    if not grp:
+        sys.exit("::error::Groep ‘Bijbelreis intern’ niet gevonden.")
+    st, u = api("/v1/users?limit=50&fields[users]=roles,username,firstName,lastName")
+    for x in (u.get("data") or []):
+        ua = x["attributes"]
+        if not ({"ACCOUNT_HOLDER", "ADMIN"} & set(ua.get("roles") or [])):
+            continue
+        mail = ua.get("username")
+        st, r = api("/v1/betaTesters", "POST", {"data": {"type": "betaTesters", "attributes": {"email": mail, "firstName": ua.get("firstName") or "Bijbelreis", "lastName": ua.get("lastName") or "Beheer"},
+                    "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": grp["id"]}]}}}}, toegestaan=(409,))
+        if st in (200, 201):
+            print(f"  toegevoegd: {masker(mail)}")
+        else:
+            bestaand = eerst("/v1/betaTesters?" + urllib.parse.urlencode({"filter[email]": mail}))
+            if bestaand:
+                st2, _ = api(f"/v1/betaGroups/{grp['id']}/relationships/betaTesters", "POST", {"data": [{"type": "betaTesters", "id": bestaand["id"]}]}, toegestaan=(409,))
+                print(f"  bestond al; aan de groep gekoppeld ({masker(mail)}), HTTP {st2}")
+            else:
+                print(f"  niet gelukt voor {masker(mail)} (HTTP {st})")
+    testflight({"id": app})
+
+
 if __name__ == "__main__":
     actie = (sys.argv[1] if len(sys.argv) > 1 else "status").strip()
     app, s = status()
+    if actie == "testflight":
+        testflight(app)
+    if actie == "testflight-tester":
+        tester_toevoegen(app)
     if actie in ("voorbereiden", "indienen"):
         vid = voorbereiden(app, s)
         if vid and actie == "indienen":

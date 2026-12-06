@@ -1,5 +1,7 @@
 # Automatische preekverwerking
 
+> **Sinds 2 december 2026 is het beheer vereenvoudigd:** zie [beheer-week.md](beheer-week.md) (standaardscherm ‘Deze week’, één handeling voor goedkeuren en publiceren, details onder Geavanceerd beheer). De beschrijving hieronder blijft de achtergrond van de verwerking zelf.
+
 Opdracht Martijn, 30 november 2026: het publicatieproces vereenvoudigen. Doel: opname, link of transcriptie toevoegen →
 alles wordt automatisch gemaakt (uitwerking per leeftijdsgroep, prentenboekverhalen met storyboard en platen,
 voorlezen, activiteiten, kleurplaten, woensdagmoment, inhoudelijke en technische controles) → Martijn controleert en

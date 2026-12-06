@@ -53,7 +53,7 @@ test("een ouder vindt vanaf de start de lesroutes, opent een les en komt bij het
   await expect(page.getByRole("button", { name: "Verberg de antwoorden" })).toHaveAttribute("aria-pressed", "true");
 
   // Naar het verhaal in de atlas.
-  await les2.getByRole("link", { name: "Abraham moet Izak offeren in de atlas" }).click();
+  await les2.getByRole("link", { name: "Abraham moet Izak offeren op de kaart" }).click();
   await expect(page).toHaveURL(/\/bijbelreis#v13$/);
   await expect(page.locator("#vTitel")).toHaveText("Abraham moet Izak offeren");
   expect(f).toEqual([]);

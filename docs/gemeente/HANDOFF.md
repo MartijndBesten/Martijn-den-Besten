@@ -1,19 +1,36 @@
 # HANDOFF — Bijbelreis × Sionkerk (‘Reis met ons mee’)
 
-**Stand:** 29 november 2026, 15:00. **Volgende actor:** Martijn (goedkeuren en openbaar zetten), daarna AI voor de volgende preek.
-Projectkennis, vragen en de (onbewerkte) bron: workbench `projects/bijbelreis-sionkerk/` (privé). Techniek: [README.md](README.md).
+**Actuele stand: 2 december 2026, 11:15 NL.** De 1.1.0-website-uitrol en het vereenvoudigde beheer zijn afgerond. TestFlight-toegang is door Martijn bevestigd als werkend. Geen verdere handeling van Martijn nodig om de huidige release te gebruiken.
 
-## Live
+Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technische bron en productiecode: `MartijndBesten/Martijn-den-Besten`, branch `main`. De repo `MartijndBesten/Bijbelreis` is private maar leeg; hij is niet de actieve bron en wordt voor deze release niet gebruikt.
 
-| | |
-| --- | --- |
-| Site | https://bijbelreis.nl/sionkerk — **voorvertoning**: zichtbaar voor de ingelogde beheerder en met een **voorvertoningscode** (alleen lezen; link aan Martijn gegeven, intrekken onder Beheer → Instellingen); bezoekers zien ‘Binnenkort’ (noindex) |
-| Beheer | https://bijbelreis.nl/sionkerk/beheer (beheersleutel: aan Martijn gegeven in de sessie; wijzig hem onder Instellingen) |
-| Worker | `bijbelreis`; versies op 29-11: `1e38db6a` (eerste, ccd710b) → `0be9ce15-8714-441f-b751-b4d96dd510ab` (13d6572) → `9ab0ffdc-b989-4366-9a49-86152125a277` (c8f8ae6) → `cbf3588f-3c97-43f9-aa43-f486dafc28b3` (a4ea02d) → `d0875590-e0ba-4bd5-b9ad-4ea2798b38bd` (495d0a6, PR #112, actueel). Herstelpunt van vóór de gemeenteomgeving: `ef506a85-aaa6-4b76-a549-f933acfe887c` |
-| Database | D1 `bijbelreis-gemeente`, id `998caa7c-0686-4a59-9c73-565b19bdc1ac`, EU-jurisdictie (EEUR); migratie 0001 toegepast |
-| Inhoud | Preek 29-11-2026 ochtend ‘Leven in het heden van Gods geduld’ (2 Petrus 3:3-13), status **Gecontroleerd**, met woensdagmoment 2-12 07:00 ‘Laat de gerechtigheid thuis zijn’ |
-| Instellingen | openbaar **uit**, prikbord **uit**, inzenden aan (alleen zichtbaar voor beheerder zolang niet openbaar), AI-kleurplaat **uit**, AI-dagbudget 8.000 |
-| iOS | Gemeentepagina in de app (webmap + adressen), camera/foto alleen voor kleurplaat insturen; PR #111 samengevoegd (main 90d5859); run 46270201363: simulatortest (iPhone 17 Pro/Pro Max, iPad Pro 13") en upload geslaagd → TestFlight-build **70** in groep ‘Bijbelreis intern’. Menu/tieners van PR #112 volgen in de volgende build. Externe indiening bij Apple: Martijn (privacylabel, zie `docs/bijbelreis-ios/APPSTORE.md` §12) |
+## Stand 2 december 2026 — afgerond
+
+- **Code-integratie:** PR [#115](https://github.com/MartijndBesten/Martijn-den-Besten/pull/115) is gemerged naar `main` (mergecommit `e181046b559376d3713c9443bbffd4d832bd3ea8`). Bevat Bijbelreis 1.1.0, de Sionkerk-stand van 2 december en het vereenvoudigde weekbeheer. Typecheck, build en 763 unit-tests slaagden volgens de PR-controle.
+- **Productie-uitrol:** live op `bijbelreis.nl`; Worker-versie begint met `21210997`. Vooraf is Worker-herstelpunt `03bad565-b40c-4d69-b41c-cc74beb8849b` vastgelegd en D1 Time Travel-bladwijzer `00000371-00000000-00005135-5dd0745e5246b942aa23dbfd1e639ae4`.
+- **Publieke navigatie:** alleen echte gepubliceerde diensten worden getoond, ook voor beheerders en voorvertoningscodehouders. Test-/QA-preken zijn niet zichtbaar in de navigatie en geven bezoekers een 404. Er is één gepubliceerde dienst: de middagdienst van 29-11.
+- **Beheer:** `/sionkerk/beheer` opent op ‘Deze week’. De gewone publicatieroute is één knop ‘Keur goed en publiceer’; details en herstel blijven onder Geavanceerd beheer. Productiedata zijn bij de uitrol alleen-lezen geïnspecteerd via een kopie; de kopie is verwijderd en de database is niet gewijzigd.
+- **Sionkerk-inhoud:** ochtenddienst 29-11 staat al als ingetrokken in de database; dit is niet door deze uitrol veroorzaakt. De middagdienst is de enige gepubliceerde dienst. De woensdaginhoud stond bij de ingetrokken ochtenddienst; de middagdienst heeft geen woensdagmoment met tijdstip. De livecontrole bevestigde dat de site verder correct werkt, maar valideerde het woensdagmoment niet als zichtbaar. **Laat de ingetrokken ochtenddienst ingetrokken.** Het woensdagmoment is dus een inhoudelijk aandachtspunt voor een volgende inhoudsronde, niet iets om de ingetrokken dienst automatisch terug te publiceren.
+- **Illustraties 29-11:** negen verbeterde platen zijn gegenereerd en klaargezet, maar niet gepubliceerd. Publiceren vraagt een inhoudelijke keuze. Omdat Martijn aangaf dat de eerdere handmatige stappen te veel werk zijn en de bestaande gepubliceerde platen blijven staan, is dit bewust uitgesteld; geen actie nu nodig.
+- **TestFlight:** build 190 (1.1.0) is beschikbaar in de groep ‘Bijbelreis intern’. Martijn heeft bevestigd dat TestFlight werkt. Dit punt is gesloten; geen uitnodiging meer open.
+- **App Store:** 1.1.0 (build 190) was bij de laatste gecontroleerde status ingediend en wachtte op Apple-review; 1.0.1 blijft de openbare App Store-versie totdat Apple 1.1.0 vrijgeeft.
+- **Repository:** de actieve bron blijft `MartijndBesten/Martijn-den-Besten`. `MartijndBesten/Bijbelreis` is private maar leeg. Migratie en verplaatsing van Actions-secrets/omgevingen zijn niet uitgevoerd; dit is niet nodig voor de huidige livegang en wordt niet tussentijds gedaan om productie stabiel te houden.
+- **Besluit productrichting:** eerst gebruiken wat er staat; geen nieuwe functies of extra tegoed. Alleen concrete problemen uit het gebruik oplossen. Volgende normale verwerking: zondag 6 december.
+
+## Live-adressen
+
+- Website: https://bijbelreis.nl/
+- Sionkerk: https://bijbelreis.nl/sionkerk
+- Beheer: https://bijbelreis.nl/sionkerk/beheer
+
+## Herstel
+
+- Worker terugzetten: `npx wrangler rollback 03bad565-b40c-4d69-b41c-cc74beb8849b -c wrangler.bijbelreis.jsonc`
+- D1 Time Travel-herstelpunt: `00000371-00000000-00005135-5dd0745e5246b942aa23dbfd1e639ae4`
+
+## Volgende stap
+
+Geen technische vervolgactie ingepland. Gebruik de huidige versie. Bij de volgende zondagse verwerking: voeg één gekozen preek toe, laat de automatische verwerking lopen, controleer inhoud en platen en publiceer via ‘Deze week’. Bespreek het woensdagmoment opnieuw bij die inhoudsronde; publiceer de ingetrokken ochtenddienst niet automatisch.
 
 ## 29-11 middag: feedback Martijn verwerkt (PR #112, live als `d0875590`)
 

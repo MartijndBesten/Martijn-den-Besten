@@ -160,6 +160,28 @@
   L.control.zoom({ position: "topleft", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(map);
   L.control.scale({ imperial: false, maxWidth: 120, position: "bottomleft" }).addTo(map);
   map.fitBounds(WIDE, { padding: [20, 20] });
+  // De kaart volgt haar vak. Leaflet meet het vak alleen bij de start en bij een resize van het venster. In de iOS-app
+  // (WKWebView) en bij een in- of uitklappend paneel verandert het vak zónder zo'n signaal: de veilige randen van het
+  // scherm komen pas na de eerste opbouw door, en de hoogte hangt af van de balken eromheen. De kaart tekende dan voor
+  // de oude maat en liet boven en onder lege vlakken zien. Daarom hier: elke verandering van het vak opnieuw meten.
+  {
+    let wachtMaat = 0;
+    const meetKaart = () => {
+      cancelAnimationFrame(wachtMaat);
+      wachtMaat = requestAnimationFrame(() => {
+        const el = map.getContainer(), m = map.getSize();
+        if (!el.clientWidth || !el.clientHeight || (el.clientWidth === m.x && el.clientHeight === m.y)) return;
+        try { kaartGrenzen(); } catch (e) { /* nog tijdens het opstarten */ }
+        map.invalidateSize({ pan: false });
+      });
+    };
+    if (window.ResizeObserver) new ResizeObserver(meetKaart).observe(map.getContainer());
+    // Voor de test in de iOS-simulator: klopt de maat van de kaart met haar vak?
+    BR.kaartMaat = () => { const el = map.getContainer(), m = map.getSize(); return { vak: [el.clientWidth, el.clientHeight], kaart: [m.x, m.y] }; };
+    window.addEventListener("orientationchange", () => setTimeout(meetKaart, 250));
+    window.addEventListener("pageshow", meetKaart);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", meetKaart);
+  }
   // Lagen van onder naar boven: land en streken, reliëf (vermenigvuldigd), moderne grenzen, water, routes (overlayPane), plaatsen.
   [["basis", 250], ["relief", 300], ["water", 360], ["modern", 380], ["kader", 390]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = "none"; });
   const icon = (html, cls = "pl") => L.divIcon({ className: cls, iconSize: [0, 0], html });
@@ -2529,7 +2551,7 @@
     const pv = pasVerder(), hier = pv ? pv.laatst.deel : null;
     // Doorgaan waar je was, met de laatste stempel erbij.
     $("pasVerder").hidden = !pv;
-    $("pasVerder").innerHTML = pv ? `<div class="pv-stempel" aria-hidden="true">${stampSVG(pv.laatst)}</div><div class="pv-tekst"><p class="label">Hier was je</p><p><b>${esc(deelNaam(hier))}</b> · stap ${pv.laatst.i + 1}: ${esc(pv.laatst.t)}</p><button type="button" class="btn primary" data-go="${pv.naar.key}">${pv.af ? `Terug naar stap ${pv.naar.i + 1}` : `Verder: stap ${pv.naar.i + 1}, ${esc(pv.naar.t)}`} <span aria-hidden="true">▶</span></button></div>` : "";
+    $("pasVerder").innerHTML = pv ? `<div class="pv-stempel" aria-hidden="true">${stampSVG(pv.laatst)}</div><div class="pv-tekst"><p class="label">Ga verder waar je was</p><p><b>${esc(deelNaam(hier))}</b> · stap ${pv.laatst.i + 1}: ${esc(pv.laatst.t)}</p><button type="button" class="btn primary" data-go="${pv.naar.key}">${pv.af ? `Terug naar stap ${pv.naar.i + 1}` : `Verder: stap ${pv.naar.i + 1}, ${esc(pv.naar.t)}`} <span aria-hidden="true">▶</span></button></div>` : "";
     // Per Bijbelboek een uitklapbaar blad met per deel ‘12 van 25’. Open staat alleen het boek en het deel waar je was
     // (zonder ‘waar je was’: de boeken met stempels); de rest is ingeklapt.
     const openBoek = (b, gotB) => (hier ? hier.boek === b : gotB > 0);
@@ -2540,7 +2562,7 @@
     const n = ALLPARTS.reduce((a, d) => a + d.steps.filter((s) => seen.has(s.key)).length, 0);
     $("pasText").textContent = n === total ? `Alle ${total} stempels! Jij hebt de hele reis gemaakt.` : `Je hebt ${n} van de ${total} stempels. Ga verder met de reis om ze allemaal te verzamelen.`;
     const nV = Object.values(verhaalStore).filter((v) => v.q != null).length, nG = Object.keys(verhaalStore).length;
-    $("vPasText").textContent = nG ? `${nG} van de ${G.length} geschiedenissen gelezen, ${nV} gestempeld (vragen gemaakt).` : "Lees een geschiedenis bij ‘Verhalen’ en maak de vragen om een stempel te krijgen.";
+    $("vPasText").textContent = nG ? `${nG} van de ${G.length} verhalen gelezen, ${nV} afgerond (vragen gemaakt).` : "Lees een geschiedenis bij ‘Verhalen’ en maak de vragen om een stempel te krijgen.";
     $("vGrid").innerHTML = Array.from({ length: G.length }, (_, i) => { const nr = G[i].nr, v = verhaalStore[nr], g = GBYNR.get(nr); return `<button type="button" class="vcel${v && v.q != null ? " klaar" : v ? " gezien" : ""}" ${g ? `data-v="${nr}"` : "disabled"} aria-label="Geschiedenis ${nr}${g ? ": " + esc(g.t) : " (nog niet beschikbaar)"}${v && v.q != null ? ", gestempeld" : v ? ", gelezen" : ""}">${nr}</button>`; }).join("");
     // Beste scores van alle niveaus; een speurtocht over hetzelfde deel telt één keer mee.
     const bests = [], gedaan = new Set();
@@ -2550,12 +2572,12 @@
     })));
     $("bestText").textContent = bests.length ? "Beste scores speurtocht: " + bests.join(" · ") : "Je hebt de speurtocht nog niet gedaan.";
     const pct = (x, t) => `<div class="prog" aria-hidden="true"><div style="width:${t ? ((x / t) * 100).toFixed(1) : 0}%"></div></div>`;
-    $("pasStats").innerHTML = `<div><b>${fmt(n)}</b><span>van ${fmt(total)} reisstempels</span>${pct(n, total)}</div><div><b>${nV}</b><span>van ${G.length} geschiedenissen gestempeld</span>${pct(nV, G.length)}</div><div><b>${gedaan.size}</b><span>${gedaan.size === 1 ? "speurtocht gedaan" : "speurtochten gedaan"}</span></div>`;
+    $("pasStats").innerHTML = `<div><b>${fmt(n)}</b><span>van ${fmt(total)} reisstappen bezocht</span>${pct(n, total)}</div><div><b>${nV}</b><span>van ${G.length} verhalen afgerond</span>${pct(nV, G.length)}</div><div><b>${gedaan.size}</b><span>${gedaan.size === 1 ? "speurtocht gedaan" : "speurtochten gedaan"}</span></div>`;
     // Voorlezen: dezelfde stempels (niets per niveau, niets dubbel), maar eenvoudiger: twee getallen, de verhalen
     // die je al gelezen hebt, en de stempelbladen dicht.
     if (niveau === "a") {
       const samenG = G.filter((g) => verhaalStore[g.nr]);
-      $("pasStats").innerHTML = `<div><b>${nV}</b><span>${nV === 1 ? "verhaal" : "verhalen"} met een stempel</span></div><div><b>${fmt(n)}</b><span>reisstempels</span></div>`;
+      $("pasStats").innerHTML = `<div><b>${nV}</b><span>${nV === 1 ? "verhaal" : "verhalen"} afgerond</span></div><div><b>${fmt(n)}</b><span>reisstappen bezocht</span></div>`;
       $("pasText").textContent = nV ? "Mooi! Maak de vragen bij een verhaal, dan krijg je een stempel." : "Lees samen een verhaal en maak de vragen. Dan krijg je een stempel.";
       $("vPasText").textContent = samenG.length ? "Tik op een verhaal om het nog eens te lezen." : "Hier komen de verhalen die je samen gelezen hebt.";
       $("vGrid").innerHTML = samenG.map((g) => { const v = verhaalStore[g.nr]; return `<button type="button" class="vcel groot${v && v.q != null ? " klaar" : v ? " gezien" : ""}" data-v="${g.nr}" aria-label="Geschiedenis ${g.nr}: ${esc(g.t)}${v && v.q != null ? ", gestempeld" : v ? ", gelezen" : ""}"><span>${g.nr}</span><small>${esc(g.t)}</small></button>`; }).join("");
@@ -3034,8 +3056,21 @@
       <nav class="vs-delen" aria-labelledby="vsDelen"><p class="label" id="vsDelen">Of ga naar</p><ul>${delen}</ul></nav>
       ${BR.taal && BR.taal.code && BR.taal.code !== "nl" ? "" : `<p class="vs-voet"><a href="/bijbelreis/lessen">Samen lezen met kinderen of een groep? <b>Lesroutes met presentatie en vragen</b></a></p>`}
     </div>`;
-    vsInert = [...document.body.children].filter((c) => c !== el && c.tagName !== "SCRIPT" && !c.inert);
-    vsInert.forEach((c) => (c.inert = true));
+    // De iOS-app heeft een eigen start (‘Wat lees je vandaag?’, apps/ios/app-laag/start.js): hetzelfde scherm, andere
+    // inhoud. De website houdt het scherm hierboven.
+    if (BR.appStart) BR.appStart.vul(el, {
+      verder: doel ? { attr: doel.attr, wat: doel.wat } : null,
+      begin: { go: d.key + ":0", n: d.n },
+      seizoen: seizoen ? { go: szGo, kop: `${sz.hoofd[1]}: ${sz.dw.n}` } : null,
+      delen: TABS.map((t) => { const k = $("t-" + t), svg = k.querySelector("svg"), w = k.querySelector(".tabwoord"); return { t, svg: svg ? svg.outerHTML : "", woord: w ? w.textContent : t }; }),
+      esc,
+    });
+    // Stond het scherm al open (de app wisselt tussen haar hoofdonderdelen), dan is de rest al afgeschermd: niet opnieuw
+    // bepalen, anders weet sluiten niet meer wat het moet vrijgeven en blijft de atlas onbereikbaar.
+    if (el.hidden) {
+      vsInert = [...document.body.children].filter((c) => c !== el && c.tagName !== "SCRIPT" && !c.inert && !c.classList.contains("app-nav"));
+      vsInert.forEach((c) => (c.inert = true));
+    }
     document.body.classList.add("vs-open");
     el.hidden = false;
     // De focus op het scherm zelf (niet op de knop): een schermlezer begint bij de titel, en er staat geen focusrand op de
@@ -3060,8 +3095,10 @@
     const v = e.target.closest("[data-v]");
     if (v) { sluitVoorscherm(false); openVerhaal(+v.dataset.v); return; }
     // [data-go] (stap of deel): het scherm gaat dicht, de gewone afhandeling op document doet de rest.
-    if (e.target.closest("[data-go]")) sluitVoorscherm(false);
+    if (e.target.closest("[data-go], [data-mens], [data-place]")) sluitVoorscherm(false);
   });
+  // Voor de app-laag: de start tonen of sluiten en van onderdeel wisselen (de vier hoofdonderdelen van de app).
+  BR.scherm = { start: toonVoorscherm, sluit: () => sluitVoorscherm(false), naar: (m) => { sluitVoorscherm(false); setMode(m); }, open: () => !$("voorscherm").hidden };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("voorscherm").hidden) { e.preventDefault(); sluitVoorscherm(true); } });
 
   // De ingang van het seizoen: van de eerste adventszondag tot en met 6 januari staat bovenaan Verhalen één rustige

@@ -76,15 +76,15 @@
         <div class="ls-knoppen">
           <a class="bk-knop hoofd" href="#${esc(r.id)}/${n}/bord" aria-label="Vragen op het digibord: ${esc(t)}">Vragen op het digibord</a>
           <a class="bk-knop" href="${boekje(nr)}" aria-label="Presentatie van ${esc(t)}">Presentatie</a>
-          <a class="bk-knop" href="${atlas(nr)}" aria-label="${esc(t)} in de atlas">In de atlas</a>
+          <a class="bk-knop" href="${atlas(nr)}" aria-label="${esc(t)} op de kaart">Bekijk op de kaart</a>
           <a class="bk-knop" href="${boekje(nr, "&toon=boekje")}" aria-label="Boekje van ${esc(t)} om te printen">Boekje</a>
         </div>
         ${meer ? `<p class="ls-meer">De presentatie vertelt de hele geschiedenis (${esc(meer)}), ook wat vóór of na dit gedeelte gebeurt. De vragen hieronder gaan alleen over wat jullie samen lezen.</p>` : ""}
-        <h4 class="ls-vragen-kop">Vragen om op te zoeken</h4>
+        <h4 class="ls-vragen-kop">Ontdek het in de Bijbel</h4>
         <ol class="ls-vragen">${l.vragen.map(vraag).join("")}</ol>
         <div class="ls-lesvoet">
           <p class="ls-thuis">Thuis nalezen: <a href="${atlas(nr)}">${SITE}/#v${nr}</a></p>
-          <p class="ls-lesprint"><span>Alleen deze les printen:</span>
+          <p class="ls-lesprint"><span>Lesmateriaal afdrukken:</span>
             <button type="button" class="ls-link" data-print="leiding" data-les="${n}" aria-label="Les ${n} printen voor de leiding, met antwoorden">voor de leiding</button>
             <button type="button" class="ls-link" data-print="kinderen" data-les="${n}" aria-label="Werkblad van les ${n}">werkblad</button></p>
         </div>

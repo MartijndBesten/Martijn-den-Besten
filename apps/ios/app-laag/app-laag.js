@@ -25,6 +25,39 @@
   var MAIL = "info@denckh.nl";
   var adres = W.bijbelreisAdres || null;
 
+  // ---------- 0. veilige randen onthouden ----------
+  // iOS geeft de veilige randen van het scherm (klok, camera-eiland, thuisstreep) aan de pagina door. Na een wissel van
+  // pagina binnen de app komt die waarde soms als 0 binnen (gemeten in de simulator, 1-12-2026: privacy.html na ‘terug’):
+  // de kop schoof dan achter de klok. Daarom onthoudt de app de laatst gemeten randen per schermstand. Meldt iOS 0 terwijl
+  // er voor deze stand een rand bekend is, dan gebruikt de app-laag (app-laag.css, html[data-rand-vast]) de onthouden waarde.
+  try {
+    var H = W.document.documentElement, RAND = "bijbelreis-app:rand", NAMEN = ["boven", "rechts", "onder", "links"];
+    var meetRand = function () {
+      var p = W.document.createElement("div");
+      p.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      H.appendChild(p);
+      var cs = W.getComputedStyle(p), r = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingRight) || 0, parseFloat(cs.paddingBottom) || 0, parseFloat(cs.paddingLeft) || 0];
+      H.removeChild(p);
+      return r;
+    };
+    var pasRand = function () {
+      var r = meetRand(), stand = (W.innerWidth > W.innerHeight ? "l" : "s") + ":" + W.screen.width + "x" + W.screen.height, bekend = {};
+      try { bekend = JSON.parse(W.localStorage.getItem(RAND)) || {}; } catch (e) { bekend = {}; }
+      if (r[0] > 0 || r[1] > 0 || r[2] > 0 || r[3] > 0) {
+        bekend[stand] = r;
+        try { W.localStorage.setItem(RAND, JSON.stringify(bekend)); } catch (e) { /* dan alleen voor nu */ }
+        H.removeAttribute("data-rand-vast");
+        NAMEN.forEach(function (n) { H.style.removeProperty("--rand-" + n); });
+      } else if (bekend[stand]) {
+        H.setAttribute("data-rand-vast", "");
+        NAMEN.forEach(function (n, i) { H.style.setProperty("--rand-" + n, bekend[stand][i] + "px"); });
+      }
+    };
+    pasRand();
+    ["resize", "orientationchange", "pageshow"].forEach(function (e) { W.addEventListener(e, function () { W.setTimeout(pasRand, 60); }); });
+    [250, 1000, 3000].forEach(function (ms) { W.setTimeout(pasRand, ms); });
+  } catch (e) { /* zonder vangnet: de randen van iOS zelf */ }
+
   // ---------- 1. voortgang ----------
   function momentopname() {
     var uit = {};
