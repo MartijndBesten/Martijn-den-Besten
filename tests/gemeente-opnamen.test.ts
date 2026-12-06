@@ -87,6 +87,17 @@ describe("opnamen herkennen: beheer en cron (standaard uit)", () => {
     expect((await vraag("PUT", "beheer/opnamebron", { soort: "rss", adres: "http://onveilig.example/feed" })).status).toBe(422);
   });
 
+  it("een pagina van Kerkdienst Gemist als ‘kerkwebsite’ of ‘podcastfeed’ wordt met uitleg geweigerd (instelling 02-12-2026)", async () => {
+    await vraag("POST", "beheer/inloggen", { sleutel: SLEUTEL });
+    const a = await vraag("PUT", "beheer/opnamebron", { soort: "kerkwebsite", adres: "https://kerkdienstgemist.nl/stations/123/events/456", actief: true });
+    expect(a.status).toBe(422);
+    expect(a.json!.melding).toMatch(/Kerkdienst Gemist/);
+    const b = await vraag("PUT", "beheer/opnamebron", { soort: "rss", adres: "https://kerkdienstgemist.nl/stations/123/events/456", actief: true });
+    expect(b.status).toBe(422);
+    // Er is niets opgeslagen: de bron blijft leeg.
+    expect((await vraag("GET", "beheer/opnamen")).json!.bron).toMatchObject({ soort: "uit", adres: "", actief: false });
+  });
+
   it("aangezet: kijkt hoogstens eens per zes uur, toont de opnamen met voorstel en verwerkt niets vanzelf", async () => {
     const f = vi.fn(async () => new Response(HTML, { status: 200, headers: { "Content-Type": "text/html" } }));
     vi.stubGlobal("fetch", f);

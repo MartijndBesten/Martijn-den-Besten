@@ -136,3 +136,17 @@ export function referentieOpdracht(tekenstijl: string): string {
   const wie = p.length === 1 ? `exactly one person: ${p[0].naam === "the main character" ? p[0].beschrijving : `${p[0].naam}: ${p[0].beschrijving}`}` : `exactly ${p.length} people standing side by side, from left to right: ${p.map((x) => `${x.naam}: ${x.beschrijving}`).join("; ")}`;
   return `Character reference illustration on a plain warm cream background with ${wie}. Nobody else, no other people, no crowd. Full body, front view, evenly lit. ${PRENT_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
 }
+
+/** Headerafbeelding van de week (startpagina, 4:3): een rustig, breed landschap in de huisstijl van het beeldmerk
+ *  (dieppaars en warm goud), passend bij de preek. Geen personen op de voorgrond, geen tekst. */
+export const HELD_STIJL =
+  "Wide calm landscape illustration for the top of a church website, soft painterly gouache and watercolour, deep purple " +
+  "night-to-dawn sky with warm golden light, gentle depth with foreground, middle ground and far horizon, simple and " +
+  "uncluttered with one clear focal point, reverent and hopeful. No people in the foreground; at most a few tiny distant " +
+  "figures. Absolutely no text, no letters, no words, no numbers, no signs, no logos, no watermark, no border.";
+export type HeldOpdracht = { prompt?: string; tijd?: string };
+export function heldOpdracht(h: HeldOpdracht): string {
+  const kern = (h.prompt || "").trim().replace(/\.+$/, "");
+  const tijd = bijbelsTafereel(kern, h.tijd) ? ` ${BIJBELTIJD}` : "";
+  return `${kern}.${tijd} ${HELD_STIJL} ${PRENT_VERBODEN}`.replace(/\s+/g, " ").slice(0, 2400);
+}

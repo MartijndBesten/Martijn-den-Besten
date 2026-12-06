@@ -207,6 +207,8 @@
       main.appendChild(generatieKaart(p));
       if (p.inhoud && p.inhoud.groepen && p.inhoud.groepen.kinderen) main.appendChild(prentenboekKaart(p));
       if (p.inhoud) main.appendChild(kleurplaatKaart(p));
+      if (p.inhoud) main.appendChild(heldKaart(p));
+      if (p.inhoud) main.appendChild(downloadKaart(p));
       maakVarianten(p).catch(function () {});
       main.appendChild(inhoudKaart(p));
       main.appendChild(versieKaart(p, j.versies));
@@ -382,6 +384,93 @@
   // goedkeuren nodig). Tekst, storyboard en opname zijn per bladzijde los te wijzigen, zonder de hele preek opnieuw te maken.
   // Kleurplaten bij de preek: per scène één samenhangend tafereel (storyboard), laten tekenen als lijntekening,
   // beoordelen en kiezen. De gekozen kleurplaat zit in de inhoud en wordt pas zichtbaar als die is gepubliceerd.
+  // Headerafbeelding op de startpagina (inhoud.held): één rustig landschap bij de preek van deze week.
+  function heldKaart(p) {
+    var h = (p.inhoud && p.inhoud.held) || {};
+    var k = el("section", { klas: "bh-kaart", id: "headerafbeelding" }, [el("h2", { tekst: "Headerafbeelding op de startpagina" }),
+      el("p", { klas: "hint", tekst: "Eén rustig, breed landschap bij de preek. Hij staat bovenaan de startpagina zolang dit de preek van de week is (met de adventskaarsen erop). Zonder gekozen headerafbeelding blijft het getekende landschap staan. Geen God, geen engelen, geen tekst in beeld; mensen hooguit klein in de verte." })]);
+    var prompt = el("textarea", { rows: 4 }); prompt.value = h.prompt || "";
+    var alt = el("input", { type: "text", maxlength: "200" }); alt.value = h.alt || "";
+    var tijd = el("select", {}, [["", "Vanzelf bepalen"], ["bijbel", "Bijbelse tijd"], ["nu", "Deze tijd"]].map(function (x) { return el("option", { value: x[0], tekst: x[1] }); })); tijd.value = h.tijd || "";
+    var m = el("div"), kandVak = el("div", { klas: "pb-kandidaten" }), huidig = el("div");
+    function lees(x) { x.held = x.held || {}; x.held.prompt = prompt.value.trim(); x.held.alt = alt.value.trim(); if (tijd.value) x.held.tijd = tijd.value; else delete x.held.tijd; }
+    function bewaar() { var werk = JSON.parse(JSON.stringify(p.inhoud)); lees(werk); return put("/preek/" + p.id, { inhoud: werk, notitie: "headerafbeelding bewerkt" }).then(function () { p.inhoud = werk; }); }
+    function toonHuidig() { leeg(huidig); var id = p.inhoud.held && p.inhoud.held.beeld_id; huidig.appendChild(id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + id + ".jpg", alt: "Gekozen headerafbeelding #" + id, style: "max-width:100%;border-radius:10px" }) : el("p", { klas: "hint", tekst: "Nog geen headerafbeelding gekozen." })); }
+    function laad() {
+      return get("/preek/" + p.id + "/platen").then(function (j) {
+        leeg(kandVak);
+        (j.platen || []).filter(function (c) { return String(c.sleutel || "").indexOf("held|") === 0; }).slice(0, 6).forEach(function (c) {
+          var gekozen = p.inhoud.held && p.inhoud.held.beeld_id === c.id;
+          kandVak.appendChild(el("figure", {}, [el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + c.id + ".jpg", alt: "Kandidaat " + c.id, loading: "lazy" }), el("figcaption", {}, [
+            el("span", { klas: "hint", tekst: "#" + c.id + (gekozen ? " · gekozen" : "") }),
+            gekozen ? null : el("button", { type: "button", klas: "knop knop-klein", tekst: "Kies deze headerafbeelding", onclick: function () { post("/preek/" + p.id + "/plaatkies", { held: true, id: c.id }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { alert(e.message); }); } }),
+          ])]));
+        });
+      }, function () {});
+    }
+    toonHuidig(); laad();
+    k.appendChild(el("div", { klas: "pb-beheer-rij" }, [el("div", {}, [huidig]), el("div", {}, [
+      veld("Opdracht aan het beeldmodel (Engels)", prompt, "Beschrijf alleen het landschap en het licht, bijvoorbeeld: a road through the desert at dawn."),
+      veld("Beschrijving voor schermlezers", alt, "Wat er te zien is, in één zin."),
+      veld("Tijd", tijd),
+    ])]));
+    k.appendChild(el("div", { klas: "acties" }, [
+      el("button", { type: "button", klas: "knop knop-klein", tekst: "Opslaan", onclick: function () { leeg(m); bewaar().then(function () { m.appendChild(melding("ok", "Opgeslagen (opnieuw goedkeuren nodig vóór publicatie).")); ververs(); }, function (e) { m.appendChild(melding("fout", e.message)); }); } }),
+      el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: p.inhoud.held && p.inhoud.held.beeld_id ? "Teken een nieuwe" : "Teken de headerafbeelding", onclick: function () {
+        if (!prompt.value.trim()) { leeg(m); m.appendChild(melding("fout", "Vul eerst de opdracht aan het beeldmodel in.")); return; }
+        leeg(m); m.appendChild(melding("let", "Bezig met tekenen: dit duurt één tot vier minuten. Laat dit venster open."));
+        bewaar().then(function () { return post("/preek/" + p.id + "/plaat", { held: true }); })
+          .then(function (j) { return laad().then(function () { leeg(m); m.appendChild(melding("ok", "Nieuwe kandidaat #" + j.id + ". Bekijk hem goed en kies hem als hij klopt.")); }); }, function (e) { leeg(m); m.appendChild(melding("fout", e.message)); });
+      } }),
+    ]));
+    k.appendChild(m); k.appendChild(kandVak);
+    return k;
+  }
+
+  // Downloads bij de preek (bijvoorbeeld de preekschrijfkaarten): PDF, JPEG of PNG tot 1,9 MB; openbaar met de preek.
+  function downloadKaart(p) {
+    var k = el("section", { klas: "bh-kaart", id: "downloads" }, [el("h2", { tekst: "Downloads bij de preek" }),
+      el("p", { klas: "hint", tekst: "Bijvoorbeeld de preekschrijfkaarten. Ze staan bij de gekozen groep, alleen op de website (niet in de app) en pas zodra de preek gepubliceerd is. Zet hier alleen bestanden die openbaar mogen: geen namen of andere persoonsgegevens." })]);
+    var lijstVak = el("div"), m = el("div");
+    var VOOR = [["jong", "Kinderen 4–7"], ["oud", "Kinderen 8–11"], ["tieners", "Tieners"], ["volwassenen", "Volwassenen"], ["alle", "Alle groepen"]];
+    function naamVoor(v) { var x = VOOR.filter(function (y) { return y[0] === v; })[0]; return x ? x[1] : v; }
+    function toon() {
+      leeg(lijstVak);
+      var b = (p.inhoud && p.inhoud.bijlagen) || [];
+      if (!b.length) { lijstVak.appendChild(el("p", { klas: "hint", tekst: "Nog geen downloads." })); return; }
+      lijstVak.appendChild(el("table", { klas: "bh-tabel bh-lijst" }, [el("tbody", {}, b.map(function (x) {
+        return el("tr", {}, [
+          el("td", {}, [el("a", { href: "/api/g/" + KERK + "/media/" + x.bijlage_id, target: "_blank", rel: "noopener", tekst: x.titel })]),
+          el("td", { tekst: naamVoor(x.voor) + (x.leeftijd ? " · " + x.leeftijd : "") }),
+          el("td", { tekst: (x.mime === "application/pdf" ? "PDF" : "afbeelding") + ", " + Math.max(1, Math.round((x.grootte || 0) / 1024)) + " kB" }),
+          el("td", {}, [el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: "Verwijderen", onclick: function () {
+            if (!confirm("‘" + x.titel + "’ weghalen bij deze preek?")) return;
+            post("/preek/" + p.id + "/bijlage", { verwijder: x.bijlage_id }).then(function (j) { p.inhoud.bijlagen = j.bijlagen; toon(); ververs(); }, function (e) { alert(e.message); });
+          } })]),
+        ]);
+      }))]));
+    }
+    var bestand = el("input", { type: "file", accept: "application/pdf,image/jpeg,image/png" });
+    var titel = el("input", { type: "text", maxlength: "120", placeholder: "Preekschrijfkaart" });
+    var leeftijd = el("input", { type: "text", maxlength: "40", placeholder: "4–8 jaar" });
+    var voor = el("select", {}, VOOR.map(function (x) { return el("option", { value: x[0], tekst: x[1] }); }));
+    toon();
+    k.appendChild(lijstVak);
+    k.appendChild(el("div", { klas: "pb-beheer-rij" }, [el("div", {}, [veld("Bestand (PDF, JPEG of PNG, hoogstens 1,9 MB)", bestand), veld("Titel", titel)]), el("div", {}, [veld("Bij welke groep", voor), veld("Leeftijd (optioneel)", leeftijd)])]));
+    k.appendChild(el("div", { klas: "acties" }, [el("button", { type: "button", klas: "knop knop-klein", tekst: "Download toevoegen", onclick: function () {
+      leeg(m);
+      var f = bestand.files && bestand.files[0];
+      if (!f) { m.appendChild(melding("fout", "Kies eerst een bestand.")); return; }
+      if (!titel.value.trim()) { m.appendChild(melding("fout", "Geef de download een titel.")); return; }
+      if (f.size > 1900000) { m.appendChild(melding("fout", "Het bestand is te groot (hoogstens 1,9 MB).")); return; }
+      alsData(f).then(function (data) {
+        return post("/preek/" + p.id + "/bijlage", { titel: titel.value.trim(), voor: voor.value, leeftijd: leeftijd.value.trim(), naam: f.name, mime: f.type, data: String(data).replace(/^data:[^,]*,/, "") });
+      }).then(function (j) { p.inhoud.bijlagen = j.bijlagen; bestand.value = ""; titel.value = ""; leeftijd.value = ""; toon(); m.appendChild(melding("ok", "Toegevoegd (opnieuw goedkeuren nodig vóór publicatie).")); ververs(); }, function (e) { m.appendChild(melding("fout", e.message)); });
+    } })]));
+    k.appendChild(m);
+    return k;
+  }
+
   function kleurplaatKaart(p) {
     var k = el("section", { klas: "bh-kaart", id: "kleurplaten" }, [el("h2", { tekst: "Kleurplaten bij de preek" }),
       el("p", { klas: "hint", tekst: "Elke scène is één tafereel uit de preek waarin alles bij elkaar hoort (geen losse plaatjes op elkaar). Laat een kleurplaat tekenen, controleer hem (zwarte lijnen, geen tekst, geen vreemde of ontbrekende delen, past bij de preek en bij de leeftijd, genoeg ruimte om te kleuren) en kies de beste. Een kleurplaat kost ongeveer 105 AI-neurons. Bezoekers zien de gekozen kleurplaten pas na publicatie van deze inhoud." })]);

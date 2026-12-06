@@ -86,6 +86,21 @@ describe("weekoverzicht: pure vergelijking", () => {
     expect(verschil(a, null).nieuw).toBe(true);
   });
 
+  it("startpagina en downloads (06-12-2026): eigen onderdelen; een oudere uitwerking zonder deze velden blijft ongewijzigd", async () => {
+    const { normaliseerInhoud } = await import("../worker/gemeente/inhoud");
+    const a = normaliseerInhoud(metPlaat("Thema", 5)).inhoud as any;
+    // Opnieuw opslaan zonder nieuwe velden voegt geen lege velden toe (geen loze ‘wijziging’).
+    expect("terugblik" in a || "held" in a || "bijlagen" in a).toBe(false);
+    expect(verschil(normaliseerInhoud(structuredClone(a)).inhoud, a).tekst).toEqual([]);
+    const b = structuredClone(a);
+    b.terugblik = "Vorige week ging het over de verwachting.";
+    b.held = { prompt: "A road through the desert at dawn", alt: "Een weg door de woestijn.", beeld_id: 12 };
+    b.bijlagen = [{ titel: "Preekschrijfkaart", voor: "jong", leeftijd: "4–8 jaar", naam: "k.pdf", mime: "application/pdf", grootte: 900, bijlage_id: 7 }];
+    const v = verschil(normaliseerInhoud(b).inhoud, a);
+    expect(v.tekst.sort()).toEqual(["Downloads", "Startpagina (terugblik, headerafbeelding)"].sort());
+    expect(v.platen).toEqual([{ waar: "headerafbeelding", soort: "plaat", oud: null, nieuw: 12 }]);
+  });
+
   it("signaleert een nieuw voorleesbestand", () => {
     const a: any = metPlaat("Thema", 5), b = structuredClone(a);
     a.groepen.kinderen.jong.verhaal[0].audio_id = 1; b.groepen.kinderen.jong.verhaal[0].audio_id = 2;

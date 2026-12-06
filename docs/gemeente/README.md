@@ -164,6 +164,28 @@ wat er is. Geldt het hele kerkelijk jaar, op de website en in de app (zelfde cod
 - Tests: `tests/gemeente-voorkant.test.ts` (alle weekdagen, nieuwe zondag zonder publicatie, woensdag vóór/na 07:00,
   zaterdag met/zonder preek voor morgen, Kerst op vrijdag, middernacht en zomertijd, weeknamen door het jaar).
 
+## Per preek: headerafbeelding, terugblik, downloads en een bijzondere week (Tweede Advent, 06-12-2026)
+
+Alles is optioneel en alleen zichtbaar als de gepubliceerde uitwerking het bevat; zonder deze velden verandert er niets.
+
+- **Headerafbeelding** (`inhoud.held`: `prompt`, `alt`, `tijd?`, `beeld_id`): één breed landschap bij de preek, bovenaan
+  de startpagina zolang dit de preek van de week is. Tekenen en kiezen in het beheer (kaart ‘Headerafbeelding op de
+  startpagina’; `POST /preek/:id/plaat {held:true}`, `POST /preek/:id/plaatkies {held:true,id}`). Huisstijl en verboden
+  in `prent.ts` (`HELD_STIJL`, `heldOpdracht`): geen tekst, geen God of engelen, mensen hooguit klein in de verte. Telt als
+  illustratie: snelle versies (768/1024) en de controle vóór publicatie gelden ook hier. De voorkant laadt hem via
+  `GM.platen.laad` over het SVG-landschap heen (adventskaarsen blijven erop); lukt laden niet, dan blijft het landschap.
+- **Terugblik** (`inhoud.terugblik`, ≤ 500 tekens): korte tekst onder ‘De preek van deze week’, met een link naar de
+  centrale preek van de vorige zondag (`weekbeeld.terugblik`). Alleen als de tekst er is; geen automatische tekst.
+- **Downloads** (`inhoud.bijlagen`, bijv. de preekschrijfkaarten): PDF, JPEG of PNG tot 1,9 MB, geüpload in het beheer
+  (kaart ‘Downloads bij de preek’; `POST /preek/:id/bijlage`, echte bestandskop verplicht). Opgeslagen in `gm_kleurplaat`
+  (soort `bijlage`) en via `/media/<id>` openbaar zodra de preek gepubliceerd is (daarvoor 404). `voor`: `jong`/`oud`
+  (Kinderen, beide getoond, eigen niveau eerst), `tieners`, `volwassenen` of `alle`. **Niet in de app**: daar kan niet
+  geprint worden en opent een PDF buiten de app (zelfde keuze als de printknop bij Verdieping). Geen persoonsgegevens.
+- **Bijzondere week voor volwassenen** (`groepen.volwassenen.bijzonder`: `titel`, `inleiding`, `punten`, `vragen`,
+  `gebed`): eigen blok vóór ‘Gebed’, bijvoorbeeld de voorbereiding op het Heilig Avondmaal. Herkomstlabel ‘Verwerking’.
+- Tests: `tests/gemeente.test.ts` (headerafbeelding en downloads: afgeschermd in concept, publicatie vraagt snelle
+  versies, daarna openbaar; nep-PDF, te groot, zonder sessie geweigerd), `tests/gemeente-voorkant.test.ts` (terugblik).
+
 ## Kleurplaten bij de preek (kwaliteitsronde 29-11-2026)
 
 Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, mooi getekend. Daarom:

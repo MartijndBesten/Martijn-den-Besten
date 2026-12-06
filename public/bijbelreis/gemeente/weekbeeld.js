@@ -12,6 +12,8 @@
    - Zondag (of een andere dag met een dienst): de dienst(en) van vandaag staan voorop.
    - Woensdag: ‘Even stilstaan’ krijgt de hoofdplek, zodra het woensdagmoment zichtbaar is.
    - Zaterdag: voorbereiding op morgen, alleen als er voor morgen al een gepubliceerde preek is.
+   - Terugblik: zodra er deze week een preek is, is de centrale preek van de dag daarvoor de terugblik. De startpagina
+     toont hem alleen als de uitwerking van deze week er een korte terugbliktekst voor heeft (inhoud.terugblik).
    - Eén preek per zondag is de voorkeur (besluit Martijn 01-12-2026). Zijn er meer, dan staat de centrale preek (in het
      beheer aangewezen, anders de eerste dienst) voorop: die bepaalt het weekthema en het woensdagmoment.
 */
@@ -77,6 +79,9 @@
     var morgenDatum = K.plus(vandaag, 1);
     var morgen = wd === 6 ? lijst.filter(function (p) { return p.datum === morgenDatum; }).sort(opCentraal) : [];
 
+    // Terugblik: de centrale preek van de laatste dag met een preek vóór de hoofdpreek van deze week.
+    var terugblik = hoofd.length ? lijst.filter(function (p) { return p.datum < hoofd[0].datum; }).sort(nieuwsteEerst)[0] || null : null;
+
     var vandaagDienst = hoofdDatum === vandaag;
     var modus = vandaagDienst ? "vandaag" : wd === 3 && wsZichtbaar ? "woensdag" : morgen.length ? "zaterdag" : hoofd.length ? "week" : vorige.length ? "laatste" : "leeg";
     var titel = zondagTitel(zondag);
@@ -89,7 +94,7 @@
       // Een zondag zonder naam (gewone tijd): ‘Week van 17 januari’ in plaats van ‘Week van de zondag’.
       zondagTitel: titel, weekNaam: titel === "Zondag" ? "Week van " + dt(zondag).getUTCDate() + " " + MAANDEN[dt(zondag).getUTCMonth()] : weekNaam(titel), periode: K.periodeOp(vandaag, opt.eigen || []),
       modus: modus, deze: deze, hoofd: hoofd, vorige: vorige, vandaagDienst: vandaagDienst,
-      woensdag: ws, woensdagZichtbaar: wsZichtbaar,
+      woensdag: ws, woensdagZichtbaar: wsZichtbaar, terugblik: terugblik,
       morgen: morgen, morgenDatum: morgenDatum, morgenTitel: wd === 6 ? zondagTitel(morgenDatum) : "",
       knop: hoofdKnop,
     };

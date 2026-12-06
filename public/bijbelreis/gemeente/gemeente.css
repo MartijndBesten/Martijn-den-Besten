@@ -717,3 +717,33 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 .kernvers { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--goud) 14%, transparent); font-family: var(--schrift); font-size: 1.2rem; line-height: 1.35; }
 .kernvers-label { display: inline-block; margin-right: 6px; font-family: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-tekst, var(--accent)); vertical-align: 2px; }
 .kernvers q { quotes: "“" "”"; }
+
+/* Headerafbeelding bij de preek van deze week (inhoud.held): over het getekende landschap heen, pas als hij heel binnen is. */
+.held-beeld .held-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; animation: heldFoto 0.9s var(--ease) both; }
+@keyframes heldFoto { from { opacity: 0; } to { opacity: 1; } }
+
+/* Terugblik op de vorige preek (onder ‘De preek van deze week’). */
+.terugblik { margin-top: 20px; padding: 20px 24px; border-left: 4px solid var(--goud); background: var(--papier-2); border-radius: var(--r-klein); max-width: 860px; }
+.terugblik h3 { margin: 4px 0 8px; font-size: 1.35rem; }
+.terugblik h3 a { color: inherit; text-decoration: none; }
+.terugblik h3 a:hover, .terugblik h3 a:focus-visible { text-decoration: underline; }
+.terugblik p { margin: 0 0 8px; }
+.terugblik .klein { margin: 0; }
+
+/* Bestanden om te printen (bijvoorbeeld preekschrijfkaarten). */
+.downloads { list-style: none; padding: 0 !important; margin: 0; display: grid; gap: 10px; }
+.downloads li { margin: 0 !important; }
+.download { display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-height: 56px; border: 1px solid var(--lijn-sterk); border-radius: var(--r-klein); color: var(--inkt); text-decoration: none; background: var(--papier); }
+.download:hover, .download:focus-visible { border-color: var(--accent); background: var(--accent-zacht); }
+.download b { display: block; }
+.download small { color: var(--inkt-3); font-size: 0.88rem; }
+.download-pict { flex: none; width: 42px; height: 50px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; display: grid; place-items: center; }
+
+/* Bijzondere week voor volwassenen (bijvoorbeeld de voorbereiding op het Heilig Avondmaal). */
+.blok.bijzonder { border-top: 4px solid var(--accent); }
+.blok.bijzonder h3 { font-size: 1.25rem; margin: 18px 0 8px; }
+.bijzonder-inleiding { font-size: 1.1rem; line-height: 1.75; max-width: 68ch; }
+.bijzonder-gebed { font-family: var(--schrift); font-size: 1.3rem; line-height: 1.45; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--lijn); }
+
+@media (prefers-reduced-motion: reduce) { .held-beeld .held-foto { animation: none; } }
+@media print { .downloads-blok, .terugblik { display: none; } }

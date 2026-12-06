@@ -171,13 +171,15 @@ export async function behandelGemeente(request: Request, env: GmEnv, slug: strin
   if (km && methode === "GET") {
     const id = +(km[1] ?? km[2]);
     const nee = () => new Response("Niet gevonden", { status: 404, headers: { "Cache-Control": "no-store" } });
-    const r = await db.prepare("SELECT mime, beeld, soort, status, sleutel, preek_id FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, id).first<{ mime: string; beeld: ArrayBuffer; soort: string; status: string; sleutel: string; preek_id: number | null }>();
+    const r = await db.prepare("SELECT mime, beeld, soort, status, sleutel, preek_id, titel FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, id).first<{ titel: string; mime: string; beeld: ArrayBuffer; soort: string; status: string; sleutel: string; preek_id: number | null }>();
     if (!r || !open) return nee();
-    const vanPreek = r.soort === "prent" || r.soort === "variant" || r.soort === "stem";
+    const vanPreek = r.soort === "prent" || r.soort === "variant" || r.soort === "stem" || r.soort === "bijlage";
     const openbaar = vanPreek ? await isGepubliceerdBeeld(db, kerk.slug, r.preek_id, bronVan(id, r.soort, r.sleutel), nu) : r.status === "actief";
     if (!openbaar && !lezer) return nee();
     const bytes = blobBytes(r.beeld);
     const koppen: Record<string, string> = { "Content-Type": r.mime, "Accept-Ranges": "bytes", "Cache-Control": !openbaar ? "private, no-store" : vanPreek ? CACHE_OPENBAAR : "public, max-age=86400", "X-Content-Type-Options": "nosniff", ...(openbaar ? { "Access-Control-Allow-Origin": "*" } : {}) };
+    // Een download (preekschrijfkaart) opent in de browser en krijgt bij bewaren een leesbare naam.
+    if (r.soort === "bijlage") koppen["Content-Disposition"] = `inline; filename="${(String(r.titel ?? "").normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || `bijbelreis-${id}`)}${r.mime === "application/pdf" ? ".pdf" : r.mime === "image/png" ? ".png" : ".jpg"}"`;
     // Safari (iPhone) speelt audio alleen af als de server stukjes kan leveren (HTTP 206 op een Range-verzoek).
     const bereik = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "");
     if (bereik && (bereik[1] || bereik[2])) {
@@ -383,6 +385,12 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
     const soort = body.soort === "kerkwebsite" || body.soort === "rss" ? body.soort : "uit";
     const adres = typeof body.adres === "string" ? body.adres.trim().slice(0, 500) : "";
     if (soort !== "uit" && !/^https:\/\/[^\s]+$/.test(adres)) return fout("Geef het volledige https-adres van de bron.", 422);
+    // Veelgemaakte vergissing (gezien 02-12-2026): een pagina van Kerkdienst Gemist bij ‘Kerkwebsite’. Die pagina heeft geen
+    // lijst van diensten (window.listOfServices); Kerkdienst Gemist werkt alleen via een RSS-link bij ‘Podcastfeed’.
+    if (soort === "kerkwebsite" && /^https:\/\/([a-z0-9-]+\.)?kerkdienstgemist\.nl\//i.test(adres))
+      return fout("Dit is een pagina van Kerkdienst Gemist, niet de kerkwebsite. Kies ‘Podcastfeed (RSS)’ met de RSS-link van het station (de beheerder van het station kan die geven; hij eindigt op .rss), of vul bij ‘Kerkwebsite’ de pagina met alle diensten van de kerk in.", 422);
+    if (soort === "rss" && /kerkdienstgemist\.nl\/stations\//i.test(adres))
+      return fout("Dit is een pagina van Kerkdienst Gemist, niet de RSS-link. De RSS-link eindigt op .rss; de beheerder van het station kan die geven.", 422);
     const bron: OpnameBron = { soort, adres: soort === "uit" ? "" : adres, actief: soort !== "uit" && body.actief === true, eigen_predikant: typeof body.eigen_predikant === "string" ? body.eigen_predikant.trim().slice(0, 80) : "" };
     await db.prepare("INSERT INTO gm_waarde (kerk, sleutel, waarde, tijd) VALUES (?1, 'opnamebron', ?2, ?3) ON CONFLICT (kerk, sleutel) DO UPDATE SET waarde = excluded.waarde, tijd = excluded.tijd").bind(kerk.slug, JSON.stringify(bron), nu).run();
     await log(db, kerk.slug, "opnamebron gewijzigd", `${bron.soort}${bron.actief ? " (aan)" : " (uit)"}`);
@@ -692,7 +700,7 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       const inhoud = parse(p.inhoud) as any;
       // Een voorbeeldplaat kan voor één vast personage zijn (naam uit de tekenstijl) of voor allemaal samen (oudere preken).
       const naam = body.referentie === true && typeof body.naam === "string" && body.naam.trim() ? body.naam.trim().slice(0, 40) : undefined;
-      const werk: Tekenwerk = actie === "kleurplaat" ? { soort: "kleurplaat", n: Number(body.n) } : { soort: "plaat", niveau: body.niveau === "jong" ? "jong" : "oud", n: body.referentie === true ? "ref" : Number(body.n), ...(naam ? { naam } : {}) };
+      const werk: Tekenwerk = body.held === true ? { soort: "held" } : actie === "kleurplaat" ? { soort: "kleurplaat", n: Number(body.n) } : { soort: "plaat", niveau: body.niveau === "jong" ? "jong" : "oud", n: body.referentie === true ? "ref" : Number(body.n), ...(naam ? { naam } : {}) };
       try {
         const r = await tekenVoorPreek(env, db, kerk.slug, kerk.instellingen.ai_dagbudget, p.id, inhoud, werk, nu, { extra: typeof body.extra === "string" ? body.extra : "", seed: Number.isInteger(body.seed) ? (body.seed as number) : undefined });
         await log(db, kerk.slug, actie === "kleurplaat" ? "kleurplaat getekend" : "plaat getekend", `${p.slug} ${r.titel} #${r.id}`);
@@ -730,6 +738,39 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       return json({ ok: true, id: rij?.id, status });
     }
 
+    // ---- downloads bij de preek (bijvoorbeeld de preekschrijfkaarten): PDF of afbeelding, openbaar met de preek ----
+    if (actie === "bijlage" && methode === "POST") {
+      const body = await leesJson(request, 2_800_000);
+      if (body instanceof Response) return body;
+      const inhoud = parse(p.inhoud) as any;
+      inhoud.bijlagen = Array.isArray(inhoud.bijlagen) ? inhoud.bijlagen : [];
+      if (Number.isInteger(body.verwijder)) {
+        const voor = inhoud.bijlagen.length;
+        inhoud.bijlagen = inhoud.bijlagen.filter((b: any) => b.bijlage_id !== body.verwijder);
+        if (inhoud.bijlagen.length === voor) return fout("Deze download hoort niet bij deze preek.", 422);
+        const status = await bewaarInhoud(db, p, inhoud, `download verwijderd #${body.verwijder}`, nu);
+        await log(db, kerk.slug, "download verwijderd", `${p.slug} #${body.verwijder}`);
+        return json({ ok: true, status, bijlagen: inhoud.bijlagen });
+      }
+      const mime = String(body.mime ?? "");
+      if (!["application/pdf", "image/jpeg", "image/png"].includes(mime)) return fout("Alleen PDF, JPEG of PNG.", 422);
+      const bytes = vanB64(String(body.data ?? ""));
+      if (!bytes || bytes.length < 500) return fout("Geen bestand ontvangen.", 422);
+      if (bytes.length > 1_900_000) return fout("Het bestand is te groot (hoogstens 1,9 MB). Verklein het of maak er een JPEG van.", 413);
+      const klopt = mime === "application/pdf" ? bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 : mime === "image/png" ? bytes[0] === 0x89 && bytes[1] === 0x50 : bytes[0] === 0xff && bytes[1] === 0xd8;
+      if (!klopt) return fout("Het bestand is geen echte " + (mime === "application/pdf" ? "PDF" : mime === "image/png" ? "PNG" : "JPEG") + ".", 422);
+      if (mime !== "application/pdf" && !beeldMaat(bytes)) return fout("De afbeelding kan niet worden gelezen.", 422);
+      const titel = String(body.titel ?? "").trim().slice(0, 120);
+      if (!titel) return fout("Geef de download een titel.", 422);
+      const rij = await db.prepare("INSERT INTO gm_kleurplaat (kerk, preek_id, sleutel, soort, status, titel, mime, beeld) VALUES (?1, ?2, ?3, 'bijlage', 'actief', ?4, ?5, ?6) RETURNING id")
+        .bind(kerk.slug, p.id, `bijlage|${nu}`, titel, mime, bytes).first<{ id: number }>();
+      inhoud.bijlagen.push({ titel, voor: body.voor, leeftijd: body.leeftijd, naam: body.naam, mime, grootte: bytes.length, bijlage_id: rij?.id });
+      const { inhoud: schoon } = normaliseerInhoud(inhoud);
+      const status = await bewaarInhoud(db, p, schoon, `download toegevoegd: ${titel} #${rij?.id}`, nu);
+      await log(db, kerk.slug, "download toegevoegd", `${p.slug} ${titel} #${rij?.id}`);
+      return json({ ok: true, id: rij?.id, status, bijlagen: (schoon as any).bijlagen });
+    }
+
     if (actie === "platen" && methode === "GET") {
       const { results } = await db.prepare("SELECT id, titel, status, sleutel, aangemaakt, length(beeld) AS grootte FROM gm_kleurplaat WHERE kerk = ?1 AND preek_id = ?2 AND soort = 'prent' ORDER BY id DESC LIMIT 200").bind(kerk.slug, p.id).all();
       // Technische controle van de gekozen illustraties en de varianten die er al zijn (zie platen.ts).
@@ -746,6 +787,13 @@ async function beheer(request: Request, env: GmEnv, db: D1Database, kerk: Kerk, 
       const rij = await db.prepare("SELECT id FROM gm_kleurplaat WHERE kerk = ?1 AND id = ?2 AND preek_id = ?3 AND soort = 'prent'").bind(kerk.slug, beeldId, p.id).first();
       if (!rij) return fout("Deze plaat hoort niet bij deze preek.", 422);
       const inhoud = parse(p.inhoud) as any;
+      if (body.held === true) {
+        inhoud.held = { ...(inhoud.held || {}), beeld_id: beeldId };
+        await db.prepare("UPDATE gm_kleurplaat SET status = 'actief' WHERE kerk = ?1 AND id = ?2").bind(kerk.slug, beeldId).run();
+        const status = await bewaarInhoud(db, p, inhoud, `headerafbeelding gekozen #${beeldId}`, nu);
+        await log(db, kerk.slug, "headerafbeelding gekozen", `${p.slug} #${beeldId}`);
+        return json({ ok: true, status });
+      }
       if (body.kleurplaat === true) {
         const sc = inhoud?.kleurplaat?.scenes?.[Number(body.n)];
         if (!sc) return fout("Onbekende kleurplaatscène.", 422);
