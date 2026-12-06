@@ -44,4 +44,13 @@ describe("HSV: gedeelten en het centrale vers", () => {
     expect(k.nadruk.tekst).toBe("en zei tegen Hem: Bent U het Die komen zou, of verwachten wij een ander?");
     expect(w.length).toBe(2);
   });
+
+  it("een lange Schriftlezing als kerntekst (Jesaja 40:1-11, ruim 1.500 tekens) blijft volledig, tot en met het laatste vers", () => {
+    const jes = geverifieerd("Jesaja 40:1-11")!;
+    expect(jes.length).toBeGreaterThan(1500);
+    const { inhoud } = normaliseerInhoud({ thema: "x", kerntekst: { ref: "Jesaja 40:1-11", tekst: jes, nadruk: { ref: "Jesaja 40:1", tekst: "" } } });
+    zuiverCitaten(inhoud as Record<string, any>);
+    expect((inhoud as any).kerntekst.tekst).toBe(jes);
+    expect((inhoud as any).kerntekst.tekst.endsWith("de zogenden zal Hij zachtjes leiden.")).toBe(true);
+  });
 });

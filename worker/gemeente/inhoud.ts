@@ -39,13 +39,14 @@ const tekstRef = (v: unknown) => {
   const tekst = s(o.tekst, 700);
   return ref || tekst ? { ref, tekst, vertaling: s(o.vertaling, 10) || "HSV" } : null;
 };
-// De kerntekst mag een heel gedeelte zijn (tot 1.500 tekens) met één vers dat centraal staat (‘nadruk’).
+// De kerntekst mag een heel gedeelte zijn (tot 2.400 tekens, zodat een volledige Schriftlezing als Jesaja 40:1-11 niet
+// midden in een vers wordt afgekapt) met één vers dat centraal staat (‘nadruk’).
 const kernTekst = (v: unknown) => {
   const o = obj(v);
   const basis = tekstRef(o);
   if (!basis) return null;
   const nadruk = tekstRef(o.nadruk);
-  return { ...basis, tekst: s(o.tekst, 1500), ...(nadruk ? { nadruk } : {}) };
+  return { ...basis, tekst: s(o.tekst, 2400), ...(nadruk ? { nadruk } : {}) };
 };
 const kopTekst = (v: unknown) => {
   const o = obj(v);

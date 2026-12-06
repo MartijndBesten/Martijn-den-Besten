@@ -376,7 +376,13 @@
       kaart.appendChild(knoppen);
       pk.appendChild(kaart);
       // kerntekst laden
-      preek(p.slug).then(function (v) { var b = bijbeltekst(v.inhoud.kerntekst); if (b) kaart.insertBefore(b, knoppen); }).catch(function () {});
+      // Is de kerntekst een lange Schriftlezing (bijvoorbeeld Jesaja 40:1-11), dan op de startkaart alleen het centrale
+      // vers; het hele gedeelte staat op de preekpagina en bij Verdieping.
+      preek(p.slug).then(function (v) {
+        var t = v.inhoud.kerntekst;
+        if (t && t.tekst && t.tekst.length > 700 && t.nadruk && t.nadruk.tekst) t = { ref: t.nadruk.ref, tekst: t.nadruk.tekst, vertaling: t.nadruk.vertaling || t.vertaling };
+        var b = bijbeltekst(t); if (b) kaart.insertBefore(b, knoppen);
+      }).catch(function () {});
     });
     zw.appendChild(pk);
     // Terugblik op de vorige zondag: alleen als de uitwerking van deze week er een korte terugblik voor heeft.
