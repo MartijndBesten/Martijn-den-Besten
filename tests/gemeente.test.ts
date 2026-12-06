@@ -604,6 +604,73 @@ describe("prentenboek: platen per bladzijde, kiezen en ingesproken tekst (kwalit
     expect((await vraag("GET", `beheer/preek/${a}`)).json!.preek.centraal).toBe(false);
   });
 
+  it("headerafbeelding en downloads (preekschrijfkaarten): afgeschermd in concept, openbaar met de preek (06-12-2026)", async () => {
+    const opdrachten: string[] = [];
+    env.AI = {
+      run: async (_m: string, input: any) => {
+        const f = await new Response(input.multipart.body, { headers: { "content-type": input.multipart.contentType } }).formData();
+        opdrachten.push(String(f.get("prompt")));
+        return { image: b64(jpeg(1024, 768)) };
+      },
+    };
+    await inloggen();
+    await vraag("PUT", "beheer/instellingen", { openbaar: true });
+    const id = await preekKlaar({ thema: "Proef", terugblik: "Vorige week ging het over de verwachting.", held: { prompt: "A road through the desert at dawn", alt: "Een weg door de woestijn bij zonsopgang." } });
+    // Tekenen: de vaste huisstijl, zonder tekst en zonder God of engelen in beeld.
+    const t = await vraag("POST", `beheer/preek/${id}/plaat`, { held: true });
+    expect(t.status).toBe(200);
+    const h = t.json!.id as number;
+    expect(opdrachten[0]).toContain("A road through the desert at dawn");
+    expect(opdrachten[0]).toContain("Absolutely no text");
+    expect((await vraag("GET", `beheer/preek/${id}/platen`)).json!.platen.find((x: any) => x.id === h).sleutel).toMatch(/^held\|/);
+    expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { held: true, id: 99999 })).status).toBe(422);
+    expect((await vraag("POST", `beheer/preek/${id}/plaatkies`, { held: true, id: h })).status).toBe(200);
+    expect((await vraag("GET", `beheer/preek/${id}`)).json!.preek.inhoud.held).toMatchObject({ beeld_id: h, alt: "Een weg door de woestijn bij zonsopgang." });
+
+    // Downloads: alleen echte PDF/JPEG/PNG, met titel, niet te groot.
+    const pdf = new Uint8Array([...Array.from("%PDF-1.4\n", (c) => c.charCodeAt(0)), ...new Array(900).fill(0x20), ...Array.from("%%EOF", (c) => c.charCodeAt(0))]);
+    const stuurB = (body: Record<string, unknown>) => vraag("POST", `beheer/preek/${id}/bijlage`, body);
+    expect((await stuurB({ titel: "Nep", mime: "application/pdf", data: b64(jpeg(400, 300)) })).status).toBe(422);
+    expect((await stuurB({ titel: "", mime: "application/pdf", data: b64(pdf) })).status).toBe(422);
+    expect((await stuurB({ titel: "Exe", mime: "application/x-msdownload", data: b64(pdf) })).status).toBe(422);
+    expect((await stuurB({ titel: "Groot", mime: "application/pdf", data: b64(new Uint8Array([...pdf, ...new Array(1_950_000).fill(0x20)])) })).status).toBe(413);
+    expect((await zonder(() => stuurB({ titel: "Preekschrijfkaart", mime: "application/pdf", data: b64(pdf) }))).status).toBe(401);
+    const b1 = await stuurB({ titel: "Preekschrijfkaart", voor: "jong", leeftijd: "4–8 jaar", naam: "kaart.pdf", mime: "application/pdf", data: b64(pdf) });
+    expect(b1.status).toBe(200);
+    const bid = b1.json!.id as number;
+    expect(b1.json!.bijlagen).toEqual([{ titel: "Preekschrijfkaart", voor: "jong", leeftijd: "4–8 jaar", naam: "kaart.pdf", mime: "application/pdf", grootte: pdf.length, bijlage_id: bid }]);
+    const b2 = (await stuurB({ titel: "Preekschrijfkaart 9–13", voor: "oud", leeftijd: "9–13 jaar", mime: "application/pdf", data: b64(pdf) })).json!.id as number;
+    expect((await stuurB({ verwijder: b2 })).json!.bijlagen.map((x: any) => x.bijlage_id)).toEqual([bid]);
+    expect((await stuurB({ verwijder: 424242 })).status).toBe(422);
+
+    // Concept: niets van dit alles is voor bezoekers zichtbaar.
+    expect((await zonder(() => vraag("GET", `media/${bid}`))).status).toBe(404);
+    expect((await zonder(() => vraag("GET", `kleurplaat/${h}.jpg`))).status).toBe(404);
+    expect((await vraag("GET", `media/${bid}`)).status).toBe(200);
+
+    // Publiceren vraagt ook snelle versies van de headerafbeelding.
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "gecontroleerd" });
+    await vraag("POST", `beheer/preek/${id}/status`, { status: "goedgekeurd" });
+    const geweigerd = await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" });
+    expect(geweigerd.status).toBe(409);
+    expect(geweigerd.json!.platen.ontbreekt.map((x: any) => [x.id, x.breedte])).toEqual([[h, 768], [h, 1024]]);
+    for (const breedte of [768, 1024]) expect((await vraag("POST", `beheer/preek/${id}/variant`, { id: h, breedte, beeld: data(webp(breedte, breedte * 0.75), "image/webp") })).status).toBe(200);
+    expect((await vraag("POST", `beheer/preek/${id}/status`, { status: "gepubliceerd" })).status).toBe(200);
+
+    const preek = (await zonder(() => vraag("GET", "preek/2026-11-29-ochtend"))).json!.preek;
+    expect(preek.inhoud.held).toMatchObject({ beeld_id: h });
+    expect(preek.inhoud.terugblik).toBe("Vorige week ging het over de verwachting.");
+    expect(preek.inhoud.bijlagen.map((x: any) => x.bijlage_id)).toEqual([bid]);
+    expect(preek.beelden[h].map((x: any) => x.b)).toEqual([768, 1024]);
+    const dl = await zonder(() => vraag("GET", `media/${bid}`));
+    expect(dl.status).toBe(200);
+    expect(dl.r.headers.get("Content-Type")).toBe("application/pdf");
+    expect(dl.r.headers.get("Content-Disposition")).toBe('inline; filename="Preekschrijfkaart.pdf"');
+    expect((await zonder(() => vraag("GET", `kleurplaat/${h}.jpg`))).status).toBe(200);
+    // De verwijderde download blijft afgeschermd.
+    expect((await zonder(() => vraag("GET", `media/${b2}`))).status).toBe(404);
+  });
+
   it("controlelijst: afvinken verandert versie en status niet; onbekend punt wordt geweigerd", async () => {
     await inloggen();
     const id = await preekKlaar({ thema: "Proef" });

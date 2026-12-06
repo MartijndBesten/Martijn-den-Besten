@@ -252,6 +252,12 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
         gezinsgesprek: tekstLijst(v.gezinsgesprek, 6, 300),
         gebed: s(v.gebed, 900),
         opname: s(v.opname, 300).startsWith("https://") ? s(v.opname, 300) : "",
+        // Een bijzonder blok bij deze zondag, bijvoorbeeld de voorbereiding op het Heilig Avondmaal (6-12-2026).
+        ...(() => {
+          const b = obj(v.bijzonder);
+          const x = { titel: s(b.titel, 120), inleiding: s(b.inleiding, 1400), punten: tekstLijst(b.punten, 8, 700), vragen: tekstLijst(b.vragen, 6, 300), gebed: s(b.gebed, 900) };
+          return x.titel && (x.inleiding || x.punten.length) ? { bijzonder: x } : {};
+        })(),
       },
       verdieping: { gespreksvragen: tekstLijst(d.gespreksvragen, 10, 300), leesrooster: tekstLijst(d.leesrooster, 7, 120) },
     },
@@ -278,6 +284,23 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
       }),
     },
     tijdlijn: { punten: tekstLijst(obj(o.tijdlijn).punten, 12, 40), toelichting: s(obj(o.tijdlijn).toelichting, 600) },
+    // Korte terugblik op de vorige zondag (startpagina, onder de preek van deze week).
+    terugblik: s(o.terugblik, 500),
+    // Headerafbeelding van deze week (startpagina): opdracht voor het beeldmodel, beschrijving en de gekozen tekening.
+    held: (() => {
+      const h = obj(o.held);
+      const id = Number(h.beeld_id);
+      return { prompt: s(h.prompt, 900), alt: s(h.alt, 200), ...(h.tijd === "bijbel" || h.tijd === "nu" ? { tijd: h.tijd as string } : {}), ...(Number.isInteger(id) && id > 0 ? { beeld_id: id } : {}) };
+    })(),
+    // Downloads bij deze preek (bijvoorbeeld de preekschrijfkaarten van de kerk): PDF of afbeelding in gm_kleurplaat
+    // (soort 'bijlage'), openbaar zodra de preek gepubliceerd is. ‘voor’ bepaalt bij welke groep de download staat.
+    bijlagen: arr(o.bijlagen, 8, (x) => {
+      const b = obj(x);
+      const id = Number(b.bijlage_id), voor = ["jong", "oud", "tieners", "volwassenen", "alle"].includes(String(b.voor)) ? String(b.voor) : "alle";
+      const mime = ["application/pdf", "image/jpeg", "image/png"].includes(String(b.mime)) ? String(b.mime) : "";
+      if (!(Number.isInteger(id) && id > 0) || !mime || !s(b.titel)) return null;
+      return { titel: s(b.titel, 120), voor, leeftijd: s(b.leeftijd, 20), naam: s(b.naam, 120).replace(/[^\p{L}\p{N} ._()-]/gu, "") || "download", mime, grootte: Number.isInteger(b.grootte) ? (b.grootte as number) : 0, bijlage_id: id };
+    }),
     // Controlelijst van de redactie (vaste punten in het beheer): per punt afgevinkt, bij welke versie en wanneer.
     controle: (() => {
       const uit: Record<string, { ok: boolean; versie: number; tijd: number }> = {};

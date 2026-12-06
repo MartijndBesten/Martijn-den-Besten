@@ -4,12 +4,12 @@
 
 import { tekenPrent } from "./ai";
 import { blobBytes } from "./basis";
-import { kleurplaatOpdracht, personages, personagesOpPlaat, prentOpdracht, referentieOpdracht } from "./prent";
+import { heldOpdracht, kleurplaatOpdracht, personages, personagesOpPlaat, prentOpdracht, referentieOpdracht } from "./prent";
 
 /** Een fout in de vraag (verkeerde bladzijde, leeg storyboard): de beheerder moet eerst iets aanvullen. */
 export class InvoerFout extends Error {}
 
-export type Tekenwerk = { soort: "plaat"; niveau: "jong" | "oud"; n: number | "ref"; naam?: string } | { soort: "kleurplaat"; n: number };
+export type Tekenwerk = { soort: "plaat"; niveau: "jong" | "oud"; n: number | "ref"; naam?: string } | { soort: "kleurplaat"; n: number } | { soort: "held" };
 
 /** Tekent één plaat of kleurplaat voor deze preek en bewaart die als kandidaat. */
 export async function tekenVoorPreek(
@@ -18,7 +18,12 @@ export async function tekenVoorPreek(
 ): Promise<{ id: number; neurons: number; opdracht: string; titel: string }> {
   let opdracht = "", W = 1024, H = 768, titel = "", sleutel = "", soort = "prent";
   let refs: Uint8Array[] = [];
-  if (werk.soort === "kleurplaat") {
+  if (werk.soort === "held") {
+    if (!inhoud?.held?.prompt) throw new InvoerFout("Beschrijf eerst wat er op de headerafbeelding moet staan.");
+    opdracht = heldOpdracht(inhoud.held);
+    titel = "headerafbeelding";
+    sleutel = `held|${nu}`;
+  } else if (werk.soort === "kleurplaat") {
     const sc = Number.isInteger(werk.n) ? inhoud?.kleurplaat?.scenes?.[werk.n] : null;
     if (!sc) throw new InvoerFout("Onbekende kleurplaatscène.");
     if (!sc.prompt && !sc.beschrijving && !(sc.woorden || []).length) throw new InvoerFout("Beschrijf eerst wat er op de kleurplaat moet staan.");
@@ -69,7 +74,9 @@ export async function tekenVoorPreek(
 
 /** Zet een getekende kandidaat op zijn plek in de inhoud (zonder op te slaan) en markeert hem als gebruikt. */
 export async function kies(db: D1Database, kerk: string, inhoud: any, werk: Tekenwerk, beeldId: number): Promise<void> {
-  if (werk.soort === "kleurplaat") {
+  if (werk.soort === "held") {
+    inhoud.held = { ...(inhoud.held || {}), beeld_id: beeldId };
+  } else if (werk.soort === "kleurplaat") {
     const sc = inhoud?.kleurplaat?.scenes?.[werk.n];
     if (!sc) throw new InvoerFout("Onbekende kleurplaatscène.");
     sc.beeld_id = beeldId;
@@ -90,6 +97,8 @@ export async function kies(db: D1Database, kerk: string, inhoud: any, werk: Teke
 /** Alles wat voor deze inhoud getekend moet worden, in een zinvolle volgorde (personages vóór de bladzijden). */
 export function tekenlijst(inhoud: any, alleenOntbrekend = true): Tekenwerk[] {
   const uit: Tekenwerk[] = [];
+  // De headerafbeelding van de week (als de uitwerking er een beschrijft).
+  if (inhoud?.held?.prompt && (!alleenOntbrekend || !inhoud.held.beeld_id)) uit.push({ soort: "held" });
   for (const niveau of ["jong", "oud"] as const) {
     const kind = inhoud?.groepen?.kinderen?.[niveau];
     if (!kind || !Array.isArray(kind.verhaal)) continue;
@@ -112,4 +121,4 @@ export function tekenlijst(inhoud: any, alleenOntbrekend = true): Tekenwerk[] {
   return uit;
 }
 
-export const werkNaam = (w: Tekenwerk) => (w.soort === "kleurplaat" ? `kleurplaat ${w.n + 1}` : w.n === "ref" ? (w.naam ? `${w.niveau}: personage ${w.naam}` : `${w.niveau}: personages`) : `${w.niveau}: bladzijde ${w.n + 1}`);
+export const werkNaam = (w: Tekenwerk) => (w.soort === "held" ? "headerafbeelding" : w.soort === "kleurplaat" ? `kleurplaat ${w.n + 1}` : w.n === "ref" ? (w.naam ? `${w.niveau}: personage ${w.naam}` : `${w.niveau}: personages`) : `${w.niveau}: bladzijde ${w.n + 1}`);

@@ -327,15 +327,30 @@
       nu || el("p", { klas: "ondertitel", tekst: "Samen ontdekken wat God ons door Zijn Woord leert. Op zondag, thuis en onderweg." }),
       el("div", { klas: "held-knoppen" }, knoppen),
     ]);
-    var beeld = heldBeeld(per, aw || 1);
+    var heldVak = heldBeeld(per, aw || 1);
     if (aw) {
       var rij = el("span", { klas: "kaarsrij", "aria-hidden": "true" });
       for (var i = 1; i <= 4; i++) rij.appendChild(el("span", { klas: i <= aw ? "aan" : "" }));
-      beeld.appendChild(el("div", { klas: "held-kaarsen" }, [rij, el("span", { tekst: aw === 4 ? "Vierde advent: bijna Kerst" : ["", "Eerste", "Tweede", "Derde"][aw] + " kaars van advent" })]));
-      beeld.removeAttribute("aria-hidden");
-      beeld.setAttribute("role", "img"); beeld.setAttribute("aria-label", "Avondlandschap met een weg naar de stad in het licht. " + aw + " van de vier adventskaarsen branden.");
+      heldVak.appendChild(el("div", { klas: "held-kaarsen" }, [rij, el("span", { tekst: aw === 4 ? "Vierde advent: bijna Kerst" : ["", "Eerste", "Tweede", "Derde"][aw] + " kaars van advent" })]));
+      heldVak.removeAttribute("aria-hidden");
+      heldVak.setAttribute("role", "img"); heldVak.setAttribute("aria-label", "Avondlandschap met een weg naar de stad in het licht. " + aw + " van de vier adventskaarsen branden.");
     }
-    binnen.appendChild(links); binnen.appendChild(beeld); held.appendChild(binnen); f.appendChild(held);
+    binnen.appendChild(links); binnen.appendChild(heldVak); held.appendChild(binnen); f.appendChild(held);
+    // Een eigen headerafbeelding bij de preek van deze week (inhoud.held): pas tonen als hij helemaal binnen is, over
+    // het getekende landschap heen. De adventskaarsen blijven erop staan. Lukt het laden niet, dan blijft het landschap.
+    if (week[0]) preek(week[0].slug).then(function (v) {
+      var h = v && v.inhoud && v.inhoud.held;
+      if (!h || !h.beeld_id || !GM.platen) return;
+      return GM.platen.laad({ id: h.beeld_id, varianten: (v.beelden || {})[h.beeld_id], alt: "", nodig: Math.round((heldVak.clientWidth || 560) * Math.min(2, window.devicePixelRatio || 1)), adres: beeld, app: APP }).then(function (r) {
+        if (!heldVak.isConnected) { URL.revokeObjectURL(r.url); return; }
+        r.img.className = "held-foto"; r.img.alt = "";
+        heldVak.insertBefore(r.img, heldVak.firstChild);
+        heldVak.classList.add("met-foto");
+        heldVak.removeAttribute("aria-hidden");
+        heldVak.setAttribute("role", "img");
+        heldVak.setAttribute("aria-label", (h.alt || "Illustratie bij de preek van deze week.") + (aw ? " " + aw + " van de vier adventskaarsen branden." : ""));
+      });
+    }).catch(function () {});
 
     // Woensdag: ‘Even stilstaan’ direct onder de held (alleen als het woensdagmoment er al staat).
     if (wsPreek && wb.modus === "woensdag") f.appendChild(woensdagBand(wsPreek, true));
@@ -362,6 +377,17 @@
       preek(p.slug).then(function (v) { var b = bijbeltekst(v.inhoud.kerntekst); if (b) kaart.insertBefore(b, knoppen); }).catch(function () {});
     });
     zw.appendChild(pk);
+    // Terugblik op de vorige zondag: alleen als de uitwerking van deze week er een korte terugblik voor heeft.
+    if (wb.terugblik && wb.hoofd.length) preek(wb.hoofd[0].slug).then(function (v) {
+      var t = v && v.inhoud && v.inhoud.terugblik, vg = wb.terugblik;
+      if (!t || !zondag.isConnected) return;
+      zw.appendChild(el("aside", { klas: "terugblik", "aria-label": "Terugblik op de vorige preek" }, [
+        el("span", { klas: "boventitel", tekst: "Terugblik · " + GM.weekbeeld.zondagTitel(vg.datum) }),
+        el("h3", {}, [preekLink(vg, vg.titel)]),
+        el("p", { tekst: t }),
+        el("p", { klas: "klein" }, [preekLink(vg, "Lees de preek van " + K.lang(vg.datum, true) + " →")]),
+      ]));
+    }).catch(function () {});
     if (lijstPreken.length) f.appendChild(zondag);
 
     // Vier ingangen als reisroute: vier haltes langs één weg, in de sfeer van het hoofdbeeld.
@@ -786,6 +812,25 @@
     return boek;
   }
 
+  /** Bestanden om te printen bij een preek (bijvoorbeeld een preekschrijfkaart), voor de genoemde groepen. Niet in de
+   *  app: daar kan niet geprint worden en opent een PDF buiten de app (zelfde keuze als de printknop bij Verdieping). */
+  function downloads(p, voor, eerst) {
+    var lijstB = ((p.inhoud && p.inhoud.bijlagen) || []).filter(function (b) { return b.bijlage_id && (b.voor === "alle" || voor.indexOf(b.voor) >= 0); });
+    if (APP || !lijstB.length) return null;
+    if (eerst) lijstB.sort(function (a, b) { return (b.voor === eerst ? 1 : 0) - (a.voor === eerst ? 1 : 0); });
+    var maat = function (g) { return g > 1048576 ? (g / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(g / 1024)) + " kB"; };
+    return blok("Om te printen", [
+      el("p", { tekst: "Open het bestand en print het thuis." }),
+      el("ul", { klas: "downloads" }, lijstB.map(function (b) {
+        var soort = b.mime === "application/pdf" ? "PDF" : "Afbeelding";
+        return el("li", {}, [el("a", { klas: "download", href: beeld("/media/" + b.bijlage_id), target: "_blank", rel: "noopener" }, [
+          el("span", { klas: "download-pict", "aria-hidden": "true", tekst: soort === "PDF" ? "PDF" : "IMG" }),
+          el("span", {}, [el("b", { tekst: b.titel }), el("small", { tekst: [b.leeftijd, soort + (b.grootte ? ", " + maat(b.grootte) : "")].filter(Boolean).join(" · ") })]),
+        ])]);
+      })),
+    ], "downloads-blok");
+  }
+
   function kinderen(p) {
     var i = p.inhoud, k = (i.groepen && i.groepen.kinderen) || {};
     var niv = staat.niveau === "jong" ? "jong" : "oud";
@@ -805,6 +850,8 @@
     var acts = activiteitenBlok(d.activiteiten, { niveau: niv, titel: "Spelletjes en opdrachten" });
     if (acts) w.appendChild(acts);
     w.appendChild(blok("Kleurplaat", [el("p", { tekst: "Kies een kleurplaat bij het verhaal, of maak er zelf een. Daarna kun je hem printen." }), el("a", { klas: "knop", href: link("kleurplaat?preek=" + p.slug), "data-nav": "kleurplaat?preek=" + p.slug, tekst: "Naar de kleurplaat" })]));
+    var dl = downloads(p, ["jong", "oud"], niv);
+    if (dl) w.appendChild(dl);
     var rij = el("div", { klas: "blok-rij" });
     if (d.thuis) rij.appendChild(blok("Thuis samen doen", [herkomst("verwerking", "Opdracht"), el("p", { tekst: d.thuis })]));
     if (d.gebed) rij.appendChild(blok("Samen bidden", [herkomst("verwerking", "Gebed"), el("p", { tekst: d.gebed, style: "font-size:1.15rem" })]));
@@ -893,6 +940,8 @@
       cb.addEventListener("change", function () { bewaar("uitdaging:" + p.slug, cb.checked ? "1" : null); sec.classList.toggle("gedaan", cb.checked); });
       w.appendChild(sec);
     }
+    var dlt = downloads(p, ["tieners"]);
+    if (dlt) w.appendChild(dlt);
     w.appendChild(verantwoording(p));
     f.appendChild(w);
     return f;
@@ -923,6 +972,17 @@
     if (v.toepassing && v.toepassing.length) rij.appendChild(blok("In de praktijk", [herkomst("verwerking", "Toepassing"), lijst(v.toepassing)]));
     w.appendChild(rij);
     if (v.gezinsgesprek && v.gezinsgesprek.length) w.appendChild(blok("Aan tafel", [herkomst("verwerking", "Gezinsgesprek"), el("p", { tekst: "Een paar vragen om samen over door te praten, bijvoorbeeld na het eten." }), lijst(v.gezinsgesprek)]));
+    // Een bijzondere week (bijvoorbeeld de voorbereiding op het Heilig Avondmaal): een eigen blok vóór het gebed.
+    var bz = v.bijzonder;
+    if (bz && bz.titel) w.appendChild(blok(bz.titel, [herkomst("verwerking", "Verwerking bij de preek"),
+      bz.inleiding ? el("div", { klas: "bijzonder-inleiding" }, String(bz.inleiding).split(/\n\n+/).map(function (t) { return el("p", { tekst: t }); })) : null,
+      bz.punten && bz.punten.length ? lijst(bz.punten) : null,
+      bz.vragen && bz.vragen.length ? el("h3", { tekst: "Om bij stil te staan" }) : null,
+      bz.vragen && bz.vragen.length ? lijst(bz.vragen) : null,
+      bz.gebed ? el("p", { klas: "bijzonder-gebed", tekst: bz.gebed }) : null,
+    ], "bijzonder"));
+    var dlv = downloads(p, ["volwassenen"]);
+    if (dlv) w.appendChild(dlv);
     if (v.gebed) w.appendChild(blok("Gebed", [herkomst("verwerking", "Gebed"), el("p", { tekst: v.gebed, style: "font-size:1.1rem" })]));
     if (v.opname) w.appendChild(blok("De preek terugluisteren", [el("a", { klas: "knop knop-zacht", href: v.opname, rel: "noopener", target: "_blank", tekst: "Open de opname" })]));
     // Aantekeningen: alleen lokaal

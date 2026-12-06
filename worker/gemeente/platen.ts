@@ -40,6 +40,9 @@ export function gebruikteBeelden(inhoud: Inhoud | null | undefined): BeeldGebrui
       if (Number.isInteger(id) && id > 0) uit.push({ id, soort: "plaat", waar: `prentenboek ${naam}, bladzijde ${n + 1}` });
     });
   }
+  // De headerafbeelding van de week (startpagina) krijgt dezelfde snelle versies als een plaat.
+  const held = Number(inhoud?.held?.beeld_id);
+  if (Number.isInteger(held) && held > 0) uit.push({ id: held, soort: "plaat", waar: "headerafbeelding" });
   const scenes = inhoud?.kleurplaat?.scenes;
   if (Array.isArray(scenes)) {
     scenes.forEach((sc: any, n: number) => {
@@ -201,9 +204,10 @@ export async function isGepubliceerdBeeld(db: D1Database, kerk: string, preekId:
   const r = await db
     .prepare(
       "SELECT 1 AS ok FROM gm_preek WHERE id = ?1 AND kerk = ?2 AND status != 'ingetrokken' AND gepubliceerd_inhoud IS NOT NULL AND (publiceer_op IS NULL OR publiceer_op <= ?3) " +
-        "AND (instr(gepubliceerd_inhoud, ?4) > 0 OR instr(gepubliceerd_inhoud, ?5) > 0 OR instr(gepubliceerd_inhoud, ?6) > 0 OR instr(gepubliceerd_inhoud, ?7) > 0)",
+        "AND (instr(gepubliceerd_inhoud, ?4) > 0 OR instr(gepubliceerd_inhoud, ?5) > 0 OR instr(gepubliceerd_inhoud, ?6) > 0 OR instr(gepubliceerd_inhoud, ?7) > 0 " +
+        "OR instr(gepubliceerd_inhoud, ?8) > 0 OR instr(gepubliceerd_inhoud, ?9) > 0)",
     )
-    .bind(preekId, kerk, nu, `"beeld_id":${bron},`, `"beeld_id":${bron}}`, `"audio_id":${bron},`, `"audio_id":${bron}}`)
+    .bind(preekId, kerk, nu, `"beeld_id":${bron},`, `"beeld_id":${bron}}`, `"audio_id":${bron},`, `"audio_id":${bron}}`, `"bijlage_id":${bron},`, `"bijlage_id":${bron}}`)
     .first<{ ok: number }>();
   return !!r;
 }

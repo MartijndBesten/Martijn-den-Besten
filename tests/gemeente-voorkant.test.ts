@@ -127,6 +127,16 @@ describe("startpagina: het beeld van de week (Europe/Amsterdam)", () => {
     expect(een.hoofd.length).toBe(1);
     expect(een.woensdag.slug).toBe("2026-11-29-ochtend");
   });
+  it("terugblik: de centrale preek van de vorige zondag, alleen zodra er deze week een preek is (06-12-2026)", () => {
+    const tweede = { slug: "2026-12-06-ochtend", datum: "2026-12-06", dienst: "ochtend", titel: "Echte troost", schrift: "Jesaja 40:1-11", woensdag_vanaf: null };
+    // Deze week nog niets gepubliceerd: geen terugblik (de vorige preek is dan zelf ‘de laatste preek’).
+    expect(op("2026-12-06T09:00:00+01:00").terugblik).toBe(null);
+    // Wel een preek deze week: de centrale preek van 29-11 (hier de middag), anders de eerste dienst.
+    expect(op("2026-12-06T12:00:00+01:00", [tweede, middag, ochtend]).terugblik.slug).toBe("2026-11-29-ochtend");
+    expect(op("2026-12-08T12:00:00+01:00", [tweede, { ...middag, centraal: true }, ochtend]).terugblik.slug).toBe("2026-11-29-middag");
+    // De allereerste preek heeft geen terugblik.
+    expect(op("2026-11-30T12:00:00+01:00").terugblik).toBe(null);
+  });
   it("zaterdag: voorbereiding alleen als er voor morgen al een gepubliceerde preek is", () => {
     const zonder = op("2026-12-05T10:00:00+01:00");
     expect(zonder.modus).toBe("week");
