@@ -28,6 +28,14 @@ describe("HSV: gedeelten en het centrale vers", () => {
     expect(geverifieerd("Mattheüs 3:1-13")).toBeNull();
   });
 
+  it("woensdagmoment en avondmaal Tweede Advent: 2 Korinthe 1:3-4 en 1 Korinthe 11 letterlijk", () => {
+    expect(geverifieerd("2 Korinthe 1:4")).toBe("Die ons troost in al onze verdrukking, zodat wij hen kunnen troosten die in allerlei verdrukking zijn, met de vertroosting waarmee wij zelf door God getroost worden.");
+    expect(geverifieerd("2 Korinthe 1:3-4")!.startsWith("³ Geprezen zij de God en Vader van onze Heere Jezus Christus,")).toBe(true);
+    expect(geverifieerd("Mattheüs 1:23")).toBe("Zie, de maagd zal zwanger worden en een Zoon baren, en u zult Hem de Naam Immanuel geven; vertaald betekent dat: God met ons.");
+    expect(geverifieerd("Jesaja 53:4-6")).toContain("⁶ Wij dwaalden allen als schapen");
+    expect(geverifieerd("1 Korinthe 11:28")).toBe("Maar laat ieder mens zichzelf beproeven en laat hij zó eten van het brood en drinken uit de drinkbeker.");
+  });
+
   it("de kerntekst houdt een gedeelte en een centraal vers; beide worden door de geverifieerde tekst vervangen", () => {
     const { inhoud } = normaliseerInhoud({ thema: "x", kerntekst: { ref: "Mattheüs 11:2-6", tekst: "verzonnen", nadruk: { ref: "Mattheüs 11:3", tekst: "ook verzonnen" } } });
     const w = zuiverCitaten(inhoud as Record<string, any>);
