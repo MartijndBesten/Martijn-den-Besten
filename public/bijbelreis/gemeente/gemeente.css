@@ -747,3 +747,12 @@ dialog.detail img { display: block; max-width: 100%; max-height: 72vh; margin: 0
 
 @media (prefers-reduced-motion: reduce) { .held-beeld .held-foto { animation: none; } }
 @media print { .downloads-blok, .terugblik { display: none; } }
+/* Woensdag: het gezinsmoment eerst, daarna de verdieping per leeftijd */
+.ws-gezin ol { margin: 10px 0 14px; padding-left: 1.4em; }
+.ws-gezin ol li { margin: 6px 0; }
+.ws-gezin .bijbeltekst { font-size: 1.15rem; margin-top: 6px; }
+h2.ws-verder { margin: 30px 0 10px; font-size: 1.25rem; }
+/* Volwassenen: korte route open, verdieping uitklapbaar */
+details.uitklap { margin: 0 0 12px; }
+details.uitklap summary { font-size: 1.1rem; }
+details.uitklap .antwoord > .herkomst { margin-bottom: 6px; }

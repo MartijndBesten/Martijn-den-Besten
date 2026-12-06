@@ -17,10 +17,14 @@ export const PRENT_VERBODEN =
   "in long skirts or dresses.";
 
 // Bijbelse taferelen: alleen wat er in die tijd bestond (besluit Martijn 01-12-2026, na een stopcontact en een moderne
-// lamp in de middagpreek van 29-11). Positief beschreven, omdat een beeldmodel losse verboden slecht volgt.
+// lamp in de middagpreek van 29-11). Positief beschreven, omdat een beeldmodel losse verboden slecht volgt. Niet als
+// opsomming van voorwerpen: dan zet het model huizen, kruiken, manden, tafels en wandlampen in ieder landschap, ook in een
+// woestijn of een weide zonder mensen (gezien bij Tweede Advent, 06-12-2026). Daarom ‘als ze er staan’.
 export const BIJBELTIJD =
-  "Bible times in the ancient Near East: plain stone and mud-brick buildings, wooden doors and shutters, small clay oil lamps, " +
-  "clay jars, woven baskets and mats, simple wooden furniture, light from the sun, a fire or an oil lamp, robes, tunics and head cloths. " +
+  "Set in Bible times in the ancient Near East. Show only the places, people and things the scene describes; do not add extra " +
+  "houses, furniture, jars, baskets or lamps to an outdoor landscape. Where buildings or objects do appear, they are of that time: " +
+  "plain stone or mud-brick houses with flat roofs and wooden doors, light only from the sun, a fire or a small clay oil lamp, " +
+  "people in robes, tunics and head cloths. " +
   "Nothing modern anywhere in the picture: no electric lights, no lamps with lampshades, no light bulbs, no wall sockets or switches, " +
   "no cables, no clocks, no framed glass windows, no printed books, no glasses, no modern clothes or furniture.";
 
@@ -109,11 +113,12 @@ export function personagesOpPlaat(plaat: Storyboard, tekenstijl: string): Person
   return alle.filter((p) => tekst.includes(p.naam.toLowerCase()));
 }
 
-/** Kleurplaat: één samenhangend tafereel als lijntekening (staand, A4-achtig). Vaste regels voor elke preek. */
+/** Kleurplaat: één samenhangend tafereel als lijntekening (staand, A4-achtig). Vaste regels voor elke preek. Geen maan of
+ *  sterren noemen als voorbeeld: dan tekende het model die ook overdag naast de zon (Tweede Advent, 06-12-2026). */
 export const KLEURPLAAT_STIJL =
   "Black and white colouring page for children aged 4 to 10, like a page from a quality printed colouring book. Clean, smooth, " +
   "closed black outlines of even medium-thick weight on a pure white background. No colour, no grey, no shading, no hatching, " +
-  "no gradients, no large solid black areas: a night sky stays white with outlined stars and moon. Large simple shapes with open white areas that are easy to colour, with a few small " +
+  "no gradients, no large solid black areas (also not in a sky). Draw only what the scene describes; a daytime scene has no moon or stars. Large simple shapes with open white areas that are easy to colour, with a few small " +
   "details for older children. One coherent scene: every element belongs together naturally in one place, is drawn only once and " +
   "in proportion, and stands on the ground or floor; nothing floating, stacked or pasted on top of each other. Portrait page: the " +
   "scene fills the page with foreground, middle ground and background. Absolutely no text, no letters, no numbers, no frame, no " +

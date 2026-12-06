@@ -51,6 +51,17 @@ export const HSV: Record<string, string> = {
   "Mattheüs 3:10": "De bijl ligt zelfs al aan de wortel van de bomen; elke boom dan die geen goede vrucht voortbrengt, wordt omgehakt en in het vuur geworpen.",
   "Mattheüs 3:11": "Ik doop u wel met water tot bekering, maar Hij Die na mij komt, is sterker dan ik; ik ben het niet waard Hem Zijn sandalen na te dragen. Hij zal u dopen met de Heilige Geest en met vuur.",
   "Mattheüs 3:12": "Zijn wan is in Zijn hand en Hij zal Zijn dorsvloer grondig reinigen en Zijn tarwe in de schuur verzamelen en Hij zal het kaf met onuitblusbaar vuur verbranden.",
+  // Toegevoegd 06-12-2026 (Tweede Advent, woensdagmoment en avondmaal): letterlijk van bible.com/bible/1990 (2CO.1, MAT.1,
+  // JHN.1, ISA.53, 1CO.11), in de browser opgehaald. De accenten in Jesaja 53:4 (Híj, Wíj) staan zo in de HSV.
+  "2 Korinthe 1:3": "Geprezen zij de God en Vader van onze Heere Jezus Christus, de Vader van de barmhartigheden en de God van alle vertroosting,",
+  "2 Korinthe 1:4": "Die ons troost in al onze verdrukking, zodat wij hen kunnen troosten die in allerlei verdrukking zijn, met de vertroosting waarmee wij zelf door God getroost worden.",
+  "Mattheüs 1:23": "Zie, de maagd zal zwanger worden en een Zoon baren, en u zult Hem de Naam Immanuel geven; vertaald betekent dat: God met ons.",
+  "Johannes 1:29": "De volgende dag zag Johannes Jezus naar zich toe komen en hij zei: Zie het Lam van God, Dat de zonde van de wereld wegneemt!",
+  "Jesaja 53:4": "Voorwaar, onze ziekten heeft Híj op Zich genomen, onze smarten heeft Hij gedragen. Wíj hielden Hem echter voor een geplaagde, door God geslagen en verdrukt.",
+  "Jesaja 53:5": "Maar Hij is om onze overtredingen verwond, om onze ongerechtigheden verbrijzeld. De straf die ons de vrede aanbrengt, was op Hem, en door Zijn striemen is er voor ons genezing gekomen.",
+  "Jesaja 53:6": "Wij dwaalden allen als schapen, wij keerden ons ieder naar zijn eigen weg. Maar de HEERE heeft de ongerechtigheid van ons allen op Hem doen neerkomen.",
+  "1 Korinthe 11:26": "Want zo dikwijls als u dit brood eet en deze drinkbeker drinkt, verkondig de dood van de Heere, totdat Hij komt.",
+  "1 Korinthe 11:28": "Maar laat ieder mens zichzelf beproeven en laat hij zó eten van het brood en drinken uit de drinkbeker.",
 };
 
 const sleutel = (ref: string) =>

@@ -125,6 +125,52 @@ Borging: regel 12 in de AI-opdracht (`worker/gemeente/opdracht.ts`), automatisch
 (`zuiverTaal` in `worker/gemeente/inhoud.ts`), een waarschuwing in het beheer bij handmatige tekst (`controleerInhoud`),
 en een test die de hele voorkant (`public/bijbelreis`) op het woord controleert (`tests/gemeente-voorkant.test.ts`).
 
+## Inhoudelijke kwaliteitsregels (controle Tweede Advent, 06-12-2026)
+
+Martijn liet de uitwerking van 6 december inhoudelijk controleren (theologie, leeftijd, spellen, beeld). De punten die
+voor elke week gelden, staan hier één keer; in de AI-opdracht staan ze als regel 19 (`worker/gemeente/opdracht.ts`).
+
+**Herkomst.** Komt de bron uit een transcriptie (spraakherkenning), dan heten de citaten ‘Uitspraken uit de
+preektranscriptie’, met de vermelding dat ze niet aan de hand van de geluidsopname zijn gecontroleerd (`meta.opmerking`,
+zichtbaar in de verantwoording). De transcriptie zelf blijft ongewijzigd bewaard; samenvatting en verwerking staan apart.
+Bijbeltekst en uitleg van de predikant worden in de tekst onderscheiden (‘zoals de dominee Jesaja 40 uitlegde’). Wat niet
+uit de preek komt (bijvoorbeeld uit het avondmaalsformulier), heet *redactionele verdieping*.
+
+**Theologie.** Chronologie controleren (wanneer sprak de profeet, wanneer gebeurde het; geboorte vóór het optreden van
+Johannes). Lijden, ziekte, depressie of Gods afwezigheid niet vanzelf koppelen aan eigen zonde. Troost is niet ‘alle
+problemen weg’. Bekering en zelfbeproeving zijn geen eigen verdienste. Avondmaal: zelfbeproeving, toegerekende
+gerechtigheid in Christus, verzoening met de naaste, ‘niet voor wie zichzelf volmaakt heeft gemaakt’. In advent ook de
+wederkomst. ‘Heere’ en hoofdletters voor God (Hij, Zijn); ‘HEERE’ alleen in HSV-citaten.
+
+**Spellen.** Iedere uitwerking gaat vóór het opslaan door `node scripts/gemeente-spelcheck.cjs <inhoud.json>`: de echte
+code van de site plaatst de woordzoekers en controleert quiz, memory (plaatjes), sleep, volgorde en aanvullen. Het
+goede antwoord staat in de quiz niet vast op één plek: de site schudt de opties bij elke weergave (`activiteiten.js`).
+Afleiders voor 8–11 moeten aannemelijk zijn. Tieners krijgen geen goed/fout-spel over persoonlijke keuzes, maar een
+reflectie (`type: reflectie`).
+
+**Preekschrijfkaarten.** De site vult de kaarten van de kerk aan en neemt hun opdrachten niet één op één over; thematische
+overlap is bewust. De kaart 9–13 staat ook bij Tieners (voor 12- en 13-jarigen).
+
+**Woensdag.** Eerst één gezinsmoment van 5 tot 10 minuten (`woensdag.gezin`, één stap per regel, met de Bijbeltekst van
+de groep waarnaar de stappen verwijzen), daarna ‘Verder per leeftijd’. Lange onderdelen bij Volwassenen zijn uitklapbaar.
+
+**Illustraties** (aanvulling op ‘Illustraties: vaste regels’ in `kwaliteitscontrole-2026-12-01.md`):
+
+- Nooit God, de Heere Jezus of engelen, ook niet als silhouet, van achteren, als lichtgestalte of schaduw. Een plaat
+  waarin naar de Heere Jezus wordt gewezen, toont een lege weg of verte.
+- Iedere getekende plaat wordt bekeken voordat hij wordt gekozen: past hij bij de bladzijde, klopt de tijd (geen
+  wandlampen, glazen ramen, sokken of moderne kleding in een Bijbelse scène), dezelfde stijl, geen letters (ook niet op
+  een boekrol). De omslagafbeelding wordt op telefoon en computer bekeken (uitsnede).
+- Vaste personages staan in de tekenstijl met een naam (‘John: John the Baptist’). Zonder naam wordt de hele tekenstijl
+  één personage en komt die persoon ook op platen waar hij niet hoort. Eén voorbeeldplaat mag voor 4–7 en 8–11 samen.
+- Een voorbeeldplaat bepaalt ook de houding: bij een bladzijde waar de houding de kern is (wijzen, roepen) geen
+  referentie gebruiken; het vaste uiterlijk van Johannes komt dan uit de tekst.
+- ‘Bijbelse tijd’ somt geen voorwerpen meer op; daarvoor zette het model huizen, kruiken en lampen in elk landschap
+  (`BIJBELTIJD` in `prent.ts`). Een weg in een Bijbelse scène is ‘unpaved, packed earth’.
+- De kleurplaatregel noemt geen maan of sterren meer als voorbeeld; daardoor stonden die op elke kleurplaat, ook overdag
+  naast de zon (`KLEURPLAAT_STIJL`).
+- Een bladzijde over ‘jij mag een ander troosten’ mag een scène van nu zijn (`tijd: "nu"`, meisjes in rok of jurk).
+
 ## Prikbord en privacy
 
 - Ouders sturen een foto in (camera of fotokiezer, ook in de app), snijden bij, bevestigen drie punten (alleen de tekening,

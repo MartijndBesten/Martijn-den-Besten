@@ -52,7 +52,7 @@ const DEEL_NAAM: Record<string, string> = {
   "groepen.verdieping": "Verdieping",
   woensdag: "Woensdagmoment",
   kleurplaat: "Kleurplaat (tekst)",
-  start: "Startpagina (terugblik, headerafbeelding)",
+  start: "Startpagina (terugblik, omslagafbeelding)",
   downloads: "Downloads",
 };
 

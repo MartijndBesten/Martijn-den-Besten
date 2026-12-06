@@ -42,7 +42,7 @@ export function gebruikteBeelden(inhoud: Inhoud | null | undefined): BeeldGebrui
   }
   // De headerafbeelding van de week (startpagina) krijgt dezelfde snelle versies als een plaat.
   const held = Number(inhoud?.held?.beeld_id);
-  if (Number.isInteger(held) && held > 0) uit.push({ id: held, soort: "plaat", waar: "headerafbeelding" });
+  if (Number.isInteger(held) && held > 0) uit.push({ id: held, soort: "plaat", waar: "omslagafbeelding" });
   const scenes = inhoud?.kleurplaat?.scenes;
   if (Array.isArray(scenes)) {
     scenes.forEach((sc: any, n: number) => {

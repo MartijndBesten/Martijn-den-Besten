@@ -207,16 +207,22 @@
       vak.appendChild(el("p", { klas: "quiz-vraag", tekst: v.vraag }));
       var opties = el("div", { klas: "quiz-opties", role: "group", "aria-label": "Antwoorden" });
       var uitleg = el("div", { klas: "quiz-uitleg", role: "status", "aria-live": "polite" });
-      v.opties.forEach(function (o, n) {
-        opties.appendChild(el("button", {
+      // De antwoorden in willekeurige volgorde: in de uitwerking staat het goede antwoord vaak op dezelfde plek.
+      var goedeKnop = null;
+      schud(v.opties.map(function (o, n) { return n; }), Math.random).forEach(function (n) {
+        var o = v.opties[n];
+        var knop = el("button", {
           type: "button", klas: "quiz-optie", tekst: o, onclick: function () {
-            [].forEach.call(opties.children, function (b, m) { b.disabled = true; if (m === v.goed) b.classList.add("goed"); });
+            [].forEach.call(opties.children, function (b) { b.disabled = true; });
+            if (goedeKnop) goedeKnop.classList.add("goed");
             if (n === v.goed) goed++; else this.classList.add("fout");
             uitleg.appendChild(el("p", { tekst: (n === v.goed ? "Goed! " : "Het goede antwoord is: " + v.opties[v.goed] + ". ") + (v.uitleg || "") }));
             if (v.ref) uitleg.appendChild(el("p", { klas: "ref", tekst: "Lees: " + v.ref }));
             uitleg.appendChild(el("button", { type: "button", klas: "knop", tekst: i + 1 < a.vragen.length ? "Volgende vraag" : "Klaar", onclick: function () { i++; toon(); var q = vak.querySelector(".quiz-vraag"); if (q) q.focus(); } }));
           },
-        }));
+        });
+        if (n === v.goed) goedeKnop = knop;
+        opties.appendChild(knop);
       });
       vak.appendChild(opties); vak.appendChild(uitleg);
       var q = vak.querySelector(".quiz-vraag"); q.tabIndex = -1;
@@ -450,7 +456,7 @@
   }
 
   var MAKERS = { woordzoeker: woordzoeker, memory: memory, quiz: quiz, volgorde: volgorde, aanvullen: aanvullen, sleep: sleep, puzzel: puzzel, ontdekplaat: ontdekplaat, reflectie: reflectie };
-  var NAMEN = { woordzoeker: "Woordzoeker", memory: "Memory", quiz: "Quiz", volgorde: "Op volgorde", aanvullen: "Tekst aanvullen", sleep: "Sorteren", puzzel: "Legpuzzel", ontdekplaat: "Ontdekplaat", reflectie: "Om over na te denken" };
+  var NAMEN = { woordzoeker: "Woordzoeker", memory: "Zoek de paren", quiz: "Bijbelvragen", volgorde: "Op volgorde", aanvullen: "Tekst aanvullen", sleep: "Sorteren", puzzel: "Legpuzzel", ontdekplaat: "Ontdekplaat", reflectie: "Om over na te denken" };
   GM.act = {
     maak: function (a, opt) { var f = MAKERS[a.type]; if (!f) return null; try { return f(a, opt || {}); } catch (e) { return el("p", { klas: "act-fout", tekst: "Deze activiteit kon niet worden geladen." }); } },
     naam: function (t) { return NAMEN[t] || t; },
