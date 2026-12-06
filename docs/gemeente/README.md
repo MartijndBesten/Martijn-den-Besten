@@ -232,6 +232,16 @@ Alles is optioneel en alleen zichtbaar als de gepubliceerde uitwerking het bevat
 - Tests: `tests/gemeente.test.ts` (headerafbeelding en downloads: afgeschermd in concept, publicatie vraagt snelle
   versies, daarna openbaar; nep-PDF, te groot, zonder sessie geweigerd), `tests/gemeente-voorkant.test.ts` (terugblik).
 
+## Deelplaatje (verzoek Martijn, 06-12-2026)
+
+Een gedeelde link naar `bijbelreis.nl/sionkerk` (WhatsApp, iMessage, mail) toont een eigen plaatje van de gemeente in
+plaats van het kaartbeeld van de Bijbelreis: `public/bijbelreis/gemeente/og-sionkerk.jpg` (1200 × 630, `og:image` in
+`gemeente/index.html`). Opbouw: dieppaars vlak met dubbele gouden haarlijn, beeldmerk, ‘Reis met ons mee’, ‘Sionkerk
+Houten’ en het avondlandschap met kerkje uit `heldbeeld.js` in een gouden boogvenster. Vast plaatje (geen weekbeeld):
+klopt altijd, ook bij een ingetrokken of nog niet gepubliceerde preek. Opnieuw maken (bijv. na een merkwijziging):
+`node scripts/sionkerk-og.mjs` (alles uit `public/`, geen netwerk). Apps cachen voorbeelden per link: een al eerder
+gedeelde link kan nog even het oude plaatje tonen.
+
 ## Kleurplaten bij de preek (kwaliteitsronde 29-11-2026)
 
 Feedback Martijn: geen losse plaatjes op elkaar, meer kernwoorden uit de preek, mooi getekend. Daarom:
