@@ -387,15 +387,15 @@
   // Headerafbeelding op de startpagina (inhoud.held): één rustig landschap bij de preek van deze week.
   function heldKaart(p) {
     var h = (p.inhoud && p.inhoud.held) || {};
-    var k = el("section", { klas: "bh-kaart", id: "headerafbeelding" }, [el("h2", { tekst: "Headerafbeelding op de startpagina" }),
-      el("p", { klas: "hint", tekst: "Eén rustig, breed landschap bij de preek. Hij staat bovenaan de startpagina zolang dit de preek van de week is (met de adventskaarsen erop). Zonder gekozen headerafbeelding blijft het getekende landschap staan. Geen God, geen engelen, geen tekst in beeld; mensen hooguit klein in de verte." })]);
+    var k = el("section", { klas: "bh-kaart", id: "headerafbeelding" }, [el("h2", { tekst: "Omslagafbeelding op de startpagina" }),
+      el("p", { klas: "hint", tekst: "Eén rustig, breed landschap bij de preek. Hij staat bovenaan de startpagina zolang dit de preek van de week is (met de adventskaarsen erop). Zonder gekozen omslagafbeelding blijft het getekende landschap staan. Geen God, geen engelen, geen tekst in beeld; mensen hooguit klein in de verte." })]);
     var prompt = el("textarea", { rows: 4 }); prompt.value = h.prompt || "";
     var alt = el("input", { type: "text", maxlength: "200" }); alt.value = h.alt || "";
     var tijd = el("select", {}, [["", "Vanzelf bepalen"], ["bijbel", "Bijbelse tijd"], ["nu", "Deze tijd"]].map(function (x) { return el("option", { value: x[0], tekst: x[1] }); })); tijd.value = h.tijd || "";
     var m = el("div"), kandVak = el("div", { klas: "pb-kandidaten" }), huidig = el("div");
     function lees(x) { x.held = x.held || {}; x.held.prompt = prompt.value.trim(); x.held.alt = alt.value.trim(); if (tijd.value) x.held.tijd = tijd.value; else delete x.held.tijd; }
     function bewaar() { var werk = JSON.parse(JSON.stringify(p.inhoud)); lees(werk); return put("/preek/" + p.id, { inhoud: werk, notitie: "headerafbeelding bewerkt" }).then(function () { p.inhoud = werk; }); }
-    function toonHuidig() { leeg(huidig); var id = p.inhoud.held && p.inhoud.held.beeld_id; huidig.appendChild(id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + id + ".jpg", alt: "Gekozen headerafbeelding #" + id, style: "max-width:100%;border-radius:10px" }) : el("p", { klas: "hint", tekst: "Nog geen headerafbeelding gekozen." })); }
+    function toonHuidig() { leeg(huidig); var id = p.inhoud.held && p.inhoud.held.beeld_id; huidig.appendChild(id ? el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + id + ".jpg", alt: "Gekozen omslagafbeelding #" + id, style: "max-width:100%;border-radius:10px" }) : el("p", { klas: "hint", tekst: "Nog geen headerafbeelding gekozen." })); }
     function laad() {
       return get("/preek/" + p.id + "/platen").then(function (j) {
         leeg(kandVak);
@@ -403,7 +403,7 @@
           var gekozen = p.inhoud.held && p.inhoud.held.beeld_id === c.id;
           kandVak.appendChild(el("figure", {}, [el("img", { src: "/api/g/" + KERK + "/kleurplaat/" + c.id + ".jpg", alt: "Kandidaat " + c.id, loading: "lazy" }), el("figcaption", {}, [
             el("span", { klas: "hint", tekst: "#" + c.id + (gekozen ? " · gekozen" : "") }),
-            gekozen ? null : el("button", { type: "button", klas: "knop knop-klein", tekst: "Kies deze headerafbeelding", onclick: function () { post("/preek/" + p.id + "/plaatkies", { held: true, id: c.id }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { alert(e.message); }); } }),
+            gekozen ? null : el("button", { type: "button", klas: "knop knop-klein", tekst: "Kies deze omslagafbeelding", onclick: function () { post("/preek/" + p.id + "/plaatkies", { held: true, id: c.id }).then(function () { ververs(); preekOpnieuw(p.id); }, function (e) { alert(e.message); }); } }),
           ])]));
         });
       }, function () {});
@@ -416,7 +416,7 @@
     ])]));
     k.appendChild(el("div", { klas: "acties" }, [
       el("button", { type: "button", klas: "knop knop-klein", tekst: "Opslaan", onclick: function () { leeg(m); bewaar().then(function () { m.appendChild(melding("ok", "Opgeslagen (opnieuw goedkeuren nodig vóór publicatie).")); ververs(); }, function (e) { m.appendChild(melding("fout", e.message)); }); } }),
-      el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: p.inhoud.held && p.inhoud.held.beeld_id ? "Teken een nieuwe" : "Teken de headerafbeelding", onclick: function () {
+      el("button", { type: "button", klas: "knop knop-zacht knop-klein", tekst: p.inhoud.held && p.inhoud.held.beeld_id ? "Teken een nieuwe" : "Teken de omslagafbeelding", onclick: function () {
         if (!prompt.value.trim()) { leeg(m); m.appendChild(melding("fout", "Vul eerst de opdracht aan het beeldmodel in.")); return; }
         leeg(m); m.appendChild(melding("let", "Bezig met tekenen: dit duurt één tot vier minuten. Laat dit venster open."));
         bewaar().then(function () { return post("/preek/" + p.id + "/plaat", { held: true }); })

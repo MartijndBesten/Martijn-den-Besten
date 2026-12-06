@@ -97,8 +97,8 @@ describe("weekoverzicht: pure vergelijking", () => {
     b.held = { prompt: "A road through the desert at dawn", alt: "Een weg door de woestijn.", beeld_id: 12 };
     b.bijlagen = [{ titel: "Preekschrijfkaart", voor: "jong", leeftijd: "4–8 jaar", naam: "k.pdf", mime: "application/pdf", grootte: 900, bijlage_id: 7 }];
     const v = verschil(normaliseerInhoud(b).inhoud, a);
-    expect(v.tekst.sort()).toEqual(["Downloads", "Startpagina (terugblik, headerafbeelding)"].sort());
-    expect(v.platen).toEqual([{ waar: "headerafbeelding", soort: "plaat", oud: null, nieuw: 12 }]);
+    expect(v.tekst.sort()).toEqual(["Downloads", "Startpagina (terugblik, omslagafbeelding)"].sort());
+    expect(v.platen).toEqual([{ waar: "omslagafbeelding", soort: "plaat", oud: null, nieuw: 12 }]);
   });
 
   it("signaleert een nieuw voorleesbestand", () => {

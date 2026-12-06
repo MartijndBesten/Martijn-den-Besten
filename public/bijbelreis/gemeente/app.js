@@ -122,7 +122,7 @@
   // ---------- hulp ----------
   var GROEPEN = {
     kinderen: { naam: "Kinderen", sub: "Ontdek het verhaal, speel, kleur en bid.", beeld: "ster", label: "Spelen en ontdekken", tekst: "Het verhaal in plaatjes, spelletjes, een kleurplaat en een gebed." },
-    tieners: { naam: "Tieners", sub: "Kort, eerlijk en zonder omwegen.", beeld: "kompas", label: "Kort en eerlijk", tekst: "Korte uitleg, echte vragen, een dilemma en een uitdaging voor deze week." },
+    tieners: { naam: "Tieners", sub: "Kort, eerlijk en zonder omwegen.", beeld: "kompas", label: "Kort en eerlijk", tekst: "Korte uitleg, echte vragen, een dilemma en een opdracht voor deze week." },
     volwassenen: { naam: "Volwassenen", sub: "De preek in twee minuten, en verder door de week.", beeld: "bijbel", label: "Lezen en doorpraten", tekst: "De kern in twee minuten, met vragen voor jezelf en voor aan tafel." },
     verdieping: { naam: "Verdieping", sub: "Rustig en uitgebreid lezen, met de Schrift erbij.", beeld: "lantaarn", label: "Rustig verder lezen", tekst: "Opbouw van de preek, Schriftverbanden en uitleg. Grote letters, ook om te printen." },
   };
@@ -131,16 +131,22 @@
   var DIENSTORDE = { ochtend: 0, middag: 1, avond: 2 };
   function opDienst(a, b) { return (DIENSTORDE[a.dienst] != null ? DIENSTORDE[a.dienst] : 9) - (DIENSTORDE[b.dienst] != null ? DIENSTORDE[b.dienst] : 9); }
   function herkomst(soort, tekst) { return el("span", { klas: "herkomst " + soort, tekst: tekst }); }
-  function bijbeltekst(t) {
+  function bijbeltekst(t, heel) {
     if (!t || (!t.tekst && !t.ref)) return null;
     if (!t.tekst) return el("p", { klas: "schrift", tekst: "Lees: " + t.ref });
     var b = el("blockquote", { klas: "bijbeltekst" }, [t.tekst, el("cite", { tekst: t.ref + " (" + (t.vertaling || "HSV") + ")" })]);
     // Eén vers uit het gedeelte staat centraal (bijvoorbeeld de vraag waar de preek om draait).
     if (!t.nadruk || !t.nadruk.tekst) return b;
     var vers = String(t.nadruk.ref || "").split(":")[1] || "";
-    return el("div", { klas: "kerntekst-groep" }, [b, el("p", { klas: "kernvers" }, [el("span", { klas: "kernvers-label", tekst: "Centraal" + (vers ? " (vers " + vers + ")" : "") }), " ", el("q", { tekst: t.nadruk.tekst.replace(/^en zei tegen Hem: /, "") })])]);
+    var kv = el("p", { klas: "kernvers" }, [el("span", { klas: "kernvers-label", tekst: "Centraal" + (vers ? " (vers " + vers + ")" : "") }), " ", el("q", { tekst: t.nadruk.tekst.replace(/^en zei tegen Hem: /, "") })]);
+    // Een lange Schriftlezing (bijvoorbeeld Jesaja 40:1-11): eerst het centrale vers, het hele gedeelte klapt uit.
+    // Bij Verdieping (heel) staat alles open.
+    if (!heel && t.tekst.length > 700) return el("div", { klas: "kerntekst-groep lang" }, [kv, el("details", { klas: "vraag uitklap" }, [el("summary", { tekst: "Lees het hele gedeelte: " + t.ref }), el("div", { klas: "antwoord" }, [b])])]);
+    return el("div", { klas: "kerntekst-groep" }, [b, kv]);
   }
   function lijst(items, tag) { var l = el(tag || "ul"); (items || []).forEach(function (t) { l.appendChild(el("li", { tekst: t })); }); return l; }
+  /** Een uitklapbaar onderdeel (dicht bij het openen van de pagina). */
+  function uitklap(titel, kinderen) { return el("details", { klas: "vraag uitklap" }, [el("summary", { tekst: titel }), el("div", { klas: "antwoord" }, kinderen)]); }
   function blok(titel, kinderen, klas, label) { return el("section", { klas: "blok " + (klas || "") }, [label || null, titel ? el("h2", { tekst: titel }) : null].concat(kinderen)); }
   function leeg(e) { while (e.firstChild) e.removeChild(e.firstChild); }
   function titel(t) { document.title = (t ? t + " — " : "") + "Reis met ons mee · Bijbelreis " + (staat.start ? staat.start.kerk.naam : ""); }
@@ -822,8 +828,8 @@
 
   /** Bestanden om te printen bij een preek (bijvoorbeeld een preekschrijfkaart), voor de genoemde groepen. Niet in de
    *  app: daar kan niet geprint worden en opent een PDF buiten de app (zelfde keuze als de printknop bij Verdieping). */
-  function downloads(p, voor, eerst) {
-    var lijstB = ((p.inhoud && p.inhoud.bijlagen) || []).filter(function (b) { return b.bijlage_id && (b.voor === "alle" || voor.indexOf(b.voor) >= 0); });
+  function downloads(p, voor, eerst, ook) {
+    var lijstB = ((p.inhoud && p.inhoud.bijlagen) || []).filter(function (b) { return b.bijlage_id && (b.voor === "alle" || voor.indexOf(b.voor) >= 0 || (ook && ook(b))); });
     if (APP || !lijstB.length) return null;
     if (eerst) lijstB.sort(function (a, b) { return (b.voor === eerst ? 1 : 0) - (a.voor === eerst ? 1 : 0); });
     var maat = function (g) { return g > 1048576 ? (g / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(g / 1024)) + " kB"; };
@@ -944,11 +950,12 @@
       var gedaan = lees("uitdaging:" + p.slug) === "1";
       var cb = el("input", { type: "checkbox", id: "uitd" }); cb.checked = gedaan;
       var badge = el("div", { klas: "t-badge", "aria-hidden": "true" }); badge.innerHTML = GM.teken.motief("ster", "kleur");
-      var sec = el("section", { klas: "blok uitdaging t-uitdaging" + (gedaan ? " gedaan" : "") }, [badge, el("div", {}, [el("span", { klas: "t-label", tekst: "Jouw uitdaging deze week" }), kort(t.uitdaging, 1, "t-uitdaging-tekst"), el("label", { for: "uitd" }, [cb, "Gedaan! (alleen op dit apparaat)"])])]);
+      var sec = el("section", { klas: "blok uitdaging t-uitdaging" + (gedaan ? " gedaan" : "") }, [badge, el("div", {}, [el("span", { klas: "t-label", tekst: "Opdracht voor deze week" }), kort(t.uitdaging, 1, "t-uitdaging-tekst"), el("label", { for: "uitd" }, [cb, "Gedaan! (alleen op dit apparaat)"])])]);
       cb.addEventListener("change", function () { bewaar("uitdaging:" + p.slug, cb.checked ? "1" : null); sec.classList.toggle("gedaan", cb.checked); });
       w.appendChild(sec);
     }
-    var dlt = downloads(p, ["tieners"]);
+    // Een download voor 8–11 die tot 12 jaar of ouder loopt (zoals de preekschrijfkaart 9–13 jaar), staat ook bij Tieners.
+    var dlt = downloads(p, ["tieners"], null, function (b) { var m = /(\d+)\s*[–-]\s*(\d+)/.exec(b.leeftijd || ""); return b.voor === "oud" && !!m && +m[2] >= 12; });
     if (dlt) w.appendChild(dlt);
     w.appendChild(verantwoording(p));
     f.appendChild(w);
@@ -972,14 +979,16 @@
     if (i.kerntekst) w.appendChild(blok("Kerntekst", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(i.kerntekst)]));
     var uit = (i.uitspraken || []).filter(function (u) { return u.herkomst === "predikant"; });
     if (uit.length) w.appendChild(blok("Om te onthouden", [herkomst("predikant", "Uit de preek")].concat(uit.map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))));
-    if (v.punten && v.punten.length) w.appendChild(blok("De belangrijkste punten", [herkomst("samenvatting", "Samenvatting"), lijst(v.punten, "ol")]));
+    // Korte route: samenvatting, kerntekst en uitspraken staan open. De rest klapt uit wanneer je verder wilt lezen,
+    // zodat dezelfde gedachten niet in vijf blokken onder elkaar staan.
+    var verder = el("div", { klas: "uitklappers" });
+    if (v.punten && v.punten.length) verder.appendChild(uitklap("De belangrijkste punten", [herkomst("samenvatting", "Samenvatting"), lijst(v.punten, "ol")]));
+    var bez = v.bezinning && v.bezinning.length, toe = v.toepassing && v.toepassing.length;
+    if (bez || toe) verder.appendChild(uitklap("Voor jezelf en in de praktijk", [herkomst("verwerking", "Bezinning en toepassing"), bez ? el("h3", { tekst: "Voor jezelf" }) : null, bez ? lijst(v.bezinning) : null, toe ? el("h3", { tekst: "In de praktijk" }) : null, toe ? lijst(v.toepassing) : null]));
+    if (v.gezinsgesprek && v.gezinsgesprek.length) verder.appendChild(uitklap("Aan tafel", [herkomst("verwerking", "Gezinsgesprek"), el("p", { tekst: "Een paar vragen om samen over door te praten, bijvoorbeeld na het eten." }), lijst(v.gezinsgesprek)]));
+    if (verder.children.length) w.appendChild(verder);
     // Schriftverbanden staan uitgebreid bij Verdieping; hier alleen een verwijzing (geen dubbele teksten).
     if (i.verbanden && i.verbanden.length) w.appendChild(el("p", { klas: "klein" }, ["Verder lezen in de Bijbel: " + i.verbanden.slice(0, 4).map(function (x) { return x.ref; }).join(" · ") + ". ", nav("verdieping/" + p.slug, "Meer bij Verdieping →")]));
-    var rij = el("div", { klas: "blok-rij" });
-    if (v.bezinning && v.bezinning.length) rij.appendChild(blok("Voor jezelf", [herkomst("verwerking", "Bezinning"), lijst(v.bezinning)]));
-    if (v.toepassing && v.toepassing.length) rij.appendChild(blok("In de praktijk", [herkomst("verwerking", "Toepassing"), lijst(v.toepassing)]));
-    w.appendChild(rij);
-    if (v.gezinsgesprek && v.gezinsgesprek.length) w.appendChild(blok("Aan tafel", [herkomst("verwerking", "Gezinsgesprek"), el("p", { tekst: "Een paar vragen om samen over door te praten, bijvoorbeeld na het eten." }), lijst(v.gezinsgesprek)]));
     // Een bijzondere week (bijvoorbeeld de voorbereiding op het Heilig Avondmaal): een eigen blok vóór het gebed.
     var bz = v.bijzonder;
     if (bz && bz.titel) w.appendChild(blok(bz.titel, [herkomst("verwerking", "Verwerking bij de preek"),
@@ -1091,9 +1100,19 @@
         if (vk) kaart.appendChild(vk);
       }
       [["kinderen", "Kinderen"], ["tieners", "Tieners"], ["volwassenen", "Volwassenen"], ["verdieping", "Verdieping"]].forEach(function (g) { tabs.appendChild(el("button", { type: "button", klas: "chip", "data-g": g[0], tekst: g[1], onclick: function () { tekenGroep(g[0]); } })); });
+      // Het gezinsmoment is de standaard: samen, ongeveer 5 tot 10 minuten. Eén stap per regel. Staat de Bijbeltekst van een
+      // van de groepen in de stappen genoemd, dan staat die tekst erbij. De groepen eronder zijn een verdieping per leeftijd.
+      if (ws.gezin) {
+        var stappenG = String(ws.gezin).split(/\n+/).map(function (t) { return t.trim(); }).filter(Boolean);
+        var gt = null;
+        Object.keys(ws.groepen || {}).some(function (g) { var x = ws.groepen[g]; if (x && x.tekst && x.tekst.tekst && x.tekst.ref && ws.gezin.indexOf(x.tekst.ref) >= 0) { gt = x.tekst; return true; } return false; });
+        w.appendChild(el("section", { klas: "blok ws-gezin" }, [herkomst("verwerking", "Voor het hele gezin"), el("h2", { tekst: "Samen aan tafel" }), el("p", { klas: "klein", tekst: "Ongeveer 5 tot 10 minuten." }),
+          ws.kernvraag ? el("p", { klas: "kern", style: "font-size:1.4rem", tekst: ws.kernvraag }) : null,
+          stappenG.length > 1 ? lijst(stappenG, "ol") : el("p", { tekst: ws.gezin }), gt ? bijbeltekst(gt) : null]));
+        w.appendChild(el("h2", { klas: "ws-verder", tekst: "Verder per leeftijd" }));
+      }
       w.appendChild(tabs); w.appendChild(kaart);
       tekenGroep(groep);
-      if (ws.gezin) w.appendChild(el("section", { klas: "blok", style: "margin-top:20px" }, [herkomst("verwerking", "Voor aan tafel"), el("h2", { tekst: "Samen aan tafel" }), el("p", { tekst: ws.gezin }), ws.kernvraag ? el("p", { klas: "kern", style: "font-size:1.5rem", tekst: ws.kernvraag }) : null]));
       w.appendChild(el("p", { style: "margin-top:20px" }, [el("a", { href: API + "/even-stilstaan.ics", download: "even-stilstaan.ics", tekst: "Elke woensdag een herinnering in je agenda" })]));
       w.appendChild(verantwoording(p));
       f.appendChild(w);

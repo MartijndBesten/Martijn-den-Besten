@@ -19,9 +19,9 @@ export async function tekenVoorPreek(
   let opdracht = "", W = 1024, H = 768, titel = "", sleutel = "", soort = "prent";
   let refs: Uint8Array[] = [];
   if (werk.soort === "held") {
-    if (!inhoud?.held?.prompt) throw new InvoerFout("Beschrijf eerst wat er op de headerafbeelding moet staan.");
+    if (!inhoud?.held?.prompt) throw new InvoerFout("Beschrijf eerst wat er op de omslagafbeelding moet staan.");
     opdracht = heldOpdracht(inhoud.held);
-    titel = "headerafbeelding";
+    titel = "omslagafbeelding";
     sleutel = `held|${nu}`;
   } else if (werk.soort === "kleurplaat") {
     const sc = Number.isInteger(werk.n) ? inhoud?.kleurplaat?.scenes?.[werk.n] : null;
@@ -121,4 +121,4 @@ export function tekenlijst(inhoud: any, alleenOntbrekend = true): Tekenwerk[] {
   return uit;
 }
 
-export const werkNaam = (w: Tekenwerk) => (w.soort === "held" ? "headerafbeelding" : w.soort === "kleurplaat" ? `kleurplaat ${w.n + 1}` : w.n === "ref" ? (w.naam ? `${w.niveau}: personage ${w.naam}` : `${w.niveau}: personages`) : `${w.niveau}: bladzijde ${w.n + 1}`);
+export const werkNaam = (w: Tekenwerk) => (w.soort === "held" ? "omslagafbeelding" : w.soort === "kleurplaat" ? `kleurplaat ${w.n + 1}` : w.n === "ref" ? (w.naam ? `${w.niveau}: personage ${w.naam}` : `${w.niveau}: personages`) : `${w.niveau}: bladzijde ${w.n + 1}`);
