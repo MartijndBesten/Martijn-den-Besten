@@ -17,10 +17,14 @@ export const PRENT_VERBODEN =
   "in long skirts or dresses.";
 
 // Bijbelse taferelen: alleen wat er in die tijd bestond (besluit Martijn 01-12-2026, na een stopcontact en een moderne
-// lamp in de middagpreek van 29-11). Positief beschreven, omdat een beeldmodel losse verboden slecht volgt.
+// lamp in de middagpreek van 29-11). Positief beschreven, omdat een beeldmodel losse verboden slecht volgt. Niet als
+// opsomming van voorwerpen: dan zet het model huizen, kruiken, manden, tafels en wandlampen in ieder landschap, ook in een
+// woestijn of een weide zonder mensen (gezien bij Tweede Advent, 06-12-2026). Daarom ‘als ze er staan’.
 export const BIJBELTIJD =
-  "Bible times in the ancient Near East: plain stone and mud-brick buildings, wooden doors and shutters, small clay oil lamps, " +
-  "clay jars, woven baskets and mats, simple wooden furniture, light from the sun, a fire or an oil lamp, robes, tunics and head cloths. " +
+  "Set in Bible times in the ancient Near East. Show only the places, people and things the scene describes; do not add extra " +
+  "houses, furniture, jars, baskets or lamps to an outdoor landscape. Where buildings or objects do appear, they are of that time: " +
+  "plain stone or mud-brick houses with flat roofs and wooden doors, light only from the sun, a fire or a small clay oil lamp, " +
+  "people in robes, tunics and head cloths. " +
   "Nothing modern anywhere in the picture: no electric lights, no lamps with lampshades, no light bulbs, no wall sockets or switches, " +
   "no cables, no clocks, no framed glass windows, no printed books, no glasses, no modern clothes or furniture.";
 
