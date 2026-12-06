@@ -52,6 +52,8 @@ const DEEL_NAAM: Record<string, string> = {
   "groepen.verdieping": "Verdieping",
   woensdag: "Woensdagmoment",
   kleurplaat: "Kleurplaat (tekst)",
+  start: "Startpagina (terugblik, headerafbeelding)",
+  downloads: "Downloads",
 };
 
 /** Kopie zonder verwijzingen naar beeld en geluid, zodat een vervangen illustratie geen tekstwijziging lijkt. */
@@ -71,8 +73,11 @@ export function tekstDelen(inhoud: Inhoud): Record<string, string> {
   const stabiel = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
   const delen: Record<string, string> = {};
   const kern: Inhoud = {};
-  for (const [k, v] of Object.entries(schoon)) if (!["groepen", "woensdag", "kleurplaat"].includes(k)) kern[k] = v;
+  for (const [k, v] of Object.entries(schoon)) if (!["groepen", "woensdag", "kleurplaat", "terugblik", "held", "bijlagen"].includes(k)) kern[k] = v;
   delen.kern = stabiel(kern);
+  // Een vervangen headerafbeelding staat bij de illustraties; hier alleen de tekst (opdracht, beschrijving, terugblik).
+  delen.start = stabiel({ terugblik: schoon.terugblik ?? null, held: schoon.held ?? null });
+  delen.downloads = stabiel(schoon.bijlagen ?? null);
   const g = (schoon.groepen ?? {}) as Inhoud;
   const kinderen = (g.kinderen ?? {}) as Inhoud;
   delen["groepen.kinderen.jong"] = stabiel(kinderen.jong ?? null);
