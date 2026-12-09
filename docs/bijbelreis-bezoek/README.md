@@ -150,13 +150,14 @@ tekens: `401`. Geen CORS: alleen een server haalt dit op. Antwoord: alleen optel
 ```json
 { "ok": true, "bron": "bijbelreis", "van": "2026-08-12", "tot": "2026-12-09",
   "dagen": [{ "datum": "2026-12-09", "onderdeel": "sionkerk", "bezoeken": 2, "bezoekers": 1, "gemiddeld": 10, "kort": 0 }],
-  "herkomst": { "sionkerk": [{ "herkomst": "direct", "bezoeken": 2 }] },
+  "bronnen": [{ "datum": "2026-12-09", "onderdeel": "sionkerk", "herkomst": "direct", "bezoeken": 2 }],
   "apparaten": { "sionkerk": { "telefoon": 2, "tablet": 0, "desktop": 0 } },
   "onderdelen": { "sionkerk": { "start": 1, "kinderen": 1, "woensdag": 1, "…": 0 } },
   "onvolledig": [] }
 ```
 
-`onderdeel` is `atlas`, `boekje` of de slug van een kerk. `dagen` bevat alleen dagen mét bezoeken. `onvolledig` noemt een
+`onderdeel` is `atlas`, `boekje` of de slug van een kerk. `dagen` en `bronnen` bevatten alleen dagen mét bezoeken;
+`bronnen` geeft per dag de verwijzende sites (hostnaam of `direct`), zodat het dashboard ze per periode kan groeperen. `onvolledig` noemt een
 database die niet gelezen kon worden (`atlas` of `gemeente`); de rest komt dan wel.
 
 Het dashboard (repository `MartijndBesten/marketing-dashboard`, bron `src/sources/bijbelreis.js`) haalt dit dagelijks op

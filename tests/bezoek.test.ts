@@ -393,7 +393,7 @@ describe("bezoek: de pagina's van een gemeente (bijbelreis.nl/sionkerk)", () => 
   describe("cijfers voor het Denckh-dashboard (GET /api/dashboard/bezoek)", () => {
     const TOKEN = "dashboard-test-token-0123456789abcdef";
     const vraag = (pad = "", koppen: Record<string, string> = { Authorization: `Bearer ${TOKEN}` }) => new Request(SITE + "/api/dashboard/bezoek" + pad, { headers: koppen });
-    type Uit = { ok: boolean; bron: string; van: string; tot: string; dagen: { datum: string; onderdeel: string; bezoeken: number; bezoekers: number | null; gemiddeld: number; kort: number }[]; herkomst: Record<string, { herkomst: string; bezoeken: number }[]>; apparaten: Record<string, Record<string, number>>; onderdelen: Record<string, Record<string, number>>; onvolledig: string[] };
+    type Uit = { ok: boolean; bron: string; van: string; tot: string; dagen: { datum: string; onderdeel: string; bezoeken: number; bezoekers: number | null; gemiddeld: number; kort: number }[]; bronnen: { datum: string; onderdeel: string; herkomst: string; bezoeken: number }[]; apparaten: Record<string, Record<string, number>>; onderdelen: Record<string, Record<string, number>>; onvolledig: string[] };
 
     it("zonder of met een verkeerde sleutel: 401; zonder ingestelde sleutel is de route dicht", async () => {
       const e = { ...env, DASHBOARD_TOKEN: TOKEN };
@@ -425,8 +425,13 @@ describe("bezoek: de pagina's van een gemeente (bijbelreis.nl/sionkerk)", () => 
       ]);
       expect(o.onderdelen.sionkerk).toMatchObject({ start: 2, kinderen: 1, woensdag: 1, tieners: 0 });
       expect(Object.keys(o.onderdelen.sionkerk)).toEqual([...ONDERDELEN]);
-      expect(o.herkomst.atlas).toEqual([{ herkomst: "direct", bezoeken: 1 }, { herkomst: "www.google.com", bezoeken: 1 }]);
-      expect(o.herkomst.sionkerk).toEqual([{ herkomst: "direct", bezoeken: 1 }, { herkomst: "www.sionkerk.nl", bezoeken: 1 }]);
+      expect(o.bronnen).toEqual([
+        { datum: "2026-11-15", onderdeel: "boekje", herkomst: "direct", bezoeken: 1 },
+        { datum: "2026-11-16", onderdeel: "atlas", herkomst: "direct", bezoeken: 1 },
+        { datum: "2026-11-16", onderdeel: "atlas", herkomst: "www.google.com", bezoeken: 1 },
+        { datum: "2026-11-16", onderdeel: "sionkerk", herkomst: "direct", bezoeken: 1 },
+        { datum: "2026-11-16", onderdeel: "sionkerk", herkomst: "www.sionkerk.nl", bezoeken: 1 },
+      ]);
       expect(o.apparaten.boekje).toEqual({ telefoon: 0, tablet: 0, desktop: 1 });
       const tekst = JSON.stringify(o);
       for (const r of [...rijen(), ...gmRijen()]) { expect(tekst).not.toContain(r.id); expect(tekst).not.toContain(r.bezoeker); }

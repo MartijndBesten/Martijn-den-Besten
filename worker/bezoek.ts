@@ -283,8 +283,8 @@ export type DashboardCijfers = {
   tot: string;
   /** Alleen dagen mét bezoeken, per onderdeel. */
   dagen: DashboardDag[];
-  /** Per onderdeel de tien grootste verwijzende sites over de hele periode. */
-  herkomst: Record<string, { herkomst: string; bezoeken: number }[]>;
+  /** Per dag en onderdeel: bezoeken per verwijzende site (hostnaam of 'direct'). */
+  bronnen: { datum: string; onderdeel: string; herkomst: string; bezoeken: number }[];
   apparaten: Record<string, Apparaten>;
   /** Per gemeente: in hoeveel bezoeken elk onderdeel (start, kinderen, …) is geopend, over de hele periode. */
   onderdelen: Record<string, Record<string, number>>;
@@ -317,14 +317,11 @@ async function tabelCijfers(db: D1Database, tabel: "bezoek" | "gm_bezoek", van: 
     .bind(van, tot)
     .all<DagRij>();
   for (const r of per.results) uit.dagen.push({ datum: r.dag, onderdeel: r.onderdeel, bezoeken: r.bezoeken, bezoekers: r.zonder === r.bezoeken ? null : r.bezoekers, gemiddeld: Math.round(r.gemiddeld ?? 0), kort: r.kort });
-  const herkomst = await db
-    .prepare(`SELECT ${kol} AS onderdeel, herkomst, COUNT(*) AS bezoeken FROM ${tabel} WHERE dag >= ?1 AND dag <= ?2 GROUP BY ${kol}, herkomst ORDER BY ${kol}, bezoeken DESC, herkomst`)
+  const bronnen = await db
+    .prepare(`SELECT dag AS datum, ${kol} AS onderdeel, herkomst, COUNT(*) AS bezoeken FROM ${tabel} WHERE dag >= ?1 AND dag <= ?2 GROUP BY dag, ${kol}, herkomst`)
     .bind(van, tot)
-    .all<{ onderdeel: string; herkomst: string; bezoeken: number }>();
-  for (const r of herkomst.results) {
-    const lijst = (uit.herkomst[r.onderdeel] ??= []);
-    if (lijst.length < 10) lijst.push({ herkomst: r.herkomst, bezoeken: r.bezoeken });
-  }
+    .all<{ datum: string; onderdeel: string; herkomst: string; bezoeken: number }>();
+  uit.bronnen.push(...bronnen.results);
   const app = await db
     .prepare(`SELECT ${kol} AS onderdeel, SUM(apparaat = 'telefoon') AS telefoon, SUM(apparaat = 'tablet') AS tablet, SUM(apparaat = 'desktop') AS desktop FROM ${tabel} WHERE dag >= ?1 AND dag <= ?2 GROUP BY ${kol}`)
     .bind(van, tot)
@@ -346,7 +343,7 @@ export async function dashboardBezoek(request: Request, env: BezoekEnv, now: num
   const n = ruw === null ? 120 : /^\d{1,3}$/.test(ruw) ? Number(ruw) : NaN;
   if (!(n >= 1 && n <= BEWAAR_DAGEN)) return antwoord({ ok: false, melding: `dagen moet een heel getal van 1 tot en met ${BEWAAR_DAGEN} zijn.` }, 400);
   const tot = dagVan(now), van = dagPlus(tot, -(n - 1));
-  const uit: DashboardCijfers = { bron: "bijbelreis", van, tot, dagen: [], herkomst: {}, apparaten: {}, onderdelen: {}, onvolledig: [] };
+  const uit: DashboardCijfers = { bron: "bijbelreis", van, tot, dagen: [], bronnen: [], apparaten: {}, onderdelen: {}, onvolledig: [] };
   for (const [db, tabel, naam] of [[env.DB, "bezoek", "atlas"], [env.GDB, "gm_bezoek", "gemeente"]] as const) {
     if (!db) { uit.onvolledig.push(naam); continue; }
     try {
@@ -356,6 +353,8 @@ export async function dashboardBezoek(request: Request, env: BezoekEnv, now: num
       uit.onvolledig.push(naam);
     }
   }
-  uit.dagen.sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : a.onderdeel < b.onderdeel ? -1 : 1));
+  const volgorde = (a: { datum: string; onderdeel: string }, b: { datum: string; onderdeel: string }) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : a.onderdeel < b.onderdeel ? -1 : a.onderdeel > b.onderdeel ? 1 : 0);
+  uit.dagen.sort(volgorde);
+  uit.bronnen.sort((a, b) => volgorde(a, b) || b.bezoeken - a.bezoeken || (a.herkomst < b.herkomst ? -1 : 1));
   return antwoord({ ok: true, ...uit });
 }
