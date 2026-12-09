@@ -118,6 +118,8 @@ export function maakWebmap({ uit = join(APP, "www"), pub = join(REPO, "public"),
       // Ingang naar de gemeenteomgeving (alleen in de app; op de website staat die op bijbelreis.nl/sionkerk).
       vervang("gemeente", /(\s*)<dt>Hulp<\/dt>/, '$1<dt>Gemeente</dt>$1<dd>Reis mee met de zondagse preken van de Sionkerk in Houten: voor kinderen, tieners, volwassenen en verdieping, met een kleurplaat en het woensdagmoment ‘Even stilstaan’. <a href="/sionkerk">Naar Reis met ons mee</a></dd>$1<dt>Hulp</dt>');
     }
+    // Ook op de pagina van de gemeente: geen bezoekmeting in de app.
+    if (doel === "bijbelreis/gemeente/index.html") vervang("bezoekmeting-gemeente", /\s*<script src="\/bijbelreis\/bezoek\.js"><\/script>/, "");
     if (doel === "bijbelreis/hulp.html") vervang("appstore-hulp", /<span class="alleen-web">[\s\S]*?<\/span>/g, "");
     // De app-laag moet vóór elk ander script staan (voortgang veiligstellen, klikken naar buiten opvangen).
     const eerste = /<script src="([^"]+)"/.exec(html);

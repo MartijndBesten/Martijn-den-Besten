@@ -42,7 +42,7 @@ function jpegMetExif(): Uint8Array {
 const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
 
 beforeEach(async () => {
-  env = { GDB: createD1(["migrations-gemeente/0001_gemeente.sql", "migrations-gemeente/0002_verwerking.sql"]) as unknown as D1Database, HASH_SECRET: "test" };
+  env = { GDB: createD1(["migrations-gemeente/0001_gemeente.sql", "migrations-gemeente/0002_verwerking.sql", "migrations-gemeente/0003_bezoek.sql"]) as unknown as D1Database, HASH_SECRET: "test" };
   await env.GDB.prepare("UPDATE gm_kerk SET beheer_hash = ?1 WHERE slug = 'sionkerk'").bind(await maakSleutelHash(SLEUTEL)).run();
   cookie = "";
   nu = 1_796_000_000;

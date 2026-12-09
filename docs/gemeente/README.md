@@ -187,6 +187,13 @@ de groep waarnaar de stappen verwijzen), daarna ‘Verder per leeftijd’. Lange
 - Misbruik: begrenzing per bezoeker met een HMAC van IP + dag (het IP-adres zelf wordt niet bewaard).
 - Het prikbord zelf staat **uit** tot de beheerder het opent (`prikbord_open`).
 
+## Bezoekentelling (verzoek Martijn, 09-12-2026)
+
+De pagina's op de website (niet het beheer, niet de app) tellen bezoeken met hetzelfde cookieloze `bezoek.js` als de
+atlas, plus welke onderdelen (start, kinderen, woensdag, …) er zijn geopend, niet welke preek. Tabel `gm_bezoek`
+(`migrations-gemeente/0003_bezoek.sql`), 400 dagen bewaard. De cijfers staan in het Denckh-dashboard via
+`GET /api/dashboard/bezoek` (met sleutel). Alles: `docs/bijbelreis-bezoek/README.md` §7.
+
 ## Startpagina: beweegt mee met de week (besluit Martijn, 30-11-2026)
 
 Geen ‘Begin bij deze zondag’ meer (op maandag onduidelijk). `public/bijbelreis/gemeente/weekbeeld.js` rekent uit de

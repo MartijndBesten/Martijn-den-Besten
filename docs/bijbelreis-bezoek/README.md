@@ -15,6 +15,8 @@ aan: de site is voor kinderen en gezinnen.
 | `migrations/0002_bezoek.sql` | De tabel `bezoek` |
 | `src/pages/Beheer.tsx` | Het onderdeel **Bezoek bijbelreis.nl** in het beheer van martijndenbesten.com |
 | `tests/bezoek.test.ts`, `e2e/bijbelreis-bezoek.spec.ts` | De tests |
+| `migrations-gemeente/0003_bezoek.sql` | De tabel `gm_bezoek`: de telling van de pagina's van een gemeente (§7) |
+| `public/bijbelreis/gemeente/app.js` | Meldt het geopende onderdeel (`gemeente:onderdeel`) aan `bezoek.js` |
 
 ## 1. Wat er gemeten wordt
 
@@ -117,3 +119,56 @@ Terugdraaien: de vorige versie van beide Workers terugzetten (`wrangler rollback
 - **De klok van de duur** staat in de browser. Een telefoon die de pagina bevriest zonder iets te melden, telt de tijd tot
   het bevriezen niet altijd mee.
 - Niet op een echte iPhone geprobeerd; alleen Chromium.
+
+## 7. Gemeente (bijbelreis.nl/sionkerk) en het Denckh-dashboard (9 december 2026)
+
+Opdracht van Martijn (09-12-2026): de bezoeken aan de Sionkerk-pagina's ook tellen, en de cijfers zichtbaar maken in het
+Denckh-dashboard (dashboard.denckh.nl).
+
+**Telling.** De pagina van een gemeente (`public/bijbelreis/gemeente/index.html`, `<html data-kerk="sionkerk">`) laadt
+hetzelfde `bezoek.js`, vlak vóór `gemeente/app.js`. Alles uit §1 en §2 geldt ook hier (geen cookie, geen opslag,
+‘niet volgen’ en geautomatiseerde browsers tellen niet). Verschillen:
+
+- `p` is de slug van de kerk (alleen kerken uit `BIJBELREIS_GEMEENTEN`); in plaats van reisstappen gaat `o` mee: welke
+  onderdelen er in het bezoek zijn geopend, als bitmasker over `ONDERDELEN` in `worker/bezoek.ts` (start, kinderen,
+  tieners, volwassenen, verdieping, woensdag, preek, reis, kleurplaat, prikbord, over). Niet welke preek. `s` is het aantal
+  verschillende onderdelen. Nieuwe onderdelen alleen achteraan toevoegen (in beide lijsten), nooit de volgorde wijzigen.
+- De rij komt in `gm_bezoek` in de database van de gemeente (GDB), niet in `bezoek`. Latere meldingen voegen de
+  onderdelen samen (`onderdelen | excluded.onderdelen`).
+- De bezoekershash heeft een eigen invoer (`gemeente|<kerk>|…`): een bezoek aan de atlas en aan de kerkpagina is niet aan
+  elkaar te koppelen. Dezelfde rem in het geheugen geldt voor beide samen.
+- Het beheer (`beheer.html`) en de iOS-app tellen niet: de app-webmap haalt het script ook uit de gemeentepagina
+  (`apps/ios/scripts/maak-webmap.mjs`, vervanging `bezoekmeting-gemeente`), en de controle daar faalt als het blijft staan.
+- Opruimen na 400 dagen: in de dagelijkse opruimronde van de gemeente (`ruimGemeenteOp`), apart van de andere tabellen.
+- Privacytekst: `public/bijbelreis/privacy.html` (verklaring van 9 december 2026) en het blok Privacy op de pagina
+  ‘Over’ van de gemeente (website; de app-tekst blijft ‘geen volgsoftware’, de app telt niet).
+
+**Eindpunt voor het dashboard.** `GET https://bijbelreis.nl/api/dashboard/bezoek?dagen=N` (1–400, standaard 120) met
+`Authorization: Bearer <DASHBOARD_TOKEN>`. Zonder geldige sleutel, of als het secret ontbreekt of korter is dan 24
+tekens: `401`. Geen CORS: alleen een server haalt dit op. Antwoord: alleen optellingen.
+
+```json
+{ "ok": true, "bron": "bijbelreis", "van": "2026-08-12", "tot": "2026-12-09",
+  "dagen": [{ "datum": "2026-12-09", "onderdeel": "sionkerk", "bezoeken": 2, "bezoekers": 1, "gemiddeld": 10, "kort": 0 }],
+  "herkomst": { "sionkerk": [{ "herkomst": "direct", "bezoeken": 2 }] },
+  "apparaten": { "sionkerk": { "telefoon": 2, "tablet": 0, "desktop": 0 } },
+  "onderdelen": { "sionkerk": { "start": 1, "kinderen": 1, "woensdag": 1, "…": 0 } },
+  "onvolledig": [] }
+```
+
+`onderdeel` is `atlas`, `boekje` of de slug van een kerk. `dagen` bevat alleen dagen mét bezoeken. `onvolledig` noemt een
+database die niet gelezen kon worden (`atlas` of `gemeente`); de rest komt dan wel.
+
+Het dashboard (repository `MartijndBesten/marketing-dashboard`, bron `src/sources/bijbelreis.js`) haalt dit dagelijks op
+met dezelfde sleutel onder de naam `BIJBELREIS_STATS_TOKEN`.
+
+**Live zetten.**
+
+1. Migratie: `npx wrangler d1 migrations apply bijbelreis-gemeente --remote -c wrangler.bijbelreis.jsonc` (alleen een nieuwe
+   tabel).
+2. Eén willekeurige sleutel maken en in beide Workers zetten, zonder hem te tonen of te bewaren:
+   `T=$(openssl rand -hex 32); printf %s "$T" | npx wrangler secret put DASHBOARD_TOKEN -c wrangler.bijbelreis.jsonc;
+   printf %s "$T" | npx wrangler secret put BIJBELREIS_STATS_TOKEN --name dd-marketing; unset T`
+3. De Worker `bijbelreis` uitrollen; daarna het dashboard.
+4. Controleren: `curl -i https://bijbelreis.nl/api/dashboard/bezoek` geeft `401`; een bezoek aan bijbelreis.nl/sionkerk in een
+   gewone browser staat na ‘Nu verversen’ in het dashboard.

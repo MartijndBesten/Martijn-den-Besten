@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { handleApi, type Env } from "../worker/index";
-import { bezoekOverzicht, dagVan, leesMelding, meldBezoek, resetBegrenzing, ruimOp } from "../worker/bezoek";
+import { bezoekOverzicht, dagVan, dashboardBezoek, leesMelding, meldBezoek, ONDERDELEN, resetBegrenzing, ruimOp } from "../worker/bezoek";
+import { ruimGemeenteOp } from "../worker/gemeente/api";
 import { maakBijbelreisWorker } from "../worker/bijbelreis-app";
 import { createD1 } from "./d1-shim";
 
@@ -320,5 +321,152 @@ describe("bezoek: de pagina's en de configuratie", () => {
     // De kolommen: precies deze negen, dus geen IP-adres, user-agent, land of niveau.
     const kolommen = [...lees("migrations/0002_bezoek.sql").replace(/--.*$/gm, "").match(/CREATE TABLE IF NOT EXISTS bezoek \(([\s\S]*?)\n\);/)![1].matchAll(/^\s*([a-z_]+) (?:TEXT|INTEGER)/gm)].map((m) => m[1]);
     expect(kolommen).toEqual(["id", "dag", "begin", "duur", "bezoeker", "pagina", "apparaat", "herkomst", "stappen"]);
+  });
+});
+
+describe("bezoek: de pagina's van een gemeente (bijbelreis.nl/sionkerk)", () => {
+  const GEMEENTEN = ["sionkerk"];
+  let gdb: ReturnType<typeof createD1>;
+  const GM = ["migrations-gemeente/0001_gemeente.sql", "migrations-gemeente/0002_verwerking.sql", "migrations-gemeente/0003_bezoek.sql"];
+  const gmMelding = (extra: Record<string, unknown> = {}) => ({ i: id(7), p: "sionkerk", a: "telefoon", h: "", d: 0, s: 0, o: 0, ...extra });
+  const gmRijen = () => gdb.raw.prepare("SELECT * FROM gm_bezoek ORDER BY begin, id").all() as unknown as (Rij & { kerk: string; onderdelen: number })[];
+  const stuur = (body: Record<string, unknown>, o: Opties & { gemeenten?: string[] } = {}) => {
+    const headers = new Headers({ "CF-Connecting-IP": o.ip ?? "203.0.113.7", "Sec-Fetch-Site": "same-origin", Origin: SITE, "User-Agent": UA });
+    return meldBezoek(new Request(SITE + "/api/bezoek", { method: "POST", headers, body: JSON.stringify(body) }), env, ctx, o.now ?? NU, o.gemeenten ?? GEMEENTEN);
+  };
+  const bit = (n: string) => 1 << ONDERDELEN.indexOf(n as (typeof ONDERDELEN)[number]);
+
+  beforeEach(() => {
+    gdb = createD1(GM);
+    env = { DB: db as unknown as D1Database, GDB: gdb as unknown as D1Database, HASH_SECRET: "geheim-voor-de-test" } as typeof env;
+  });
+
+  it("schrijft in de database van de gemeente, niet bij de atlas; latere meldingen voegen onderdelen samen", async () => {
+    expect((await stuur(gmMelding({ h: "www.sionkerk.nl" }))).status).toBe(204);
+    await stuur(gmMelding({ d: 40, s: 2, o: bit("start") | bit("kinderen") }), { now: NU + 40 });
+    await stuur(gmMelding({ d: 20, s: 1, o: bit("woensdag") }), { now: NU + 60 }); // oudere melding die later aankomt
+    expect(rijen()).toEqual([]);
+    const [r, ...rest] = gmRijen();
+    expect(rest).toEqual([]);
+    expect(r).toMatchObject({ id: id(7), kerk: "sionkerk", dag: "2026-11-16", begin: NU, duur: 40, stappen: 2, herkomst: "www.sionkerk.nl", apparaat: "telefoon" });
+    expect(r.onderdelen).toBe(bit("start") | bit("kinderen") | bit("woensdag"));
+    expect(Object.keys(r).sort()).toEqual(["apparaat", "begin", "bezoeker", "dag", "duur", "herkomst", "id", "kerk", "onderdelen", "stappen"]);
+    expect(JSON.stringify(gmRijen())).not.toMatch(/203\.0\.113\.7|iPhone/);
+  });
+
+  it("de bezoekershash van de gemeente is een andere dan die van de atlas (niet aan elkaar te koppelen)", async () => {
+    await stuur(gmMelding());
+    await meld(melding());
+    expect(gmRijen()[0].bezoeker).toMatch(/^[0-9a-f]{32}$/);
+    expect(gmRijen()[0].bezoeker).not.toBe(rijen()[0].bezoeker);
+  });
+
+  it("wijst af: onbekende kerk, kerk zonder onderdelen, te grote onderdelen, onderdelen bij de atlas, en zonder gemeentedatabase", async () => {
+    await stuur(gmMelding({ p: "anderekerk" }));
+    await stuur(gmMelding(), { gemeenten: [] });
+    const { o: _weg, ...zonder } = gmMelding();
+    void _weg;
+    await stuur(zonder);
+    await stuur(gmMelding({ o: 1 << ONDERDELEN.length }));
+    await stuur(gmMelding({ o: -1 }));
+    await stuur(gmMelding({ o: 1.5 }));
+    await stuur(gmMelding({ p: "atlas" }));
+    expect(gmRijen()).toEqual([]);
+    expect(rijen()).toEqual([]);
+    expect(leesMelding(JSON.stringify(gmMelding({ o: 2047 })), "bijbelreis.nl", GEMEENTEN)).toMatchObject({ kerk: "sionkerk", onderdelen: 2047 });
+    env = { DB: db as unknown as D1Database, HASH_SECRET: "x" } as typeof env;
+    expect((await stuur(gmMelding())).status).toBe(204);
+    expect(gmRijen()).toEqual([]);
+  });
+
+  it("de route van bijbelreis.nl kent de gemeenten; opruimen na 400 dagen gebeurt in de dagelijkse opruimronde", async () => {
+    const w = maakBijbelreisWorker({}, []) as unknown as { fetch: (r: Request, e: unknown, c: unknown) => Promise<Response> };
+    const req = new Request(SITE + "/api/bezoek", { method: "POST", headers: { "Sec-Fetch-Site": "same-origin", Origin: SITE, "User-Agent": UA, "CF-Connecting-IP": "203.0.113.7" }, body: JSON.stringify(gmMelding()) });
+    expect((await w.fetch(req, env, ctx)).status).toBe(204);
+    expect(gmRijen()).toHaveLength(1);
+    await stuur(gmMelding({ i: id(8) }), { now: NU - 401 * DAG });
+    await stuur(gmMelding({ i: id(9) }), { now: NU - 399 * DAG });
+    await ruimGemeenteOp({ GDB: gdb as unknown as D1Database }, NU);
+    expect(gmRijen().map((r) => r.id).sort()).toEqual([id(7), id(9)]);
+  });
+
+  describe("cijfers voor het Denckh-dashboard (GET /api/dashboard/bezoek)", () => {
+    const TOKEN = "dashboard-test-token-0123456789abcdef";
+    const vraag = (pad = "", koppen: Record<string, string> = { Authorization: `Bearer ${TOKEN}` }) => new Request(SITE + "/api/dashboard/bezoek" + pad, { headers: koppen });
+    type Uit = { ok: boolean; bron: string; van: string; tot: string; dagen: { datum: string; onderdeel: string; bezoeken: number; bezoekers: number | null; gemiddeld: number; kort: number }[]; herkomst: Record<string, { herkomst: string; bezoeken: number }[]>; apparaten: Record<string, Record<string, number>>; onderdelen: Record<string, Record<string, number>>; onvolledig: string[] };
+
+    it("zonder of met een verkeerde sleutel: 401; zonder ingestelde sleutel is de route dicht", async () => {
+      const e = { ...env, DASHBOARD_TOKEN: TOKEN };
+      expect((await dashboardBezoek(vraag("", {}), e, NU)).status).toBe(401);
+      expect((await dashboardBezoek(vraag("", { Authorization: "Bearer fout-token-0123456789abcdefghijkl" }), e, NU)).status).toBe(401);
+      expect((await dashboardBezoek(vraag("", { Authorization: TOKEN }), e, NU)).status).toBe(401);
+      expect((await dashboardBezoek(vraag(), env, NU)).status).toBe(401);
+      expect((await dashboardBezoek(vraag(), { ...env, DASHBOARD_TOKEN: "kort" }, NU)).status).toBe(401);
+      for (const fout of ["0", "401", "abc", "7.5", "-3", ""]) expect((await dashboardBezoek(vraag(`?dagen=${fout}`), e, NU)).status, fout).toBe(400);
+    });
+
+    it("geeft per dag en onderdeel de optellingen, zonder id's of hashes; onderdelen van de gemeente apart", async () => {
+      await meld(melding({ d: 30, h: "www.google.com" }));
+      await meld(melding({ i: id(2), d: 4 }), { ip: "198.51.100.1" });
+      await meld(melding({ i: id(3), p: "boekje", a: "desktop", d: 100 }), { now: NU - DAG });
+      await stuur(gmMelding({ d: 50, o: bit("start") | bit("kinderen") }));
+      await stuur(gmMelding({ i: id(10), d: 70, o: bit("start") | bit("woensdag"), h: "www.sionkerk.nl" }), { ip: "198.51.100.1" });
+      await meld(melding({ i: id(4) }), { now: NU - 200 * DAG }); // buiten de standaardperiode van 120 dagen
+      const r = await dashboardBezoek(vraag(), { ...env, DASHBOARD_TOKEN: TOKEN }, NU);
+      expect(r.status).toBe(200);
+      expect(r.headers.get("Cache-Control")).toBe("no-store");
+      expect(r.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      const o = (await r.json()) as Uit;
+      expect(o).toMatchObject({ ok: true, bron: "bijbelreis", tot: "2026-11-16", van: "2026-07-20", onvolledig: [] });
+      expect(o.dagen).toEqual([
+        { datum: "2026-11-15", onderdeel: "boekje", bezoeken: 1, bezoekers: 1, gemiddeld: 100, kort: 0 },
+        { datum: "2026-11-16", onderdeel: "atlas", bezoeken: 2, bezoekers: 2, gemiddeld: 17, kort: 1 },
+        { datum: "2026-11-16", onderdeel: "sionkerk", bezoeken: 2, bezoekers: 2, gemiddeld: 60, kort: 0 },
+      ]);
+      expect(o.onderdelen.sionkerk).toMatchObject({ start: 2, kinderen: 1, woensdag: 1, tieners: 0 });
+      expect(Object.keys(o.onderdelen.sionkerk)).toEqual([...ONDERDELEN]);
+      expect(o.herkomst.atlas).toEqual([{ herkomst: "direct", bezoeken: 1 }, { herkomst: "www.google.com", bezoeken: 1 }]);
+      expect(o.herkomst.sionkerk).toEqual([{ herkomst: "direct", bezoeken: 1 }, { herkomst: "www.sionkerk.nl", bezoeken: 1 }]);
+      expect(o.apparaten.boekje).toEqual({ telefoon: 0, tablet: 0, desktop: 1 });
+      const tekst = JSON.stringify(o);
+      for (const r of [...rijen(), ...gmRijen()]) { expect(tekst).not.toContain(r.id); expect(tekst).not.toContain(r.bezoeker); }
+      // Kortere periode.
+      const kort = (await (await dashboardBezoek(vraag("?dagen=1"), { ...env, DASHBOARD_TOKEN: TOKEN }, NU)).json()) as Uit;
+      expect(kort.dagen.map((d) => d.onderdeel)).toEqual(["atlas", "sionkerk"]);
+    });
+
+    it("zonder gemeentetabel of -database blijven de cijfers van de atlas komen, met een melding", async () => {
+      await meld(melding());
+      const zonderTabel = createD1(["migrations-gemeente/0001_gemeente.sql"]);
+      const o = (await (await dashboardBezoek(vraag(), { DB: db as unknown as D1Database, GDB: zonderTabel as unknown as D1Database, DASHBOARD_TOKEN: TOKEN }, NU)).json()) as Uit;
+      expect(o.onvolledig).toEqual(["gemeente"]);
+      expect(o.dagen).toHaveLength(1);
+      const z = (await (await dashboardBezoek(vraag(), { DB: db as unknown as D1Database, DASHBOARD_TOKEN: TOKEN }, NU)).json()) as Uit;
+      expect(z.onvolledig).toEqual(["gemeente"]);
+    });
+
+    it("de route op bijbelreis.nl: GET met sleutel, andere methoden 405", async () => {
+      const w = maakBijbelreisWorker({}, []) as unknown as { fetch: (r: Request, e: unknown, c: unknown) => Promise<Response> };
+      const e = { ...env, DASHBOARD_TOKEN: TOKEN };
+      expect((await w.fetch(vraag(), e, ctx)).status).toBe(200);
+      expect((await w.fetch(vraag("", {}), e, ctx)).status).toBe(401);
+      expect((await w.fetch(new Request(SITE + "/api/dashboard/bezoek", { method: "POST" }), e, ctx)).status).toBe(405);
+    });
+  });
+
+  it("de pagina laadt bezoek.js vlak vóór app.js, het beheer niet; app.js meldt alleen het onderdeel; lijsten en tabel kloppen", () => {
+    const lees = (p: string) => readFileSync(p, "utf8");
+    const scripts = [...lees("public/bijbelreis/gemeente/index.html").matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+    expect(scripts[scripts.indexOf("/bijbelreis/gemeente/app.js") - 1]).toBe("/bijbelreis/bezoek.js");
+    expect(lees("public/bijbelreis/gemeente/beheer.html")).not.toContain("bezoek.js");
+    expect(lees("public/bijbelreis/gemeente/app.js")).toContain('new CustomEvent("gemeente:onderdeel", { detail: p0 || "start" })');
+    const js = lees("public/bijbelreis/bezoek.js");
+    expect(js).toContain(`var ONDERDELEN = ${JSON.stringify([...ONDERDELEN]).replace(/,/g, ", ")};`);
+    const kolommen = [...lees("migrations-gemeente/0003_bezoek.sql").replace(/--.*$/gm, "").match(/CREATE TABLE IF NOT EXISTS gm_bezoek \(([\s\S]*?)\n\);/)![1].matchAll(/^\s*([a-z_]+) (?:TEXT|INTEGER)/gm)].map((m) => m[1]);
+    expect(kolommen).toEqual(["id", "kerk", "dag", "begin", "duur", "bezoeker", "apparaat", "herkomst", "stappen", "onderdelen"]);
+    // De privacytekst op de website noemt de telling; die in de app niet (de app telt niet).
+    const app = lees("public/bijbelreis/gemeente/app.js");
+    expect(app).toContain("welke onderdelen (zoals Kinderen of Woensdag) worden geopend");
+    expect(lees("public/bijbelreis/privacy.html")).toContain("bijbelreis.nl/sionkerk");
   });
 });

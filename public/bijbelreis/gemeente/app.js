@@ -1545,6 +1545,7 @@
     ])]));
     else w.appendChild(blok("Privacy", [lijst([
       "Je hebt geen account nodig en we gebruiken geen cookies voor bezoekers, geen advertenties en geen volgsoftware.",
+      "De website telt zelf, zonder te weten wie je bent, hoeveel bezoeken er zijn, hoe lang ze duren en welke onderdelen (zoals Kinderen of Woensdag) worden geopend. Je IP-adres wordt niet bewaard. Staat ‘niet volgen’ aan in je browser, dan word je niet geteld. De app telt niets.",
       "Aantekeningen, keuzes en ‘gedaan’-vinkjes blijven alleen op je eigen apparaat.",
       "Kleurplaten insturen: alleen een foto van de tekening, zonder namen of personen. De foto wordt opnieuw opgeslagen zonder locatie- en toestelgegevens, eerst bekeken door de beheerder, en pas na goedkeuring getoond. Afgewezen foto's worden meteen gewist; niet beoordeelde inzendingen na 30 dagen; goedgekeurde na een jaar.",
       "Verwijderen kan altijd met het nummer en de code die je na het insturen krijgt (Prikbord → Mijn inzendingen). Of mail de beheerder via de kerk.",
@@ -1585,6 +1586,9 @@
       if (GROEPEN[p0]) document.body.classList.add("groep-" + p0);
       if (inhoud) main.appendChild(inhoud);
       tekenNav(r);
+      // Voor de bezoekmeting op de website (bijbelreis/bezoek.js): alleen wélk onderdeel, niet welke preek. In de app
+      // luistert niemand.
+      try { document.dispatchEvent(new CustomEvent("gemeente:onderdeel", { detail: p0 || "start" })); } catch (e) { /* oude browser */ }
       if (!eerste) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
       eerste = false;
     };

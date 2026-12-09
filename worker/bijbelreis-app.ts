@@ -1,7 +1,7 @@
 // De Bijbelreis-worker zelf, los van de ingebedde bestanden (worker/bijbelreis.ts geeft die mee). Zo is hij te testen
 // zonder eerst te bouwen (tests/bijbelreis-boekje.test.ts).
 import { bijbelreisPagina, BIJBELREIS_TALEN, BIJBELREIS_GEMEENTEN } from "../shared/bijbelreis";
-import { meldBezoek, type BezoekEnv } from "./bezoek";
+import { dashboardBezoek, meldBezoek, type BezoekEnv } from "./bezoek";
 import { meldAanvraag, type AanvraagEnv, type Diensten } from "./aanvraag";
 import { behandelGemeente, ruimGemeenteOp } from "./gemeente/api";
 import { verwerkWachtrij } from "./gemeente/verwerking";
@@ -136,7 +136,12 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
       // Bezoekmeting (worker/bezoek.ts). Antwoordt altijd 204 zonder inhoud.
       if (url.pathname === "/api/bezoek") {
         if (request.method !== "POST") return new Response("Methode niet toegestaan", { status: 405, headers: { Allow: "POST" } });
-        return meldBezoek(request, env ?? {}, ctx, Math.floor(Date.now() / 1000));
+        return meldBezoek(request, env ?? {}, ctx, Math.floor(Date.now() / 1000), GEMEENTEN);
+      }
+      // Optellingen van de bezoekmeting voor het Denckh-dashboard (alleen lezen, met eigen sleutel; geen CORS).
+      if (url.pathname === "/api/dashboard/bezoek") {
+        if (request.method !== "GET") return new Response("Methode niet toegestaan", { status: 405, headers: { Allow: "GET" } });
+        return dashboardBezoek(request, env ?? {}, Math.floor(Date.now() / 1000));
       }
       // Aanvragen van bezoekers (worker/aanvraag.ts): ‘Mis je iets? Vraag het aan.’ Antwoordt met JSON.
       if (url.pathname === "/api/aanvraag") return meldAanvraag(request, env ?? {}, ctx, Math.floor(Date.now() / 1000), diensten);
