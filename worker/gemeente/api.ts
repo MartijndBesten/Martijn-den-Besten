@@ -1079,6 +1079,9 @@ export async function ruimGemeenteOp(env: GmEnv, nu: number): Promise<void> {
     db.prepare("DELETE FROM gm_kleurplaat WHERE soort = 'ai' AND aangemaakt < ?1").bind(nu - 120 * 86400),
     db.prepare("DELETE FROM gm_kleurplaat WHERE soort = 'prent' AND status = 'kandidaat' AND aangemaakt < ?1").bind(nu - 45 * 86400),
   ]);
+  // Bezoekmeting (migrations-gemeente/0003_bezoek.sql): na 400 dagen weg. Apart, zodat een ontbrekende tabel de rest niet raakt.
+  const grens = new Date((nu - 400 * 86400) * 1000).toISOString().slice(0, 10);
+  await db.prepare("DELETE FROM gm_bezoek WHERE dag < ?1").bind(grens).run().catch((e) => console.error("gm_bezoek opruimen", e));
 }
 
 export { STANDAARD };

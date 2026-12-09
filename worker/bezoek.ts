@@ -5,7 +5,11 @@
 
 export interface BezoekEnv {
   DB?: D1Database;
+  /** De database van de gemeenteomgeving: daar staat de telling van bijbelreis.nl/<kerk> (tabel gm_bezoek). */
+  GDB?: D1Database;
   HASH_SECRET?: string;
+  /** Alleen-lezen sleutel voor het Denckh-dashboard (GET /api/dashboard/bezoek). Zonder sleutel is die route dicht. */
+  DASHBOARD_TOKEN?: string;
 }
 
 const MAX_BYTES = 300;
@@ -19,7 +23,14 @@ const ID = /^[0-9a-f]{32}$/;
 const HOST = /^(?=.{1,80}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
 const PAGINAS = ["atlas", "boekje"];
 const APPARATEN = ["telefoon", "tablet", "desktop"];
-const VELDEN = ["i", "p", "a", "h", "d", "s"];
+const VELDEN = ["i", "p", "a", "h", "d", "s", "o"];
+/**
+ * De onderdelen van de gemeenteomgeving, in vaste volgorde: plaats i is bit i van `onderdelen` in gm_bezoek. Alleen
+ * toevoegen aan het eind, nooit de volgorde wijzigen (anders betekenen bewaarde rijen iets anders). Zelfde lijst in
+ * public/bijbelreis/bezoek.js.
+ */
+export const ONDERDELEN = ["start", "kinderen", "tieners", "volwassenen", "verdieping", "woensdag", "preek", "reis", "kleurplaat", "prikbord", "over"] as const;
+const ALLE_ONDERDELEN = (1 << ONDERDELEN.length) - 1;
 // Geen mensen: zoekmachines, linkvoorbeelden van berichtenapps, bewaking, scripts.
 const GEEN_MENS = /bot|crawl|spider|slurp|preview|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|scrapy|httpclient|go-http|okhttp|java\/|facebookexternalhit|whatsapp|telegram|embedly|phantom|puppeteer|playwright/i;
 
@@ -73,10 +84,14 @@ export function resetBegrenzing(): void {
 
 // ---------- melding van de browser ----------
 
-export type Melding = { id: string; pagina: string; apparaat: string; herkomst: string; duur: number; stappen: number };
+/** `kerk` is gezet bij een pagina van de gemeenteomgeving (dan is `pagina` die kerk); anders null. */
+export type Melding = { id: string; pagina: string; apparaat: string; herkomst: string; duur: number; stappen: number; kerk: string | null; onderdelen: number };
 
-/** Leest en controleert een melding. Geeft null bij alles wat niet precies klopt. */
-export function leesMelding(tekst: string, eigenHost: string): Melding | null {
+/**
+ * Leest en controleert een melding. Geeft null bij alles wat niet precies klopt. `gemeenten`: de kerken waarvan de pagina's
+ * mogen melden (BIJBELREIS_GEMEENTEN); hun melding heeft ook `o`, de geopende onderdelen.
+ */
+export function leesMelding(tekst: string, eigenHost: string, gemeenten: readonly string[] = []): Melding | null {
   if (encoder.encode(tekst).length > MAX_BYTES) return null;
   let m: unknown;
   try { m = JSON.parse(tekst); } catch { return null; }
@@ -85,7 +100,11 @@ export function leesMelding(tekst: string, eigenHost: string): Melding | null {
   if (Object.keys(o).some((k) => !VELDEN.includes(k))) return null;
   const heel = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0;
   if (typeof o.i !== "string" || !ID.test(o.i)) return null;
-  if (typeof o.p !== "string" || !PAGINAS.includes(o.p)) return null;
+  if (typeof o.p !== "string") return null;
+  const kerk = gemeenten.includes(o.p) && !PAGINAS.includes(o.p) ? o.p : null;
+  if (!kerk && !PAGINAS.includes(o.p)) return null;
+  // Onderdelen horen alleen bij een gemeentepagina; de atlas en het boekje sturen ze niet.
+  if (kerk ? !heel(o.o) || o.o > ALLE_ONDERDELEN : "o" in o) return null;
   if (typeof o.a !== "string" || !APPARATEN.includes(o.a)) return null;
   if (!heel(o.d) || !heel(o.s)) return null;
   if (typeof o.h !== "string") return null;
@@ -93,7 +112,7 @@ export function leesMelding(tekst: string, eigenHost: string): Melding | null {
   if (h !== "" && !HOST.test(h)) return null;
   const eigen = eigenHost.toLowerCase().replace(/:\d+$/, "");
   const herkomst = h === "" || h === eigen || h === "www." + eigen || "www." + h === eigen ? "direct" : h;
-  return { id: o.i, pagina: o.p, apparaat: o.a, herkomst, duur: Math.min(o.d, MAX_DUUR), stappen: Math.min(o.s, MAX_STAPPEN) };
+  return { id: o.i, pagina: o.p, apparaat: o.a, herkomst, duur: Math.min(o.d, MAX_DUUR), stappen: Math.min(o.s, MAX_STAPPEN), kerk, onderdelen: kerk ? (o.o as number) : 0 };
 }
 
 /**
@@ -134,29 +153,39 @@ const LEEG = () => new Response(null, { status: 204, headers: { "Cache-Control":
  * POST /api/bezoek. Antwoordt altijd 204 zonder inhoud, ook als de melding wordt afgewezen: wie de route aftast, leert
  * niets. Alleen een goedgekeurde melding leidt tot één schrijfactie.
  */
-export async function meldBezoek(request: Request, env: BezoekEnv, ctx: Pick<ExecutionContext, "waitUntil">, now: number): Promise<Response> {
+export async function meldBezoek(request: Request, env: BezoekEnv, ctx: Pick<ExecutionContext, "waitUntil">, now: number, gemeenten: readonly string[] = []): Promise<Response> {
   try {
-    if (request.method !== "POST" || !env.DB || !vanEigenSite(request)) return LEEG();
+    if (request.method !== "POST" || !(env.DB || env.GDB) || !vanEigenSite(request)) return LEEG();
     const ua = request.headers.get("User-Agent") ?? "";
     if (!ua || GEEN_MENS.test(ua)) return LEEG();
     if (Number(request.headers.get("Content-Length") ?? "0") > MAX_BYTES) return LEEG();
     const tekst = await leesBegrensd(request);
-    const melding = tekst === null ? null : leesMelding(tekst, new URL(request.url).host);
-    if (!melding) return LEEG();
+    const melding = tekst === null ? null : leesMelding(tekst, new URL(request.url).host, gemeenten);
+    if (!melding || !(melding.kerk ? env.GDB : env.DB)) return LEEG();
     const ip = request.headers.get("CF-Connecting-IP") ?? "onbekend";
     if (!(await magMelden(ip, now))) return LEEG();
 
     const dag = dagVan(now);
     // Per dag wisselend en niet terug te rekenen; zonder geheime sleutel blijft het veld leeg (geen schatting van unieke
     // bezoekers) in plaats van een voorspelbare hash.
-    const bezoeker = env.HASH_SECRET ? await hmac(env.HASH_SECRET, `bezoek|${ip}|${ua}|${dag}`) : "";
-    await env.DB.prepare(
+    // De gemeenteomgeving krijgt een eigen hash: een bezoek aan de atlas en aan de kerkpagina is niet aan elkaar te koppelen.
+    const bezoeker = !env.HASH_SECRET ? "" : await hmac(env.HASH_SECRET, melding.kerk ? `gemeente|${melding.kerk}|${ip}|${ua}|${dag}` : `bezoek|${ip}|${ua}|${dag}`);
+    if (melding.kerk) {
+      await env.GDB!.prepare(
+        "INSERT INTO gm_bezoek (id, kerk, dag, begin, duur, bezoeker, apparaat, herkomst, stappen, onderdelen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) " +
+          "ON CONFLICT(id) DO UPDATE SET duur = MAX(duur, excluded.duur), stappen = MAX(stappen, excluded.stappen), onderdelen = onderdelen | excluded.onderdelen",
+      )
+        .bind(melding.id, melding.kerk, dag, now, melding.duur, bezoeker, melding.apparaat, melding.herkomst, melding.stappen, melding.onderdelen)
+        .run();
+      return LEEG();
+    }
+    await env.DB!.prepare(
       "INSERT INTO bezoek (id, dag, begin, duur, bezoeker, pagina, apparaat, herkomst, stappen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) " +
         "ON CONFLICT(id) DO UPDATE SET duur = MAX(duur, excluded.duur), stappen = MAX(stappen, excluded.stappen)",
     )
       .bind(melding.id, dag, now, melding.duur, bezoeker, melding.pagina, melding.apparaat, melding.herkomst, melding.stappen)
       .run();
-    if (Math.random() < 0.02) ctx.waitUntil(ruimOp(env.DB, now));
+    if (Math.random() < 0.02) ctx.waitUntil(ruimOp(env.DB!, now));
   } catch (err) {
     console.error("Bezoekmeting", err);
   }
@@ -239,4 +268,93 @@ export async function bezoekOverzicht(db: D1Database, dagen: number, now: number
     totalen: { d7: await periode(db, dagPlus(vandaag, -6), vandaag, results), d30: await periode(db, dagPlus(vandaag, -29), vandaag, results) },
     herkomst: herkomst.results,
   };
+}
+
+// ---------- cijfers voor het Denckh-dashboard ----------
+// GET /api/dashboard/bezoek?dagen=N (1–400, standaard 120), alleen met `Authorization: Bearer <DASHBOARD_TOKEN>`. Het
+// dashboard (dashboard.denckh.nl, repository marketing-dashboard) haalt dit eens per dag op. Alleen optellingen per dag
+// en onderdeel (atlas, boekje en elke gemeente): geen losse bezoeken, geen hashes, geen id's.
+
+export type DashboardDag = { datum: string; onderdeel: string; bezoeken: number; bezoekers: number | null; gemiddeld: number; kort: number };
+type Apparaten = { telefoon: number; tablet: number; desktop: number };
+export type DashboardCijfers = {
+  bron: "bijbelreis";
+  van: string;
+  tot: string;
+  /** Alleen dagen mét bezoeken, per onderdeel. */
+  dagen: DashboardDag[];
+  /** Per dag en onderdeel: bezoeken per verwijzende site (hostnaam of 'direct'). */
+  bronnen: { datum: string; onderdeel: string; herkomst: string; bezoeken: number }[];
+  apparaten: Record<string, Apparaten>;
+  /** Per gemeente: in hoeveel bezoeken elk onderdeel (start, kinderen, …) is geopend, over de hele periode. */
+  onderdelen: Record<string, Record<string, number>>;
+  /** Bronnen die niet gelezen konden worden (bv. de tabel van de gemeente bestaat nog niet). */
+  onvolledig: string[];
+};
+
+function zelfdeTekst(a: string, b: string): boolean {
+  const ab = encoder.encode(a), bb = encoder.encode(b);
+  if (ab.length !== bb.length) return false;
+  let verschil = 0;
+  for (let i = 0; i < ab.length; i++) verschil |= ab[i] ^ bb[i];
+  return verschil === 0;
+}
+
+const JSON_KOP = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+const antwoord = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_KOP });
+
+type DagRij = { dag: string; onderdeel: string; bezoeken: number; bezoekers: number; zonder: number; gemiddeld: number | null; kort: number };
+type ApparaatRij = Apparaten & { onderdeel: string };
+
+/** De cijfers van één tabel: `bezoek` (onderdeel = pagina) of `gm_bezoek` (onderdeel = kerk). */
+async function tabelCijfers(db: D1Database, tabel: "bezoek" | "gm_bezoek", van: string, tot: string, uit: DashboardCijfers): Promise<void> {
+  const kol = tabel === "bezoek" ? "pagina" : "kerk";
+  const per = await db
+    .prepare(
+      `SELECT dag, ${kol} AS onderdeel, COUNT(*) AS bezoeken, COUNT(DISTINCT NULLIF(bezoeker, '')) AS bezoekers, SUM(bezoeker = '') AS zonder, AVG(duur) AS gemiddeld, SUM(duur < 10) AS kort ` +
+        `FROM ${tabel} WHERE dag >= ?1 AND dag <= ?2 GROUP BY dag, ${kol} ORDER BY dag, ${kol}`,
+    )
+    .bind(van, tot)
+    .all<DagRij>();
+  for (const r of per.results) uit.dagen.push({ datum: r.dag, onderdeel: r.onderdeel, bezoeken: r.bezoeken, bezoekers: r.zonder === r.bezoeken ? null : r.bezoekers, gemiddeld: Math.round(r.gemiddeld ?? 0), kort: r.kort });
+  const bronnen = await db
+    .prepare(`SELECT dag AS datum, ${kol} AS onderdeel, herkomst, COUNT(*) AS bezoeken FROM ${tabel} WHERE dag >= ?1 AND dag <= ?2 GROUP BY dag, ${kol}, herkomst`)
+    .bind(van, tot)
+    .all<{ datum: string; onderdeel: string; herkomst: string; bezoeken: number }>();
+  uit.bronnen.push(...bronnen.results);
+  const app = await db
+    .prepare(`SELECT ${kol} AS onderdeel, SUM(apparaat = 'telefoon') AS telefoon, SUM(apparaat = 'tablet') AS tablet, SUM(apparaat = 'desktop') AS desktop FROM ${tabel} WHERE dag >= ?1 AND dag <= ?2 GROUP BY ${kol}`)
+    .bind(van, tot)
+    .all<ApparaatRij>();
+  for (const r of app.results) uit.apparaten[r.onderdeel] = { telefoon: r.telefoon, tablet: r.tablet, desktop: r.desktop };
+  if (tabel === "gm_bezoek") {
+    const sommen = ONDERDELEN.map((n, i) => `SUM((onderdelen >> ${i}) & 1) AS "${n}"`).join(", ");
+    const o = await db.prepare(`SELECT kerk, ${sommen} FROM gm_bezoek WHERE dag >= ?1 AND dag <= ?2 GROUP BY kerk`).bind(van, tot).all<Record<string, string | number>>();
+    for (const r of o.results) uit.onderdelen[String(r.kerk)] = Object.fromEntries(ONDERDELEN.map((n) => [n, Number(r[n] ?? 0)]));
+  }
+}
+
+/** GET /api/dashboard/bezoek. 401 zonder geldige sleutel (ook als er geen sleutel is ingesteld), 400 bij een ongeldige periode. */
+export async function dashboardBezoek(request: Request, env: BezoekEnv, now: number): Promise<Response> {
+  const sleutel = env.DASHBOARD_TOKEN ?? "";
+  const kop = request.headers.get("Authorization") ?? "";
+  if (sleutel.length < 24 || !kop.startsWith("Bearer ") || !zelfdeTekst(kop.slice(7), sleutel)) return antwoord({ ok: false, melding: "Geen toegang." }, 401);
+  const ruw = new URL(request.url).searchParams.get("dagen");
+  const n = ruw === null ? 120 : /^\d{1,3}$/.test(ruw) ? Number(ruw) : NaN;
+  if (!(n >= 1 && n <= BEWAAR_DAGEN)) return antwoord({ ok: false, melding: `dagen moet een heel getal van 1 tot en met ${BEWAAR_DAGEN} zijn.` }, 400);
+  const tot = dagVan(now), van = dagPlus(tot, -(n - 1));
+  const uit: DashboardCijfers = { bron: "bijbelreis", van, tot, dagen: [], bronnen: [], apparaten: {}, onderdelen: {}, onvolledig: [] };
+  for (const [db, tabel, naam] of [[env.DB, "bezoek", "atlas"], [env.GDB, "gm_bezoek", "gemeente"]] as const) {
+    if (!db) { uit.onvolledig.push(naam); continue; }
+    try {
+      await tabelCijfers(db, tabel, van, tot, uit);
+    } catch (e) {
+      console.error("Dashboardcijfers", tabel, e);
+      uit.onvolledig.push(naam);
+    }
+  }
+  const volgorde = (a: { datum: string; onderdeel: string }, b: { datum: string; onderdeel: string }) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : a.onderdeel < b.onderdeel ? -1 : a.onderdeel > b.onderdeel ? 1 : 0);
+  uit.dagen.sort(volgorde);
+  uit.bronnen.sort((a, b) => volgorde(a, b) || b.bezoeken - a.bezoeken || (a.herkomst < b.herkomst ? -1 : 1));
+  return antwoord({ ok: true, ...uit });
 }
