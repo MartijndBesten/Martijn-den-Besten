@@ -450,6 +450,20 @@
     }
     kp.firstChild.appendChild(twee);
     f.appendChild(kp);
+
+    // Vaste preekschrijfkaarten (om te printen; niet in de app)
+    if (!APP) {
+      var kv = el("div", { klas: "tegel-beeld kaarten-tegel", "aria-hidden": "true" }, ["4-8-jaar-1-luisterkampioen", "9-13-jaar-1-preeknotities", "4-8-jaar-3-ik-doe-mee"].map(function (b, n) {
+        return el("img", { src: KAARTEN_PAD + b + ".webp", alt: "", width: "480", height: "679", decoding: "async", style: "--d:" + [-6, 0, 6][n] + "deg" });
+      }));
+      f.appendChild(el("section", { klas: "sectie", style: "padding-top:0" }, [el("div", { klas: "wrap" }, [
+        el("a", { klas: "tegel tegel-breed", href: link("preekschrijfkaarten"), "data-nav": "preekschrijfkaarten" }, [kv, el("div", { klas: "tegel-tekst" }, [
+          el("span", { klas: "boventitel", tekst: "Om te printen" }),
+          el("h3", { tekst: "Preekschrijfkaarten voor elke zondag" }),
+          el("p", { tekst: "Zes kaarten om mee te luisteren in de kerk: drie voor 4–8 jaar en drie voor 9–13 jaar." }),
+        ])]),
+      ])]));
+    }
     return f;
   }
 
@@ -866,6 +880,8 @@
     w.appendChild(blok("Kleurplaat", [el("p", { tekst: "Kies een kleurplaat bij het verhaal, of maak er zelf een. Daarna kun je hem printen." }), el("a", { klas: "knop", href: link("kleurplaat?preek=" + p.slug), "data-nav": "kleurplaat?preek=" + p.slug, tekst: "Naar de kleurplaat" })]));
     var dl = downloads(p, ["jong", "oud"], niv);
     if (dl) w.appendChild(dl);
+    var vk = vasteKaarten("jong");
+    if (vk) w.appendChild(vk);
     var rij = el("div", { klas: "blok-rij" });
     if (d.thuis) rij.appendChild(blok("Thuis samen doen", [herkomst("verwerking", "Opdracht"), el("p", { tekst: d.thuis })]));
     if (d.gebed) rij.appendChild(blok("Samen bidden", [herkomst("verwerking", "Gebed"), el("p", { tekst: d.gebed, style: "font-size:1.15rem" })]));
@@ -957,6 +973,8 @@
     // Een download voor 8–11 die tot 12 jaar of ouder loopt (zoals de preekschrijfkaart 9–13 jaar), staat ook bij Tieners.
     var dlt = downloads(p, ["tieners"], null, function (b) { var m = /(\d+)\s*[–-]\s*(\d+)/.exec(b.leeftijd || ""); return b.voor === "oud" && !!m && +m[2] >= 12; });
     if (dlt) w.appendChild(dlt);
+    var vkt = vasteKaarten("oud");
+    if (vkt) w.appendChild(vkt);
     w.appendChild(verantwoording(p));
     f.appendChild(w);
     return f;
@@ -1187,6 +1205,59 @@
     [["jaar", "Kerkelijk jaar"], ["tijdlijn", "Bijbelse tijdlijn"]].forEach(function (x) { keuze.appendChild(el("button", { type: "button", "data-s": x[0], tekst: x[1], onclick: function () { teken(x[0]); } })); });
     w.appendChild(keuze); w.appendChild(vak);
     teken(stand);
+    f.appendChild(w);
+    return f;
+  }
+
+  // ---------- vaste preekschrijfkaarten (voor elke zondag) ----------
+  /** Zes universele preekschrijfkaarten (versie 1.1) als vaste PDF's in /bijbelreis/gemeente/preekschrijfkaarten/.
+   *  Niet in de app: daar kan niet geprint worden (zelfde keuze als bij de downloads per preek). */
+  var KAARTEN_PAD = "/bijbelreis/gemeente/preekschrijfkaarten/";
+  var KAARTEN = {
+    jong: { naam: "4–8 jaar", sub: "Speels luisteren, tekenen en ontdekken.",
+      kaarten: [["4-8-jaar-1-luisterkampioen", "Luisterkampioen", "Luisterwoorden, preekbingo en een geheime missie.", 233],
+        ["4-8-jaar-2-bijbeldetective", "Bijbeldetective", "Speuren in de Bijbellezing en ontdekken wie God is.", 169],
+        ["4-8-jaar-3-ik-doe-mee", "Ik doe mee!", "Liedjes, meedoen in de dienst en een preekstrip.", 208]] },
+    oud: { naam: "9–13 jaar", sub: "Serieus verwerken: noteren, onderzoeken en doordenken.",
+      kaarten: [["9-13-jaar-1-preeknotities", "Preeknotities.", "Luister. Begrijp. Onthoud.", 83],
+        ["9-13-jaar-2-onderzoek", "Onderzoek.", "Lees. Vergelijk. Ontdek.", 84],
+        ["9-13-jaar-3-denk-verder", "Denk verder.", "Overdenk. Pas toe. Bid.", 85]] },
+  };
+  function kaartLink(bestand, titel, onder) {
+    return el("a", { klas: "download", href: KAARTEN_PAD + bestand + ".pdf", target: "_blank", rel: "noopener" }, [
+      el("span", { klas: "download-pict", "aria-hidden": "true", tekst: "PDF" }),
+      el("span", {}, [el("b", { tekst: titel }), el("small", { tekst: onder })]),
+    ]);
+  }
+  /** Kort blok op de kinder- of tienerpagina: de drie kaarten van die leeftijd en een link naar alle kaarten. */
+  function vasteKaarten(groep) {
+    if (APP) return null;
+    var G = KAARTEN[groep];
+    return blok("Preekschrijfkaarten", [
+      el("p", { tekst: "Vaste kaarten voor elke zondag, " + G.naam + ". Print er een en neem hem mee naar de kerk." }),
+      el("ul", { klas: "downloads" }, G.kaarten.map(function (k) { return el("li", {}, [kaartLink(k[0], k[1], G.naam + " · PDF, " + k[3] + " kB")]); })),
+      el("p", { klas: "klein" }, [nav("preekschrijfkaarten", "Alle preekschrijfkaarten bekijken →")]),
+    ], "downloads-blok");
+  }
+  function preekschrijfkaarten() {
+    titel("Preekschrijfkaarten");
+    var f = document.createDocumentFragment();
+    f.appendChild(el("section", { klas: "paginakop" }, [el("div", { klas: "wrap" }, [el("p", { klas: "kruimel" }, [nav("", staat.start.kerk.naam), " · Preekschrijfkaarten"]), el("h1", { tekst: "Preekschrijfkaarten" }), el("p", { tekst: "Zes vaste kaarten om tijdens de preek mee te luisteren, te schrijven en te tekenen. Ze passen bij elke zondag, ochtend of middag. Print dubbelzijdig op A4 (lange zijde)." })])]));
+    var w = el("div", { klas: "wrap inhoud" });
+    if (APP) {
+      w.appendChild(blok("", [el("p", { tekst: "De preekschrijfkaarten zijn om te printen. Open bijbelreis.nl/" + KERK + "/preekschrijfkaarten op een computer of laptop." })]));
+    } else {
+      ["jong", "oud"].forEach(function (g) {
+        var G = KAARTEN[g];
+        var raster = el("ul", { klas: "kaartraster" }, G.kaarten.map(function (k) {
+          return el("li", {}, [el("a", { klas: "kaartvoorbeeld", href: KAARTEN_PAD + k[0] + ".pdf", target: "_blank", rel: "noopener" }, [
+            el("img", { src: KAARTEN_PAD + k[0] + ".webp", alt: "Voorkant van de kaart " + k[1], width: "480", height: "679", loading: "lazy", decoding: "async" }),
+            el("span", {}, [el("b", { tekst: k[1] }), el("small", { tekst: k[2] }), el("em", { tekst: "PDF, 2 pagina's, " + k[3] + " kB" })]),
+          ])]);
+        }));
+        w.appendChild(blok(G.naam, [el("p", { tekst: G.sub }), raster], "downloads-blok"));
+      });
+    }
     f.appendChild(w);
     return f;
   }
@@ -1601,6 +1672,7 @@
       if (p0 === "kleurplaat") return klaar(kleurplaat());
       if (p0 === "prikbord") return klaar(prikbord());
       if (p0 === "over") return klaar(over());
+      if (p0 === "preekschrijfkaarten") return klaar(preekschrijfkaarten());
       if (p0 === "woensdag") return woensdag(delen[1]).then(klaar, fout);
       if (p0 === "preek" && delen[1]) return preek(delen[1]).then(function (p) { klaar(preekPagina(p)); }, fout);
       if (GROEPEN[p0]) {
