@@ -46,6 +46,8 @@ describe("beeldmerk: één centrale bron", () => {
       for (const d of delen) expect(html, `${pad}: ${d}`).toMatch(new RegExp(`<!-- merk:${d} --><svg [\\s\\S]+?</svg><!-- /merk:${d} -->`));
       // De nieuwe iconen, met een versie in het adres (browsers bewaren een favicon lang).
       expect(html, pad).toContain('href="/bijbelreis/favicon.svg?v=h3"');
+      // Op het beginscherm van een iPhone het beeldmerk, geen letter.
+      expect(html, pad).toContain('<link rel="apple-touch-icon" href="/bijbelreis/apple-touch-icon.png?v=h3" />');
     }
     // De reiziger op de kaart en het welkomstscherm vragen hun tekening aan de bundel.
     const app = lees("public/bijbelreis/app.js");
