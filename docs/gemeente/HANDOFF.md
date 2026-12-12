@@ -17,6 +17,16 @@ Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technisch
 - **Repository:** de actieve bron blijft `MartijndBesten/Martijn-den-Besten`. `MartijndBesten/Bijbelreis` is private maar leeg. Migratie en verplaatsing van Actions-secrets/omgevingen zijn niet uitgevoerd; dit is niet nodig voor de huidige livegang en wordt niet tussentijds gedaan om productie stabiel te houden.
 - **Besluit productrichting:** eerst gebruiken wat er staat; geen nieuwe functies of extra tegoed. Alleen concrete problemen uit het gebruik oplossen. Volgende normale verwerking: zondag 6 december.
 
+## 12 december 2026: vaste preekschrijfkaarten
+
+- Nieuwe pagina `/sionkerk/preekschrijfkaarten` met de zes universele preekschrijfkaarten (versie 1.1; bron: repository
+  `Bijbelkaartspel`, map `sionkerk-preekschrijfkaarten`). Bestanden: `public/bijbelreis/gemeente/preekschrijfkaarten/`
+  (zes PDF's van twee pagina's en zes WebP-voorbeelden, samen ca. 1 MB).
+- Ingangen: brede tegel op de start, blok ‘Preekschrijfkaarten’ op Kinderen (4–8) en Tieners (9–13). Niet in de app
+  (printen kan daar niet; zelfde keuze als de downloads per preek).
+- Een nieuwe kaartversie: PDF's en voorbeelden in die map vervangen en de kB-getallen in `KAARTEN` (app.js) bijwerken.
+- De gecombineerde printbestanden staan bewust niet op de site (Worker-grootte: ingebed ca. 7,1 MB gzip van 10 MB).
+
 ## Live-adressen
 
 - Website: https://bijbelreis.nl/
