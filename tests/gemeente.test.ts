@@ -173,6 +173,24 @@ describe("gemeente: inhoud", () => {
     expect(geldigeVerwijzing("Openbaring 21")).toBe(true);
     expect(geldigeVerwijzing("Petrus 3")).toBe(false);
   });
+
+  it("lichtbeeld en gezinsmoment: geldige fasen blijven, ongeldige vallen weg", () => {
+    const n = normaliseerInhoud({
+      lichtbeeld: { titel: "Licht", intro: "i", stappen: [
+        { fase: "donker", kop: "Donker", tekst: "t", jong: "j", ref: "Jesaja 63:15" },
+        { fase: "onzin", kop: "X", tekst: "weg" },
+        { fase: "wederkomst", kop: "Kom", tekst: "t", ref: "Openbaring 22:20" },
+      ], slot: "s" },
+      gezinsmoment: { titel: "Licht door een kier", duur: "5–10 minuten", stappen: ["a", "b"], vraag_jong: "?", doen: "d", gebed: "g" },
+    });
+    const lb = (n.inhoud as any).lichtbeeld;
+    expect(lb.stappen.map((s: any) => s.fase)).toEqual(["donker", "wederkomst"]);
+    expect(lb.slot).toBe("s");
+    expect((n.inhoud as any).gezinsmoment.stappen).toEqual(["a", "b"]);
+    const leeg = normaliseerInhoud({ lichtbeeld: { stappen: [{ fase: "donker", kop: "a", tekst: "b" }] }, gezinsmoment: { titel: "" } });
+    expect((leeg.inhoud as any).lichtbeeld).toBeUndefined();
+    expect((leeg.inhoud as any).gezinsmoment).toBeUndefined();
+  });
 });
 
 describe("gemeente: prikbord", () => {

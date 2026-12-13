@@ -337,3 +337,35 @@ describe("platen laden: nooit een halve plaat (platen.js)", () => {
     expect(p.vragen).toHaveLength(1);
   });
 });
+
+// Lichtbeeld Derde Advent 2026: een wereld met een scheur waardoor Gods licht valt, in stappen.
+describe("lichtbeeld (lichtbeeld.js)", () => {
+  const w = laad("activiteiten.js", "lichtbeeld.js") as any;
+  const fasen = ["donker", "gebed", "opening", "komst", "kruis", "wederkomst"];
+  const lb = { titel: "Licht door de scheur", intro: "i", slot: "Slot", stappen: fasen.map((f, i) => ({ fase: f, kop: "Kop " + (i + 1), tekst: "Tekst " + f, jong: "Jong " + f, ref: "Jesaja 64:1" })) };
+  it("tekent een geldige SVG zonder tekst en stapt vooruit en terug", () => {
+    const s = w.GM.lichtbeeld(lb, { adventsweek: 3 });
+    w.document.body.append(s);
+    const svg = s.querySelector("svg");
+    expect(svg).toBeTruthy();
+    expect(svg.getElementsByTagName("text").length).toBe(0);
+    expect(s.textContent).toMatch(/Stap 1 van 6/);
+    expect(s.textContent).toMatch(/Kop 1/);
+    const knoppen = [...s.querySelectorAll("button")] as any[];
+    const volgende = knoppen.find((b) => /Volgende/.test(b.textContent));
+    for (let i = 0; i < 5; i++) volgende.click();
+    expect(s.textContent).toMatch(/Stap 6 van 6/);
+    expect(s.textContent).toMatch(/Slot/);
+    const vorige = knoppen.find((b) => /Vorige/.test(b.textContent));
+    vorige.click();
+    expect(s.textContent).toMatch(/Stap 5 van 6/);
+    const stip = s.querySelector('[aria-current="step"]');
+    expect(stip).toBeTruthy();
+    s.remove();
+  });
+  it("toont bij jonge kinderen de eenvoudige tekst en markeert drie adventskaarsen", () => {
+    const s = w.GM.lichtbeeld(lb, { jong: true, adventsweek: 3 });
+    expect(s.textContent).toMatch(/Jong donker/);
+    expect(s.querySelectorAll(".lb-vlam").length).toBe(3);
+  });
+});

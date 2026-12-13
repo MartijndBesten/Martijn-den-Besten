@@ -590,12 +590,16 @@
     lead.appendChild(blok("Kerntekst", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(i.kerntekst) || el("p", { tekst: "—" })]));
     lead.appendChild(blok("Waar het over ging", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { tekst: i.kort || "" }), i.uitspraken && i.uitspraken.filter(function (u) { return u.herkomst === "predikant"; }).length ? el("div", {}, [herkomst("predikant", "Uit de preek")].concat(i.uitspraken.filter(function (u) { return u.herkomst === "predikant"; }).slice(0, 2).map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))) : null]));
     w.appendChild(lead);
+    var lbp = lichtBlok(p, false, "P");
+    if (lbp) w.appendChild(lbp);
     var ing = el("div", { klas: "ingangen" });
     Object.keys(GROEPEN).forEach(function (g) {
       var G = GROEPEN[g], b = el("span", { klas: "ingang-beeld", "aria-hidden": "true" }); b.innerHTML = GM.teken.motief(G.beeld, "kleur");
       ing.appendChild(el("a", { klas: "ingang", href: link(g + "/" + p.slug), "data-nav": g + "/" + p.slug, "data-groep": g }, [b, el("span", {}, [el("h3", { tekst: G.naam }), el("p", { tekst: G.tekst })])]));
     });
     w.appendChild(ing);
+    var gzp = gezinsBlok(p, true);
+    if (gzp) w.appendChild(gzp);
     w.appendChild(verantwoording(p));
     f.appendChild(w);
     return f;
@@ -859,6 +863,32 @@
     ], "downloads-blok");
   }
 
+  // De beeldreis ‘licht door de scheur’ (lichtbeeld.js) en het gezinsmoment voor thuis: alleen als de uitwerking ze heeft.
+  function lichtBlok(p, jong, id) {
+    var lb = p.inhoud && p.inhoud.lichtbeeld;
+    if (!lb || !GM.lichtbeeld) return null;
+    var per = periodeNu(p.datum);
+    return GM.lichtbeeld(lb, { jong: jong, adventsweek: per.sleutel === "advent" ? adventWeek(p.datum) : 0, el: el, id: id || "" });
+  }
+  function gezinsBlok(p, jongEerst) {
+    var g = p.inhoud && p.inhoud.gezinsmoment;
+    if (!g || !g.titel) return null;
+    var vragen = [g.vraag_jong ? el("div", { klas: "gm-vraag" }, [el("span", { klas: "gm-voor", tekst: "Voor jonge kinderen" }), el("p", { tekst: g.vraag_jong })]) : null,
+      g.vraag_oud ? el("div", { klas: "gm-vraag" }, [el("span", { klas: "gm-voor", tekst: "Voor oudere kinderen en ouders" }), el("p", { tekst: g.vraag_oud })]) : null];
+    if (!jongEerst) vragen.reverse();
+    return el("section", { klas: "blok gezinsmoment", "aria-labelledby": "gmTitel" }, [
+      herkomst("verwerking", "Voor het hele gezin"),
+      el("h2", { id: "gmTitel", tekst: "Gezinsmoment: " + g.titel }),
+      g.duur ? el("p", { klas: "klein gm-duur", tekst: "Ongeveer " + g.duur + "." }) : null,
+      g.intro ? el("p", { tekst: g.intro }) : null,
+      g.lezing && g.lezing.ref ? el("div", { klas: "gm-lezing" }, [el("strong", { tekst: "Bijbellezing: " }), g.lezing.tekst ? bijbeltekst(g.lezing) : g.lezing.ref]) : null,
+      g.stappen && g.stappen.length ? lijst(g.stappen, "ol") : null,
+      el("div", { klas: "gm-vragen" }, vragen),
+      g.doen ? el("div", { klas: "gm-doen" }, [el("h3", { tekst: "Samen doen" }), el("p", { tekst: g.doen })]) : null,
+      g.gebed ? el("div", { klas: "gm-gebed" }, [el("h3", { tekst: "Samen bidden" }), el("p", { tekst: g.gebed })]) : null,
+    ]);
+  }
+
   function kinderen(p) {
     var i = p.inhoud, k = (i.groepen && i.groepen.kinderen) || {};
     var niv = staat.niveau === "jong" ? "jong" : "oud";
@@ -874,6 +904,8 @@
     var verhaal = prentenboek(d.verhaal || [], { titel: d.titel, beelden: p.beelden });
     w.appendChild(el("section", { klas: "boek-sectie" }, [el("div", { klas: "boek-kop" }, [herkomst("verwerking", "Het verhaal, verteld voor kinderen")]), verhaal]));
     if (d.kern) w.appendChild(blok("Wat leren we?", [el("p", { klas: "kern", tekst: d.kern })]));
+    var lbk = lichtBlok(p, niv === "jong", "K");
+    if (lbk) w.appendChild(lbk);
     if (d.onthoudtekst) w.appendChild(blok("Om te onthouden", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(d.onthoudtekst)], "onthoud"));
     var acts = activiteitenBlok(d.activiteiten, { niveau: niv, titel: "Spelletjes en opdrachten" });
     if (acts) w.appendChild(acts);
@@ -886,6 +918,8 @@
     if (d.thuis) rij.appendChild(blok("Thuis samen doen", [herkomst("verwerking", "Opdracht"), el("p", { tekst: d.thuis })]));
     if (d.gebed) rij.appendChild(blok("Samen bidden", [herkomst("verwerking", "Gebed"), el("p", { tekst: d.gebed, style: "font-size:1.15rem" })]));
     w.appendChild(rij);
+    var gzk = gezinsBlok(p, niv === "jong");
+    if (gzk) w.appendChild(gzk);
     w.appendChild(verantwoording(p));
     f.appendChild(w);
     return f;
@@ -945,6 +979,8 @@
         el("div", { klas: "bel bel-rechts", tekst: t.dilemma.vraag }),
       ]), dk, gedachten, herkomst("verwerking", "Dilemma")]));
     }
+    var lbt = lichtBlok(p, false, "T");
+    if (lbt) w.appendChild(lbt);
     // 4. Lastige vragen als kaarten om door te vegen.
     if (t.vragen && t.vragen.length) {
       var rail = el("div", { klas: "vraagkaarten", tabindex: "0", "aria-label": "Lastige vragen, veeg opzij voor de volgende" });
@@ -995,6 +1031,8 @@
     var woorden = (i.samenvatting && i.samenvatting.kort || "").split(/\s+/).length;
     w.appendChild(blok("De preek in het kort", [herkomst("samenvatting", "Samenvatting van de preek"), el("p", { klas: "leestijd", tekst: (function (m) { return "Leestijd ongeveer " + m + (m === 1 ? " minuut" : " minuten"); })(Math.max(1, Math.round(woorden / 200))) }), voorleesKnop(function () { return alinea; }), el("div", { style: "height:10px" }), sam]));
     if (i.kerntekst) w.appendChild(blok("Kerntekst", [herkomst("bijbel", "Bijbeltekst"), bijbeltekst(i.kerntekst)]));
+    var lbv = lichtBlok(p, false, "V");
+    if (lbv) w.appendChild(lbv);
     var uit = (i.uitspraken || []).filter(function (u) { return u.herkomst === "predikant"; });
     if (uit.length) w.appendChild(blok("Om te onthouden", [herkomst("predikant", "Uit de preek")].concat(uit.map(function (u) { return el("p", { klas: "uitspraak", tekst: "‘" + u.tekst + "’" }); }))));
     // Korte route: samenvatting, kerntekst en uitspraken staan open. De rest klapt uit wanneer je verder wilt lezen,
@@ -1019,6 +1057,8 @@
     var dlv = downloads(p, ["volwassenen"]);
     if (dlv) w.appendChild(dlv);
     if (v.gebed) w.appendChild(blok("Gebed", [herkomst("verwerking", "Gebed"), el("p", { tekst: v.gebed, style: "font-size:1.1rem" })]));
+    var gzv = gezinsBlok(p, false);
+    if (gzv) w.appendChild(gzv);
     if (v.opname) w.appendChild(blok("De preek terugluisteren", [el("a", { klas: "knop knop-zacht", href: v.opname, rel: "noopener", target: "_blank", tekst: "Open de opname" })]));
     // Aantekeningen: alleen lokaal
     var ta = el("textarea", { id: "notitie", "aria-describedby": "notitieUitleg" }); ta.value = lees("notitie:" + p.slug) || "";
