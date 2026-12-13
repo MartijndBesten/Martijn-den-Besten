@@ -57,7 +57,7 @@
       WhatsApp-status). Geen autoplay; de film laadt pas als iemand op afspelen tikt. */
   var FILM = { src: MAP + "scheur-de-hemel-open.mp4", poster: MAP + "film-poster.webp", naam: "Scheur-de-hemel-open.mp4", kb: 1504 };
   function filmBlok(el, id) {
-    var uitleg = el("p", { klas: "lb-film-tekst", id: "lbFilmUitleg" + id, tekst: "Dezelfde reis in 42 seconden: van een donkere hemel tot het licht dat doorbreekt. Om samen te bekijken of te delen, bijvoorbeeld als status op WhatsApp." });
+    var uitleg = el("p", { klas: "lb-film-tekst", id: "lbFilmUitleg" + id, tekst: "Dezelfde reis, van een donkere hemel tot het licht dat doorbreekt. Om samen te bekijken of te delen, bijvoorbeeld als status op WhatsApp." });
     var video = el("video", { klas: "lb-film-video", controls: true, playsinline: true, preload: "none", poster: FILM.poster, width: 720, height: 1280, "aria-describedby": "lbFilmUitleg" + id });
     video.setAttribute("aria-label", "Korte film: Scheur de hemel open!");
     video.appendChild(el("source", { src: FILM.src, type: "video/mp4" }));
