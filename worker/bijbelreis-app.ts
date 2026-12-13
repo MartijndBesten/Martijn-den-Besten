@@ -7,6 +7,7 @@ import { behandelGemeente, ruimGemeenteOp } from "./gemeente/api";
 import { verwerkWachtrij } from "./gemeente/verwerking";
 import { zoekAlleOpnamen } from "./gemeente/opnamen";
 import { haalKerk, type GmEnv } from "./gemeente/basis";
+import { leesBereik } from "./bereik";
 
 export type Bestanden = Record<string, [type: string, etag: string, base64: string]>;
 export type Kopregels = { pattern: string; headers: Record<string, string> }[];
@@ -48,6 +49,21 @@ export function maakBijbelreisWorker(FILES: Bestanden, HEADER_RULES: Kopregels, 
     const [type, etag] = FILES[file];
     const headers = headersFor(urlPath, { "Content-Type": type, ETag: `"${etag}"`, "Cache-Control": "public, max-age=0, must-revalidate" });
     if (request.headers.get("If-None-Match") === `"${etag}"`) return new Response(null, { status: 304, headers });
+    // Deelverzoeken, nodig om video op een iPhone af te spelen (zie bereik.ts; zelfde aanpak als worker/embedded.ts).
+    if (!file.endsWith(".html")) {
+      headers.set("Accept-Ranges", "bytes");
+      const alles = body(file);
+      const bereik = leesBereik(request.headers.get("Range"), alles.length);
+      if (bereik === "ongeldig") {
+        headers.set("Content-Range", `bytes */${alles.length}`);
+        return new Response(null, { status: 416, headers });
+      }
+      if (bereik) {
+        headers.set("Content-Range", `bytes ${bereik.van}-${bereik.tot}/${alles.length}`);
+        headers.set("Content-Length", String(bereik.tot - bereik.van + 1));
+        return new Response(request.method === "HEAD" ? null : alles.subarray(bereik.van, bereik.tot + 1), { status: 206, headers });
+      }
+    }
     return new Response(request.method === "HEAD" ? null : body(file), { headers });
   }
 

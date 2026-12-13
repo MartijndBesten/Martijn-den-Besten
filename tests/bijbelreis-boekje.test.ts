@@ -12,6 +12,7 @@ const FILES: Bestanden = {
   "/bijbelreis.html": ["text/html; charset=utf-8", "a1", btoa("<!doctype html><title>atlas</title>")],
   "/bijbelreis/boekje.html": ["text/html; charset=utf-8", "b2", btoa("<!doctype html><title>boekje</title>")],
   "/bijbelreis/boekje.js": ["text/javascript; charset=utf-8", "c3", btoa("// boekje")],
+  "/bijbelreis/film.mp4": ["video/mp4", "d4", btoa("0123456789")],
 };
 const REGELS = [{ pattern: "/*", headers: { "X-Frame-Options": "DENY", "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'" } }, { pattern: "/bijbelreis/*", headers: { "Cache-Control": "public, max-age=3600" } }];
 
@@ -189,5 +190,28 @@ describe("boekje.html laadt dezelfde inhoud als de atlas", () => {
     const atlas = lijst("bijbelreis.html").filter((s) => !alleenAtlas.test(s));
     const boekje = lijst(join("bijbelreis", "boekje.html")).filter((s) => !/^boekje/.test(s));
     expect(boekje).toEqual(atlas);
+  });
+});
+
+// Video op een iPhone (lichtbeeld-film van de gemeente): Safari vraagt stukken op en verwacht 206.
+describe("deelverzoeken op de worker van bijbelreis.nl", () => {
+  const w = maakBijbelreisWorker(FILES, REGELS) as unknown as { fetch: (r: Request) => Promise<Response> };
+  const vraag = (range?: string) => w.fetch(new Request("https://bijbelreis.nl/bijbelreis/film.mp4", range ? { headers: { Range: range } } : {}));
+  it("geeft een stuk met 206 en de juiste koppen", async () => {
+    const r = await vraag("bytes=0-1");
+    expect(r.status).toBe(206);
+    expect(r.headers.get("Content-Range")).toBe("bytes 0-1/10");
+    expect(r.headers.get("Content-Length")).toBe("2");
+    expect(r.headers.get("Accept-Ranges")).toBe("bytes");
+    expect(await r.text()).toBe("01");
+    const eind = await vraag("bytes=-3");
+    expect(eind.status).toBe(206);
+    expect(await eind.text()).toBe("789");
+  });
+  it("geeft zonder Range het hele bestand en buiten het bestand 416", async () => {
+    const r = await vraag();
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe("0123456789");
+    expect((await vraag("bytes=20-30")).status).toBe(416);
   });
 });
