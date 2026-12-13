@@ -801,6 +801,18 @@ details.uitklap .antwoord > .herkomst { margin-bottom: 6px; }
 .lb-knoppen .knop { min-height: 48px; }
 .lb-knoppen .knop:disabled { opacity: 0.45; cursor: default; }
 .lb-slot { margin: 16px 0 0; padding: 16px 18px; border-left: 4px solid var(--goud); background: var(--goud-zacht); border-radius: var(--r-klein); font-family: var(--schrift); font-size: 1.3rem; line-height: 1.35; color: var(--inkt); }
+.lb-film { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 18px 22px; align-items: center; margin: 20px 0 0; padding: 16px; border-radius: var(--r); background: var(--goud-zacht); }
+.lb-film-video { width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: var(--r-klein); background: #0b0a1c; display: block; }
+.lb-film-kop { font-family: var(--schrift); font-weight: 400; font-size: 1.45rem; line-height: 1.2; margin: 0 0 6px; color: var(--inkt); }
+.lb-film-tekst { margin: 0 0 12px; color: var(--inkt-2); line-height: 1.55; max-width: 46ch; }
+.lb-film-knoppen { display: flex; gap: 10px; flex-wrap: wrap; }
+.lb-film-knoppen .knop { min-height: 48px; display: inline-flex; align-items: center; text-decoration: none; }
+@media (max-width: 520px) {
+  .lb-film { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .lb-film-video { max-width: 240px; }
+  .lb-film-knoppen { justify-content: center; }
+}
+@media print { .lb-film { display: none; } }
 @media (max-width: 900px) {
   .lb-raam-kader { grid-template-columns: 1fr; }
   .lb-paneel { padding: 18px 16px; min-height: 0; }

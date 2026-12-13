@@ -5,7 +5,8 @@
    wolken, een grillige scheur en lichtstralen die het land raken. Ze liggen op elkaar en vloeien in elkaar over; wat
    eerder verscheen, blijft. Vaste regels: geen afbeelding van God, de Heere Jezus of engelen; geen tekst in het beeld;
    rustige overgangen zonder knipperen, en geen beweging bij ‘minder beweging’. De adventskaarsen staan op de voorgrond.
-   Gebruik: GM.lichtbeeld(inhoud.lichtbeeld, { jong, adventsweek, el }) → <section>. */
+   Gebruik: GM.lichtbeeld(inhoud.lichtbeeld, { jong, adventsweek, el, film }) → <section>. film: de korte film
+   tonen (alleen op de website; in de app kan niet gedownload of gedeeld worden). */
 (function () {
   "use strict";
   var GM = (window.GM = window.GM || {});
@@ -50,6 +51,41 @@
   /** Zet het beeld op niveau 0–5 (cumulatief: wat eerder verscheen, blijft). */
   function zetNiveau(beeld, niveau) {
     [].forEach.call(beeld.querySelectorAll(".lb-plaat"), function (img, k) { img.classList.toggle("aan", k <= niveau); });
+  }
+
+  /** De korte film (42 s, staand) uit dezelfde tekenaar: bekijken, downloaden en op een telefoon delen (bijv. als
+      WhatsApp-status). Geen autoplay; de film laadt pas als iemand op afspelen tikt. */
+  var FILM = { src: MAP + "scheur-de-hemel-open.mp4", poster: MAP + "film-poster.webp", naam: "Scheur-de-hemel-open.mp4", kb: 1504 };
+  function filmBlok(el, id) {
+    var uitleg = el("p", { klas: "lb-film-tekst", id: "lbFilmUitleg" + id, tekst: "Dezelfde reis in 42 seconden: van een donkere hemel tot het licht dat doorbreekt. Om samen te bekijken of te delen, bijvoorbeeld als status op WhatsApp." });
+    var video = el("video", { klas: "lb-film-video", controls: true, playsinline: true, preload: "none", poster: FILM.poster, width: 720, height: 1280, "aria-describedby": "lbFilmUitleg" + id });
+    video.setAttribute("aria-label", "Korte film: Scheur de hemel open!");
+    video.appendChild(el("source", { src: FILM.src, type: "video/mp4" }));
+    var knoppen = el("div", { klas: "lb-film-knoppen" });
+    // Delen met het deelmenu van de telefoon (WhatsApp, Bewaar video …), alleen waar de browser bestanden kan delen.
+    var kanDelen = false;
+    try { kanDelen = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([""], FILM.naam, { type: "video/mp4" })] })); } catch (e) { kanDelen = false; }
+    if (kanDelen) {
+      var bestand = null;
+      var deel = el("button", { type: "button", klas: "knop knop-klein lb-film-deel", tekst: "Delen of bewaren" });
+      var deelNu = function () {
+        return navigator.share({ files: [bestand], title: "Scheur de hemel open!" }).catch(function (e) {
+          // Sommige telefoons staan delen alleen direct na een tik toe; het bestand is nu binnen, dus nog één tik.
+          if (e && e.name === "NotAllowedError") deel.textContent = "Tik nogmaals om te delen";
+        });
+      };
+      deel.addEventListener("click", function () {
+        if (bestand) { deel.textContent = "Delen of bewaren"; deelNu(); return; }
+        deel.disabled = true; deel.textContent = "Even laden…";
+        fetch(FILM.src).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }).then(function (b) {
+          bestand = new File([b], FILM.naam, { type: "video/mp4" });
+          deel.disabled = false; deel.textContent = "Delen of bewaren"; deelNu();
+        }).catch(function () { deel.disabled = false; deel.textContent = "Delen lukte niet, probeer opnieuw"; });
+      });
+      knoppen.appendChild(deel);
+    }
+    knoppen.appendChild(el("a", { klas: "knop knop-zacht knop-klein lb-film-download", href: FILM.src, download: FILM.naam, tekst: "Download (" + (FILM.kb / 1024).toFixed(1).replace(".", ",") + " MB)" }));
+    return el("div", { klas: "lb-film" }, [video, el("div", { klas: "lb-film-info" }, [el("h3", { klas: "lb-film-kop", tekst: "Ook als korte film" }), uitleg, knoppen])]);
   }
 
   var LABEL = {
@@ -109,6 +145,7 @@
       stippen,
       el("div", { klas: "lb-knoppen" }, [vorige, volgende]),
       slot,
+      opt.film ? filmBlok(el, opt.id || "") : null,
     ]);
     ga(0);
     return sec;

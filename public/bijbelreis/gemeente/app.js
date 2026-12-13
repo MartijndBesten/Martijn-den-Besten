@@ -868,7 +868,7 @@
     var lb = p.inhoud && p.inhoud.lichtbeeld;
     if (!lb || !GM.lichtbeeld) return null;
     var per = periodeNu(p.datum);
-    return GM.lichtbeeld(lb, { jong: jong, adventsweek: per.sleutel === "advent" ? adventWeek(p.datum) : 0, el: el, id: id || "" });
+    return GM.lichtbeeld(lb, { jong: jong, adventsweek: per.sleutel === "advent" ? adventWeek(p.datum) : 0, el: el, id: id || "", film: !APP });
   }
   function gezinsBlok(p, jongEerst) {
     var g = p.inhoud && p.inhoud.gezinsmoment;

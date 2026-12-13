@@ -368,6 +368,19 @@ describe("lichtbeeld (lichtbeeld.js)", () => {
     expect(stip).toBeTruthy();
     s.remove();
   });
+  it("biedt de korte film (alleen op verzoek, niet in de app) aan zonder autoplay, met download", () => {
+    expect(w.GM.lichtbeeld(lb, { adventsweek: 3 }).querySelector(".lb-film")).toBeNull();
+    const s = w.GM.lichtbeeld(lb, { adventsweek: 3, film: true });
+    const v = s.querySelector(".lb-film video");
+    expect(v).toBeTruthy();
+    expect(v.hasAttribute("autoplay")).toBe(false);
+    expect(v.getAttribute("preload")).toBe("none");
+    expect(v.hasAttribute("playsinline")).toBe(true);
+    expect(v.querySelector("source").getAttribute("src")).toBe("/bijbelreis/gemeente/lichtbeeld/scheur-de-hemel-open.mp4");
+    const dl = s.querySelector(".lb-film-download");
+    expect(dl.getAttribute("download")).toMatch(/\.mp4$/);
+    expect(dl.textContent).toMatch(/Download \(1,5 MB\)/);
+  });
   it("toont bij jonge kinderen de eenvoudige tekst en markeert drie adventskaarsen", () => {
     const s = w.GM.lichtbeeld(lb, { jong: true, adventsweek: 3 });
     expect(s.textContent).toMatch(/Jong donker/);
