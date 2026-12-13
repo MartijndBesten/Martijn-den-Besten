@@ -18,6 +18,9 @@ export const BIJBELBOEKEN = [
 const BOEK_RE = new RegExp(`^(${BIJBELBOEKEN.map((b) => b.replace(/ /g, "\\s")).sort((a, b) => b.length - a.length).join("|")})\\s+\\d+(?::\\d+(?:[–-]\\d+)?(?:,\\s*\\d+(?:[–-]\\d+)?)*)?(?:\\s*[–-]\\s*\\d+(?::\\d+)?)?$`);
 export const geldigeVerwijzing = (ref: string) => BOEK_RE.test(ref.trim());
 
+/** Stappen van de beeldreis ‘licht door de scheur’ (lichtbeeld.js), in de volgorde waarin het licht doorbreekt. */
+export const LICHT_FASEN = ["donker", "gebed", "opening", "komst", "kruis", "wederkomst"] as const;
+
 export type Activiteit =
   | { type: "woordzoeker"; titel: string; woorden: string[]; grootte?: number }
   | { type: "memory"; titel: string; paren: [string, string][]; plaatjes?: boolean }
@@ -307,6 +310,23 @@ export function normaliseerInhoud(invoer: unknown): { inhoud: Record<string, unk
         return { titel: s(b.titel, 120), voor, leeftijd: s(b.leeftijd, 20), naam: s(b.naam, 120).replace(/[^\p{L}\p{N} ._()-]/gu, "") || "download", mime, grootte: Number.isInteger(b.grootte) ? (b.grootte as number) : 0, bijlage_id: id };
       });
       return bijlagen.length ? { bijlagen } : {};
+    })(),
+    // Beeldreis ‘licht door de scheur’ (Derde Advent, 13-12-2026): een getekende wereld waarin het licht per stap verder
+    // doorbreekt (lichtbeeld.js). ‘fase’ kiest wat er bij die stap in beeld komt; ‘jong’ is de tekst voor 4–7 jaar.
+    ...(() => {
+      const l = obj(o.lichtbeeld);
+      const stappen = arr(l.stappen, 8, (x) => {
+        const y = obj(x);
+        const fase = LICHT_FASEN.includes(String(y.fase) as (typeof LICHT_FASEN)[number]) ? String(y.fase) : "";
+        return fase && s(y.kop, 80) ? { fase, kop: s(y.kop, 80), tekst: s(y.tekst, 500), jong: s(y.jong, 300), ref: s(y.ref, 80) } : null;
+      });
+      return stappen.length >= 2 ? { lichtbeeld: { titel: s(l.titel, 120), intro: s(l.intro, 400), stappen, slot: s(l.slot, 500) } } : {};
+    })(),
+    // Gezinsmoment voor thuis (5–10 minuten), direct na de zondag zichtbaar (los van het woensdagmoment).
+    ...(() => {
+      const g = obj(o.gezinsmoment);
+      const x = { titel: s(g.titel, 120), duur: s(g.duur, 40), intro: s(g.intro, 500), lezing: tekstRef(g.lezing), stappen: tekstLijst(g.stappen, 8, 400), vraag_jong: s(g.vraag_jong, 300), vraag_oud: s(g.vraag_oud, 400), doen: s(g.doen, 600), gebed: s(g.gebed, 700) };
+      return x.titel && (x.stappen.length || x.doen) ? { gezinsmoment: x } : {};
     })(),
     // Controlelijst van de redactie (vaste punten in het beheer): per punt afgevinkt, bij welke versie en wanneer.
     controle: (() => {

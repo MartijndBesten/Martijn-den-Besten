@@ -776,3 +776,54 @@ details.uitklap .antwoord > .herkomst { margin-bottom: 6px; }
   .tegel-breed .tegel-beeld { flex: none; aspect-ratio: 16 / 9; min-height: 0; }
   .kaartraster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
+
+/* ---------- Beeldreis ‘licht door de scheur’ (lichtbeeld.js, Derde Advent 13-12-2026) ---------- */
+.blok.lichtbeeld { padding: 24px; background: linear-gradient(180deg, var(--kaart), var(--papier)); }
+.lichtbeeld h2 { margin-bottom: 4px; }
+.lb-intro { color: var(--inkt-2); max-width: 62ch; }
+.lb-raam-kader { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 0; border-radius: var(--r); overflow: hidden; background: #171230; box-shadow: var(--schaduw); margin: 14px 0 12px; }
+.lb-beeld { position: relative; aspect-ratio: 5 / 3; align-self: center; touch-action: pan-y; }
+.lb-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lb-svg .lb-wolk, .lb-svg .lb-bundel, .lb-svg .lb-grondlicht, .lb-svg .lb-achterlicht, .lb-svg .lb-dageraad, .lb-svg .lb-sterren, .lb-svg [data-vanaf], .lb-svg .lb-raam { transition: transform 1.4s var(--ease), opacity 1.4s var(--ease); }
+.lb-svg .lb-weg { transition: fill 1.4s var(--ease); }
+.lb-paneel { color: #fbf7ee; padding: 22px 22px 20px; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(160deg, #241a42, #171230); }
+.lb-nummer { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: #e9c46a; font-weight: 650; }
+.lb-kop { font-family: var(--schrift); font-weight: 400; font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.9rem); line-height: 1.15; margin: 6px 0 10px; color: #fff; }
+.lb-tekst { margin: 0 0 10px; line-height: 1.6; color: rgba(251, 247, 238, 0.92); }
+.lb-jong .lb-tekst { font-size: 1.2rem; }
+.lb-ref { margin: 0; font-size: 0.92rem; color: #f4e6c0; }
+.lb-stippen { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0 12px; }
+.lb-stip { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--lijn-sterk); background: var(--kaart); color: var(--inkt-2); font: inherit; font-weight: 650; cursor: pointer; transition: background 0.3s, color 0.3s, border-color 0.3s; }
+.lb-stip.gezien { background: var(--goud-zacht); border-color: var(--goud); color: var(--goud-diep); }
+.lb-stip[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lb-stip:focus-visible { outline: 3px solid var(--goud); outline-offset: 2px; }
+.lb-knoppen { display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+.lb-knoppen .knop { min-height: 48px; }
+.lb-knoppen .knop:disabled { opacity: 0.45; cursor: default; }
+.lb-slot { margin: 16px 0 0; padding: 16px 18px; border-left: 4px solid var(--goud); background: var(--goud-zacht); border-radius: var(--r-klein); font-family: var(--schrift); font-size: 1.3rem; line-height: 1.35; color: var(--inkt); }
+@media (max-width: 900px) {
+  .lb-raam-kader { grid-template-columns: 1fr; }
+  .lb-paneel { padding: 18px 16px; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .blok.lichtbeeld { padding: 18px 14px; }
+  .lb-stip { width: 42px; height: 42px; }
+  .lb-knoppen .knop { flex: 1 1 40%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-svg .lb-wolk, .lb-svg .lb-bundel, .lb-svg .lb-grondlicht, .lb-svg .lb-achterlicht, .lb-svg .lb-dageraad, .lb-svg .lb-sterren, .lb-svg [data-vanaf], .lb-svg .lb-raam, .lb-svg .lb-weg { transition: none; }
+}
+
+/* ---------- Gezinsmoment voor thuis ---------- */
+.blok.gezinsmoment { border-top: 4px solid var(--goud); }
+.gezinsmoment ol { font-size: 1.05rem; }
+.gm-duur { margin-top: -6px; }
+.gm-lezing { margin: 6px 0 14px; }
+.gm-vragen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.gm-vraag { background: var(--accent-zacht); border-radius: var(--r-klein); padding: 14px 16px; }
+.gm-vraag p { margin: 4px 0 0; }
+.gm-voor { font-size: 0.8rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-tekst); }
+.gm-doen h3, .gm-gebed h3 { font-size: 1.2rem; margin: 14px 0 6px; }
+.gm-gebed p { font-size: 1.1rem; font-style: italic; }
+@media (max-width: 640px) { .gm-vragen { grid-template-columns: 1fr; } }
+@media print { .blok.lichtbeeld { display: none; } }
