@@ -30,9 +30,8 @@ Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technisch
   (binnen het gratis dagtegoed). Snelle versies (WebP 768/1024/432) gemaakt en gecontroleerd.
 - **Downloads:** preekschrijfkaart 4–8 en 9–13 (#363, #364). De QR-codes op de kaarten wijzen naar
   `https://bijbelreis.nl/sionkerk` (gedecodeerd en gecontroleerd).
-- **Open:** de HSV-tekst van Jesaja 64:1 is niet geverifieerd (bible.com weigert automatische opvraag); de kerntekst
-  toont daarom ‘Lees: Jesaja 64:1’ en de site citeert alleen verzen uit `hsv.ts`. Vul de tekst aan in het beheer als hij
-  uit een betrouwbare HSV-bron is overgenomen.
+- **Kerntekst:** Jesaja 64:1 (HSV), tekst aangeleverd door Martijn (schermafbeelding HSV, 13-12-2026); ook als
+  lezing in het gezinsmoment. Jesaja 64:1–3 staan nu in `hsv.ts`.
 - **Uitrol:** via de workflow ‘Uitrol bijbelreis.nl’ (herstelpunt en D1-bladwijzer in de workflowsamenvatting).
 
 ## 12 december 2026: vaste preekschrijfkaarten
