@@ -239,6 +239,24 @@ Alles is optioneel en alleen zichtbaar als de gepubliceerde uitwerking het bevat
 - Tests: `tests/gemeente.test.ts` (headerafbeelding en downloads: afgeschermd in concept, publicatie vraagt snelle
   versies, daarna openbaar; nep-PDF, te groot, zonder sessie geweigerd), `tests/gemeente-voorkant.test.ts` (terugblik).
 
+## Lichtbeeld en gezinsmoment (Derde Advent, 13-12-2026)
+
+Beide optioneel; zonder deze velden verandert er niets.
+
+- **Lichtbeeld** (`inhoud.lichtbeeld`: `titel`, `intro`, `stappen[]` met `fase`, `kop`, `tekst`, `jong?`, `ref?`, en
+  `slot`): een interactieve beeldreis in stappen bij het centrale beeld van de preek (13-12: ‘een wereld met een scheur
+  waardoor Gods licht valt’). Getekend als SVG in `lichtbeeld.js` (geen AI-beeld, geen tekst in het beeld, nooit God, de
+  Heere Jezus of engelen: kruis, leeg graf, stal en ster als tekens). Vaste fasen: `donker`, `gebed`, `opening`, `komst`,
+  `kruis`, `wederkomst`; elke stap laat het licht verder doorbreken, wat eerder verscheen blijft staan. Bediening met
+  Vorige/Volgende, genummerde stappen (44 px) en vegen; de tekst staat in een `aria-live`-paneel; geen beweging bij
+  ‘minder beweging’; niet op papier. De adventskaarsen op de voorgrond volgen de adventsweek van de preekdatum. Kinderen
+  4–7 zien `jong`. Getoond op preekpagina, Kinderen, Tieners en Volwassenen. Het beeld is per fase getekend: een andere
+  preek met een ander centraal beeld vraagt een eigen tekening, niet alleen andere teksten.
+- **Gezinsmoment** (`inhoud.gezinsmoment`: `titel`, `duur`, `intro`, `lezing`, `stappen[]`, `vraag_jong`, `vraag_oud`,
+  `doen`, `gebed`): 5–10 minuten voor het hele gezin, op de preekpagina, bij Kinderen en bij Volwassenen.
+- Tests: normalisatie in `tests/gemeente.test.ts`, voorkant (SVG zonder tekst, stappen, drie kaarsen) in
+  `tests/gemeente-voorkant.test.ts`.
+
 ## Deelplaatje (verzoek Martijn, 06-12-2026)
 
 Een gedeelde link naar `bijbelreis.nl/sionkerk` (WhatsApp, iMessage, mail) toont een eigen plaatje van de gemeente in

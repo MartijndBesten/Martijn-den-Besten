@@ -1,6 +1,6 @@
 # HANDOFF — Bijbelreis × Sionkerk (‘Reis met ons mee’)
 
-**Actuele stand: 2 december 2026, 11:15 NL.** De 1.1.0-website-uitrol en het vereenvoudigde beheer zijn afgerond. TestFlight-toegang is door Martijn bevestigd als werkend. Geen verdere handeling van Martijn nodig om de huidige release te gebruiken.
+**Actuele stand: 13 december 2026 (Derde Advent live, zie hieronder).** Eerdere stand 2 december 2026, 11:15 NL: De 1.1.0-website-uitrol en het vereenvoudigde beheer zijn afgerond. TestFlight-toegang is door Martijn bevestigd als werkend. Geen verdere handeling van Martijn nodig om de huidige release te gebruiken.
 
 Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technische bron en productiecode: `MartijndBesten/Martijn-den-Besten`, branch `main`. De repo `MartijndBesten/Bijbelreis` is private maar leeg; hij is niet de actieve bron en wordt voor deze release niet gebruikt.
 
@@ -16,6 +16,24 @@ Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technisch
 - **App Store:** 1.1.0 (build 190) was bij de laatste gecontroleerde status ingediend en wachtte op Apple-review; 1.0.1 blijft de openbare App Store-versie totdat Apple 1.1.0 vrijgeeft.
 - **Repository:** de actieve bron blijft `MartijndBesten/Martijn-den-Besten`. `MartijndBesten/Bijbelreis` is private maar leeg. Migratie en verplaatsing van Actions-secrets/omgevingen zijn niet uitgevoerd; dit is niet nodig voor de huidige livegang en wordt niet tussentijds gedaan om productie stabiel te houden.
 - **Besluit productrichting:** eerst gebruiken wat er staat; geen nieuwe functies of extra tegoed. Alleen concrete problemen uit het gebruik oplossen. Volgende normale verwerking: zondag 6 december.
+
+## 13 december 2026: Derde Advent (‘Scheur de hemel open!’)
+
+- **Preek** `2026-12-13-ochtend` (id 10), Jesaja 63:7–64:7, ds. Arnold van Campen, Heilig Avondmaal. Bron: de
+  samenvatting van de gehouden preek die Martijn aanleverde (geen transcriptie; daarom geen letterlijke citaten van de
+  predikant) en de preekschrijfkaarten ‘kaart 3 derde advent’ (repository `Bijbelkaartspel`). Alle groepen volledig:
+  4–7, 8–11 (Bijbelvragen, sleep, aanvullen, woordzoeker; spelcontrole geslaagd), tieners (zes vragen, dilemma, quiz),
+  volwassenen (punten, Psalm 13/139/85, Heilig Avondmaal-blok), verdieping, woensdag 16-12 07:00.
+- **Nieuw:** lichtbeeld ‘Licht door de scheur’ (zes stappen) en gezinsmoment ‘Licht door een kier’ (README §Lichtbeeld).
+- **Platen:** 17 getekend via de automatische verwerking (cron, stap `platen`), visueel beoordeeld; vijf opnieuw getekend
+  met scherpere opdracht (Griekse tempel, maan als stralenkrans, duif, bliksem, koffiekopje). Ca. 2.400 neurons
+  (binnen het gratis dagtegoed). Snelle versies (WebP 768/1024/432) gemaakt en gecontroleerd.
+- **Downloads:** preekschrijfkaart 4–8 en 9–13 (#363, #364). De QR-codes op de kaarten wijzen naar
+  `https://bijbelreis.nl/sionkerk` (gedecodeerd en gecontroleerd).
+- **Open:** de HSV-tekst van Jesaja 64:1 is niet geverifieerd (bible.com weigert automatische opvraag); de kerntekst
+  toont daarom ‘Lees: Jesaja 64:1’ en de site citeert alleen verzen uit `hsv.ts`. Vul de tekst aan in het beheer als hij
+  uit een betrouwbare HSV-bron is overgenomen.
+- **Uitrol:** via de workflow ‘Uitrol bijbelreis.nl’ (herstelpunt en D1-bladwijzer in de workflowsamenvatting).
 
 ## 12 december 2026: vaste preekschrijfkaarten
 
