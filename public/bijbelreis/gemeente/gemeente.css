@@ -782,10 +782,10 @@ details.uitklap .antwoord > .herkomst { margin-bottom: 6px; }
 .lichtbeeld h2 { margin-bottom: 4px; }
 .lb-intro { color: var(--inkt-2); max-width: 62ch; }
 .lb-raam-kader { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 0; border-radius: var(--r); overflow: hidden; background: #171230; box-shadow: var(--schaduw); margin: 14px 0 12px; }
-.lb-beeld { position: relative; aspect-ratio: 5 / 3; align-self: center; touch-action: pan-y; }
-.lb-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.lb-svg .lb-wolk, .lb-svg .lb-bundel, .lb-svg .lb-grondlicht, .lb-svg .lb-achterlicht, .lb-svg .lb-dageraad, .lb-svg .lb-sterren, .lb-svg [data-vanaf], .lb-svg .lb-raam { transition: transform 1.4s var(--ease), opacity 1.4s var(--ease); }
-.lb-svg .lb-weg { transition: fill 1.4s var(--ease); }
+.lb-beeld { position: relative; aspect-ratio: 5 / 3; align-self: center; touch-action: pan-y; overflow: hidden; background: #0b0a1c; }
+.lb-plaat { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 1.8s var(--ease); user-select: none; -webkit-user-drag: none; }
+.lb-plaat.aan { opacity: 1; }
+.lb-kaarsen { position: absolute; right: 3.5%; bottom: 2%; width: 27%; height: auto; pointer-events: none; }
 .lb-paneel { color: #fbf7ee; padding: 22px 22px 20px; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(160deg, #241a42, #171230); }
 .lb-nummer { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: #e9c46a; font-weight: 650; }
 .lb-kop { font-family: var(--schrift); font-weight: 400; font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.9rem); line-height: 1.15; margin: 6px 0 10px; color: #fff; }
@@ -811,7 +811,7 @@ details.uitklap .antwoord > .herkomst { margin-bottom: 6px; }
   .lb-knoppen .knop { flex: 1 1 40%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lb-svg .lb-wolk, .lb-svg .lb-bundel, .lb-svg .lb-grondlicht, .lb-svg .lb-achterlicht, .lb-svg .lb-dageraad, .lb-svg .lb-sterren, .lb-svg [data-vanaf], .lb-svg .lb-raam, .lb-svg .lb-weg { transition: none; }
+  .lb-plaat { transition: none; }
 }
 
 /* ---------- Gezinsmoment voor thuis ---------- */

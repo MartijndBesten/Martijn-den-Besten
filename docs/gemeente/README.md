@@ -245,16 +245,27 @@ Beide optioneel; zonder deze velden verandert er niets.
 
 - **Lichtbeeld** (`inhoud.lichtbeeld`: `titel`, `intro`, `stappen[]` met `fase`, `kop`, `tekst`, `jong?`, `ref?`, en
   `slot`): een interactieve beeldreis in stappen bij het centrale beeld van de preek (13-12: ‘een wereld met een scheur
-  waardoor Gods licht valt’). Getekend als SVG in `lichtbeeld.js` (geen AI-beeld, geen tekst in het beeld, nooit God, de
-  Heere Jezus of engelen: kruis, leeg graf, stal en ster als tekens). Vaste fasen: `donker`, `gebed`, `opening`, `komst`,
-  `kruis`, `wederkomst`; elke stap laat het licht verder doorbreken, wat eerder verscheen blijft staan. Bediening met
-  Vorige/Volgende, genummerde stappen (44 px) en vegen; de tekst staat in een `aria-live`-paneel; geen beweging bij
-  ‘minder beweging’; niet op papier. De adventskaarsen op de voorgrond volgen de adventsweek van de preekdatum. Kinderen
-  4–7 zien `jong`. Getoond op preekpagina, Kinderen, Tieners en Volwassenen. Het beeld is per fase getekend: een andere
-  preek met een ander centraal beeld vraagt een eigen tekening, niet alleen andere teksten.
+  waardoor Gods licht valt’). Vaste fasen: `donker`, `gebed`, `opening`, `komst`, `kruis`, `wederkomst`. Per fase één
+  beeld (`public/bijbelreis/gemeente/lichtbeeld/<fase>.webp`, 1280 × 768, samen ca. 230 kB); `lichtbeeld.js` legt ze op
+  elkaar en laat ze overvloeien, wat eerder verscheen blijft staan. Geen AI-beeld: de beelden komen uit de eigen
+  tekenaar in `scripts/lichtbeeld/` (zie hieronder). Geen tekst in het beeld, nooit God, de Heere Jezus of engelen:
+  kruis, leeg graf en Bethlehem met één verlicht venster als tekens. Bediening met Vorige/Volgende, genummerde stappen
+  (44 px) en vegen; de tekst staat in een `aria-live`-paneel en het beeld heeft per fase een beschrijving
+  (`aria-label`); geen overgang bij ‘minder beweging’; niet op papier. De adventskaarsen (losse SVG op de voorgrond)
+  volgen de adventsweek van de preekdatum. Kinderen 4–7 zien `jong`. Getoond op preekpagina, Kinderen, Tieners en
+  Volwassenen. Een andere preek met een ander centraal beeld vraagt eigen beelden, niet alleen andere teksten.
+- **Tekenaar en film** (`scripts/lichtbeeld/`, verzoek Martijn 13-12-2026: filmische kwaliteit, geen eenvoudige
+  SVG-vormen): `film.html` tekent de hele wereld in de browser met WebGL: een gesloten wolkendek uit ruis, de scheur
+  als grillig ruismasker langs een schuine lijn (nooit symmetrisch), licht op de wolkenranden, lichtstralen via een
+  radiale veeg vanuit de bron, heuvels in lagen met nevel, en licht dat op land, pad, stad, kruis en graf valt.
+  `window.frame(t)` is volledig bepaald door de tijd. `#vorm=video` geeft de staande film voor WhatsApp-status
+  (1080 × 1920, 42 s, met de teksten); `#vorm=site` de liggende beelden zonder tekst en kaarsen.
+  `node scripts/lichtbeeld/site.cjs` schrijft de zes WebP-beelden opnieuw; `render.cjs` rendert de film beeld voor
+  beeld (zie de kop van dat bestand voor het ffmpeg-commando). Draait zonder grafische kaart (SwiftShader), ca. 2,5 s
+  per beeld per proces. De film zelf staat niet in de repository of op de site.
 - **Gezinsmoment** (`inhoud.gezinsmoment`: `titel`, `duur`, `intro`, `lezing`, `stappen[]`, `vraag_jong`, `vraag_oud`,
   `doen`, `gebed`): 5–10 minuten voor het hele gezin, op de preekpagina, bij Kinderen en bij Volwassenen.
-- Tests: normalisatie in `tests/gemeente.test.ts`, voorkant (SVG zonder tekst, stappen, drie kaarsen) in
+- Tests: normalisatie in `tests/gemeente.test.ts`, voorkant (zes beelden zonder tekst, stappen, drie kaarsen) in
   `tests/gemeente-voorkant.test.ts`.
 
 ## Deelplaatje (verzoek Martijn, 06-12-2026)

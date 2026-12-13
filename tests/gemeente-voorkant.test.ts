@@ -343,12 +343,15 @@ describe("lichtbeeld (lichtbeeld.js)", () => {
   const w = laad("activiteiten.js", "lichtbeeld.js") as any;
   const fasen = ["donker", "gebed", "opening", "komst", "kruis", "wederkomst"];
   const lb = { titel: "Licht door de scheur", intro: "i", slot: "Slot", stappen: fasen.map((f, i) => ({ fase: f, kop: "Kop " + (i + 1), tekst: "Tekst " + f, jong: "Jong " + f, ref: "Jesaja 64:1" })) };
-  it("tekent een geldige SVG zonder tekst en stapt vooruit en terug", () => {
+  it("legt zes beelden zonder tekst op elkaar en stapt vooruit en terug", () => {
     const s = w.GM.lichtbeeld(lb, { adventsweek: 3 });
     w.document.body.append(s);
-    const svg = s.querySelector("svg");
-    expect(svg).toBeTruthy();
-    expect(svg.getElementsByTagName("text").length).toBe(0);
+    const platen = [...s.querySelectorAll(".lb-beeld img.lb-plaat")] as any[];
+    expect(platen.map((i) => i.getAttribute("data-fase"))).toEqual(fasen);
+    expect(platen.every((i) => i.getAttribute("alt") === "" && /^\/bijbelreis\/gemeente\/lichtbeeld\/[a-z]+\.webp$/.test(i.getAttribute("src")))).toBe(true);
+    expect(platen.filter((i) => i.classList.contains("aan")).length).toBe(1);
+    expect(s.querySelector(".lb-beeld").getAttribute("aria-label")).toMatch(/gesloten wolkendek/);
+    expect(s.getElementsByTagName("text").length).toBe(0);
     expect(s.textContent).toMatch(/Stap 1 van 6/);
     expect(s.textContent).toMatch(/Kop 1/);
     const knoppen = [...s.querySelectorAll("button")] as any[];
@@ -356,9 +359,11 @@ describe("lichtbeeld (lichtbeeld.js)", () => {
     for (let i = 0; i < 5; i++) volgende.click();
     expect(s.textContent).toMatch(/Stap 6 van 6/);
     expect(s.textContent).toMatch(/Slot/);
+    expect(platen.every((i) => i.classList.contains("aan"))).toBe(true);
     const vorige = knoppen.find((b) => /Vorige/.test(b.textContent));
     vorige.click();
     expect(s.textContent).toMatch(/Stap 5 van 6/);
+    expect(platen.filter((i) => i.classList.contains("aan")).length).toBe(5);
     const stip = s.querySelector('[aria-current="step"]');
     expect(stip).toBeTruthy();
     s.remove();

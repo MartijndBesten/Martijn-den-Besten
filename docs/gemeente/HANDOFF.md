@@ -33,6 +33,10 @@ Projectkennis en besluiten: workbench `projects/bijbelreis-sionkerk/`. Technisch
 - **Kerntekst:** Jesaja 64:1 (HSV), tekst aangeleverd door Martijn (schermafbeelding HSV, 13-12-2026); ook als
   lezing in het gezinsmoment. Jesaja 64:1–3 staan nu in `hsv.ts`.
 - **Uitrol:** via de workflow ‘Uitrol bijbelreis.nl’ (herstelpunt en D1-bladwijzer in de workflowsamenvatting).
+- **Lichtbeeld vernieuwd (13-12, verzoek Martijn):** de SVG-tekening is vervangen door zes filmische beelden uit de
+  eigen tekenaar (`scripts/lichtbeeld/`): procedurele wolken, een grillige scheur, lichtstralen die het land raken. De
+  zes stappen, de bediening en de adventskaarsen zijn gebleven. Uit dezelfde tekenaar komt een film van 42 s voor
+  WhatsApp-status (1080 × 1920, aan Martijn geleverd; niet op de site). Zie README §Lichtbeeld.
 
 ## 12 december 2026: vaste preekschrijfkaarten
 
