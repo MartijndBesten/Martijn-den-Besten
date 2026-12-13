@@ -36,6 +36,8 @@ export const NIET_MEE = new Set([
   "verhuis.js", "pwa.js", "manifest.webmanifest", "icoon-192.png", "icoon-512.png", "icoon-maskable-192.png", "icoon-maskable-512.png",
   // Het beheer van de gemeenteomgeving hoort niet in de app (alleen in de browser, met inlog).
   "gemeente/beheer.html", "gemeente/beheer.js", "gemeente/beheer.css", "gemeente/week.js", "gemeente/uitschrijven.js",
+  // De film bij het lichtbeeld is om te downloaden en te delen; dat werkt niet in de webview, dus alleen op de website.
+  "gemeente/lichtbeeld/scheur-de-hemel-open.mp4", "gemeente/lichtbeeld/film-poster.webp",
 ]);
 // boekje.css gaat wél mee: de lesroutes, privacy en hulp gebruiken de kopbalk en voet daaruit.
 
@@ -59,7 +61,9 @@ export const CSP_GEMEENTE = CSP.replace("img-src 'self' data: blob:", "img-src '
 //   voorleesopname van de volgende bladzijde alvast ophalen).
 //  gemeente/platen.js: de platen van het prentenboek, van dezelfde openbare API (alleen lezen). Ze worden helemaal
 //   opgehaald en gecontroleerd voordat ze in beeld komen (docs/gemeente/README.md §Illustraties).
-const NETWERK = { "bijbelreis/app.js": 6, "bijbelreis/wereld/wereld.js": 1, "app/app-laag.js": 1, "bijbelreis/gemeente/app.js": 3, "bijbelreis/gemeente/platen.js": 1 };
+//  gemeente/lichtbeeld.js: de film ophalen om te delen (eigen bestand). Het filmblok staat alleen op de website
+//   (opt.film is in de app uit), dus in de app gebeurt deze aanroep nooit.
+const NETWERK = { "bijbelreis/app.js": 6, "bijbelreis/wereld/wereld.js": 1, "app/app-laag.js": 1, "bijbelreis/gemeente/app.js": 3, "bijbelreis/gemeente/platen.js": 1, "bijbelreis/gemeente/lichtbeeld.js": 1 };
 const API_TOEGESTAAN = new Set(["bijbelreis/app.js:/api/aanvraag", "bijbelreis/gemeente/app.js:/api/g"]);
 // Adressen die niet in de app staan en (na de ouderpoort) naar bijbelreis.nl gaan. Een nieuw adres zonder bestemming laat
 // het script falen.

@@ -262,7 +262,14 @@ Beide optioneel; zonder deze velden verandert er niets.
   (1080 × 1920, 42 s, met de teksten); `#vorm=site` de liggende beelden zonder tekst en kaarsen.
   `node scripts/lichtbeeld/site.cjs` schrijft de zes WebP-beelden opnieuw; `render.cjs` rendert de film beeld voor
   beeld (zie de kop van dat bestand voor het ffmpeg-commando). Draait zonder grafische kaart (SwiftShader), ca. 2,5 s
-  per beeld per proces. De film zelf staat niet in de repository of op de site.
+  per beeld per proces.
+- **Film op de site** (verzoek Martijn 13-12-2026): onder het lichtbeeld staat de film als staande speler
+  (`lichtbeeld/scheur-de-hemel-open.mp4`, 720 × 1280, H.264, 1,5 MB; poster `film-poster.webp`), zonder autoplay en met
+  `preload="none"`. ‘Download’ voor iedereen; ‘Delen of bewaren’ alleen waar de browser bestanden kan delen
+  (`navigator.canShare`, iPhone/Android) en opent het deelmenu (WhatsApp, Bewaar video). iPhones spelen af dankzij de
+  deelverzoeken in `worker/bereik.ts`. De volledige versie (1080 × 1920, 10 MB) past niet in de Worker en staat niet
+  online. Let op: de ingebedde site zit hiermee op ca. 9 van 10 MB (gzip); haal de film na de adventstijd weg als er
+  ruimte nodig is.
 - **Gezinsmoment** (`inhoud.gezinsmoment`: `titel`, `duur`, `intro`, `lezing`, `stappen[]`, `vraag_jong`, `vraag_oud`,
   `doen`, `gebed`): 5–10 minuten voor het hele gezin, op de preekpagina, bij Kinderen en bij Volwassenen.
 - Tests: normalisatie in `tests/gemeente.test.ts`, voorkant (zes beelden zonder tekst, stappen, drie kaarsen) in
