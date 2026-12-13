@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Instrument Serif"; src: url("../../public/fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Instrument Serif"; src: url("../../public/fonts/instrument-serif-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Geist"; src: url("../../public/fonts/geist.woff2") format("woff2-variations"); font-weight: 100 900; }
+html, body { margin: 0; background: #000; }
+#doek { position: relative; overflow: hidden; background: #05040c; }
+#gl, #kaarsen { position: absolute; inset: 0; display: block; }
+.tekst { position: absolute; left: 96px; right: 96px; top: 1318px; color: #fbf7ee; opacity: 0; text-shadow: 0 2px 22px rgba(5, 3, 12, 0.85); }
+.kop { font: 400 80px/1.06 "Instrument Serif", serif; margin: 0 0 20px; color: #fffaf0; letter-spacing: -0.005em; }
+.sub { font: 400 39px/1.42 "Geist", sans-serif; margin: 0; color: rgba(251, 247, 238, 0.9); }
+.ref { font: 400 27px/1.3 "Geist", sans-serif; color: rgba(244, 230, 192, 0.85); margin: 16px 0 0; letter-spacing: 0.02em; }
+.slot { text-align: center; top: 1292px; }
+.slot .kop { font-size: 108px; font-style: italic; margin-bottom: 18px; }
+.slot .sub { font-size: 41px; }
+.slot .kicker { font: 600 26px/1.2 "Geist", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #e9c46a; margin: 54px 0 12px; }
+.slot .adres { font: 400 31px/1.2 "Geist", sans-serif; color: rgba(251, 247, 238, 0.82); margin: 0; }
+</style>
+</head>
+<body>
+<div id="doek"><canvas id="gl"></canvas><svg id="kaarsen" xmlns="http://www.w3.org/2000/svg"></svg><div id="teksten"></div></div>
+
+<script id="vs" type="x-shader/x-vertex">#version 300 es
+in vec2 aP; out vec2 vUv; void main(){ vUv = aP*0.5+0.5; gl_Position = vec4(aP,0.,1.); }
+</script>
+
+<script id="gemeen" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform sampler2D uNoise;
+uniform vec2 uRes;          // doelresolutie in pixels (volledige beeld)
+uniform float uU, uHor;     // pixels per wereld-eenheid, y van de horizon (pixels vanaf boven)
+uniform float uT;
+in vec2 vUv; out vec4 o;
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/256.,0.).r; }
+float fbm(vec2 p, int oct){ float a=.5,s=0.,n=0.; mat2 m=mat2(1.6,1.2,-1.2,1.6); for(int i=0;i<oct;i++){ s+=a*vn(p); n+=a; p=m*p+7.31; a*=.5; } return s/n; }
+vec2 wereld(vec2 uv){ return vec2((uv.x-.5)*uRes.x/uU, (uHor-(1.-uv.y)*uRes.y)/uU); }
+</script>
+
+<script id="fsLucht" type="x-shader/x-fragment">
+// ---- De hemel: een gesloten wolkendek in perspectief, de scheur als ruismasker, het licht erachter ----
+uniform vec3 uCamL;         // camera voor de lucht (x, y, zoom)
+uniform vec2 uS, uR0;       // lichtbron en midden van de scheur (wereld)
+uniform float uAng, uW, uL, uI, uOpen, uDawn;
+
+vec2 vlak(vec2 P, float schaal, vec2 drift){
+  float e = max(P.y, 0.) ;
+  float z = 1.0/(e*1.05+0.2);
+  return vec2(P.x*z, z*1.6)*schaal + drift;
+}
+float hoofd(vec2 P, int oct){
+  vec2 c = vlak(P, 4.2, vec2(uT*0.010, uT*0.004));
+  vec2 w = vec2(fbm(c*0.55+vec2(7.3,1.1),3), fbm(c*0.55+vec2(19.1,5.7),3));
+  return fbm(c + (w-.5)*2.4, oct);
+}
+// afstand tot de rand van de scheur (negatief = in de opening)
+float scheur(vec2 P, float f, out float zacht, out float langs){
+  vec2 q = P - uR0; float ca=cos(uAng), sa=sin(uAng); q = vec2(ca*q.x+sa*q.y, -sa*q.x+ca*q.y);
+  float cl = 0.034*sin(q.x*7.3+1.3)+0.019*sin(q.x*17.0+0.4)+0.010*sin(q.x*39.0+2.1)+0.005*sin(q.x*91.+.7);
+  float u = (q.x+0.02)/uL;
+  langs = max(abs(u)-0.85, 0.)*uL;
+  float prof = 1.0 - smoothstep(0.25,1.0,abs(u));
+  prof *= 0.55 + 0.6*vn(vec2(q.x*6.1+3.1,1.7)) + 0.22*vn(vec2(q.x*19.+9.,4.2));
+  float w = uW*prof;
+  float v = q.y - cl + w*0.3;
+  float d = abs(v) - w;
+  d += (f-0.5)*(w*1.7+0.22*uW*prof) + (vn(P*46.)-0.5)*w*1.1 + (vn(P*17.)-0.5)*w*0.9;
+  d += 0.008*(1.-smoothstep(0.0,0.004,w));
+  zacht = 0.0025 + 0.30*w;
+  return d;
+}
+void main(){
+  vec2 P0 = wereld(vUv);
+  if(P0.y < -0.06){ o = vec4(0.); return; }
+  vec2 P = vec2(P0.x/uCamL.z + uCamL.x, P0.y/uCamL.z + uCamL.y);
+
+  // eerste schatting om de wolken te laten wijken
+  float fr = hoofd(P, 4); float zs, la;
+  float d0 = scheur(P, fr, zs, la);
+  vec2 q = P - uR0; float ca=cos(uAng), sa=sin(uAng);
+  vec2 nrm = vec2(-sa, ca);                                     // dwars op de scheur
+  float kant = clamp(dot(q, nrm)/(0.012+uW*0.5), -1., 1.);
+  vec2 Pw = P - nrm*kant*uW*0.55*exp(-length(vec2(max(d0,0.), la*1.5))/0.20);         // wolken schuiven opzij
+  float f = hoofd(Pw, 6);
+  float d = scheur(P, f, zs, la);
+  float dg = length(vec2(max(d,0.), la*1.6));
+  float r = 1.0 - smoothstep(-zs, zs, d);                       // 1 = opening
+
+  // reliëf: staat dit stukje wolk naar het licht toe?
+  vec2 naarLicht = normalize(uS - P + 0.0001);
+  float f2 = hoofd(Pw + naarLicht*0.03, 4);
+  float rel = clamp(0.5 + (f - f2)*5.0, 0., 1.);
+  float f3 = hoofd(Pw + vec2(0.,0.03), 4);
+  float top = clamp(0.5 + (f - f3)*4.0, 0., 1.);
+
+  float dicht = smoothstep(0.18, 0.46, f + 0.16);
+  float a1 = dicht*(1.-r);
+
+  // kleur van het wolkendek zonder licht: diep indigo, met net genoeg tekening om lagen te zien
+  vec3 nacht = vec3(0.006,0.006,0.018);
+  vec3 wolk = mix(vec3(0.0065,0.0065,0.019), vec3(0.027,0.027,0.066), smoothstep(.30,.74,f)*0.55 + top*0.45);
+  wolk *= 0.75 + 0.5*smoothstep(0.0, 1.0, P.y);                 // iets lichter hoog in beeld, zwaar boven de horizon
+
+  // licht dat de randen van de wolken raakt (valt snel af met de afstand tot de opening)
+  float ds = length(P - uS);
+  float ver = exp(-ds/(0.15+0.26*uOpen));
+  float bereik = 0.028 + 0.075*uOpen;
+  float g = exp(-dg/bereik) * uI;
+  float g2 = exp(-dg/(bereik*2.6)) * uI * ver;
+  vec3 tint = mix(vec3(1.0,0.50,0.22), vec3(1.0,0.84,0.56), g);
+  vec3 lit = tint * (g*g*1.35*(0.16+1.0*rel) + g2*0.16*(0.25+0.75*rel));
+  lit += vec3(0.060,0.040,0.034)*uI*uOpen*exp(-ds/0.55)*(0.3+0.7*top);
+  lit += vec3(0.62,0.30,0.30) * g2 * 0.05 * (1.-rel);            // koelroze in de schaduwzijde
+  wolk += lit;
+
+  // het licht achter de wolken: warm, bijna wit in de kern, goud naar buiten; nooit een egaal vlak
+  float kern = exp(-ds*ds/(0.0025+0.020*uOpen));
+  float hof = exp(-ds*ds/(0.02+0.11*uOpen));
+  vec2 cv = vlak(P, 9.0, vec2(-uT*0.006, uT*0.012));
+  float sluier = fbm(cv + 3.7, 4);
+  vec3 hemel = (vec3(1.0,0.62,0.27)*0.50 + vec3(1.0,0.80,0.50)*1.05*hof + vec3(1.0,0.95,0.86)*3.4*kern) * uI;
+  hemel *= 0.30 + 1.15*sluier;
+  float wis = smoothstep(0.50, 0.72, fbm(cv*1.9 + 11.3, 4));                  // dunne sluiers in de opening
+  hemel = mix(hemel, hemel*vec3(0.42,0.30,0.22), wis*(1.-kern)*0.75);
+  vec3 col = mix(mix(nacht, hemel, r), wolk, a1);
+
+  // lagere wolkenflarden vóór het dek: geven diepte en breken de vorm van de opening
+  vec2 c2 = vlak(P + vec2(0.02,-0.012), 7.5, vec2(uT*0.021, uT*0.008));
+  float s = fbm(c2 + (vec2(fbm(c2*0.7,2))-.5)*1.2, 5);
+  float a2 = smoothstep(0.47, 0.76, s) * 0.9;
+  float r2 = 1.0 - smoothstep(-zs*1.6, zs*2.2, d + 0.012 + (s-0.5)*0.05);
+  a2 *= 1.0 - 0.78*r2;
+  vec3 flard = vec3(0.007,0.007,0.020) * (0.7+0.6*s);
+  flard += tint * g2 * (1.0 - smoothstep(0.47,0.80,s)) * 0.30;    // dunne randen gloeien
+  flard += tint * g * g * 0.07;
+  col = mix(col, flard, a2);
+
+  // nevel bij de horizon, met in de vroege ochtend een zachte gloed
+  float hz = exp(-max(P.y,0.)*8.5);
+  vec3 nevel = vec3(0.016,0.017,0.044) + uDawn*(vec3(0.24,0.115,0.05)*exp(-pow((P.x+0.36)/0.40,2.)) + vec3(0.016,0.010,0.014))
+    + vec3(0.20,0.13,0.08)*uI*uOpen*exp(-pow((P.x-0.03)/(0.22+0.25*uOpen),2.));
+  col = mix(col, nevel, hz*0.9);
+
+  float masker = r*(1.-a1)*(1.-a2*0.9) * (0.35 + 0.65*hof + 1.4*kern) * (0.55+0.8*sluier) * uI;
+  o = vec4(col, masker);
+}
+</script>
+
+<script id="fsStralen" type="x-shader/x-fragment">
+// ---- Lichtverstrooiing: het licht uit de opening wordt vanuit de bron door de lucht 'uitgesmeerd' ----
+uniform sampler2D uSky; uniform vec2 uSuv;
+void main(){
+  const int N = 96;
+  vec2 d = uSuv - vUv;
+  float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453);
+  vec2 st = d/float(N);
+  vec2 p = vUv + st*j;
+  float acc = 0., w = 1.;
+  for(int i=0;i<N;i++){ acc += texture(uSky,p).a*w; w *= 0.990; p += st; }
+  o = vec4(acc/float(N), 0., 0., 1.);
+}
+</script>
+
+<script id="fsBeeld" type="x-shader/x-fragment">
+// ---- Het beeld: lucht + stralen + landschap in lagen, nevel, licht op het land, kleurafwerking ----
+uniform sampler2D uSky, uRays, uO1, uO2, uO3, uO4, uO5;
+uniform vec3 uCam;                 // camera (x, y, zoom)
+uniform vec2 uSuv, uS;
+uniform vec4 uLa[6], uLb[6], uLc[6]; // (basis, amp, freq, fase) (bultX, bultA, bultB, parallax) (diepte, straalwinst, poel, nevel)
+uniform float uEm[6];
+uniform vec4 uSpot[3];             // (x, y, straal, sterkte)
+uniform vec4 uPool;                // (x, breedte, sterkte, -)
+uniform vec4 uKaars;               // (x, y, sterkte, -)
+uniform vec4 uObj;                 // (XR, Ytop, Ybot, -)
+uniform float uOpen, uDawn, uI, uDonker;
+
+float rug(int i, float X){
+  vec4 a = uLa[i], b = uLb[i];
+  return a.x + a.y*(0.6*sin(X*a.z+a.w) + 0.28*sin(X*a.z*2.3+a.w*1.7) + 0.12*sin(X*a.z*5.1+a.w*0.6)) + b.y*exp(-pow((X-b.x)/b.z,2.));
+}
+vec2 laagP(int i, vec2 P){ float par = uLb[i].w; float z = 1.0 + (uCam.z-1.0)*par; return vec2(P.x/z + uCam.x*par, P.y/z + uCam.y*par); }
+vec2 objUv(vec2 P){ return vec2((P.x+uObj.x)/(2.*uObj.x), (uObj.y-P.y)/(uObj.y-uObj.z)); }
+
+vec3 laag(vec3 col, int i, sampler2D tex, vec2 P, float ray, vec3 nevelK, vec3 gloedK){
+  vec2 Pi = laagP(i, P);
+  float h = rug(i, Pi.x);
+  vec4 ob = texture(tex, objUv(Pi));
+  float grond = smoothstep(-0.0011, 0.0011, h - Pi.y);
+  float dek = max(grond, ob.r);
+  vec4 c = uLc[i];
+  if(dek > 0.002){
+    float onder = max(h - Pi.y, 0.);
+    float tx = fbm(vec2(Pi.x*70.+float(i)*13.7, onder*210.), 3);
+    float tx2 = fbm(vec2(Pi.x*9.+float(i)*3.1, onder*26.), 3);
+    float kam = exp(-onder/(0.012+0.02*c.x));
+    // licht dat hier landt: stralen + de plek waar de bundel de grond raakt + losse plekken
+    float dhdx = (rug(i, Pi.x+0.004)-rug(i, Pi.x-0.004))/0.008;
+    float naar = clamp(0.62 + clamp((uS.x - Pi.x)/0.18,-1.,1.)*dhdx*1.5, 0.2, 1.3);            // helling naar het licht toe
+    float poel = uPool.z*c.z*exp(-pow((Pi.x-uPool.x)/uPool.y,2.));
+    float plek = 0.;
+    for(int k=0;k<3;k++){ vec2 dd = (P - uSpot[k].xy)/uSpot[k].z; plek += uSpot[k].w*exp(-dot(dd,dd)); }
+    float licht = ray*c.y*0.5 + poel + plek;
+    float opGrond = licht*(0.15 + 0.95*kam + 0.45*tx2*(1.-kam))*(0.5+1.0*tx)*naar;
+    vec3 warm = mix(vec3(1.0,0.56,0.25), vec3(1.0,0.80,0.52), clamp(licht,0.,1.));
+    vec3 albedo = mix(vec3(0.21,0.17,0.085), vec3(0.36,0.26,0.12), tx2);          // droog gras en aarde
+    float pad = ob.g*(1.-ob.r)*grond;
+    albedo = mix(albedo, vec3(0.50,0.42,0.30), pad);
+    float isObj = ob.r*(1.-grond*0.0);
+    vec3 objAlb = vec3(0.50,0.43,0.33)*(0.25+ob.g);
+    vec3 amb = mix(vec3(0.0040,0.0040,0.012), vec3(0.016,0.017,0.044) + gloedK*0.55, c.x*0.85) * (0.8+0.4*tx);
+    vec3 g = amb + albedo*warm*opGrond*(1.0+1.2*pad);
+    g += vec3(1.0,0.78,0.46)*exp(-onder/0.0035)*ray*c.y*0.9;                     // smalle lichtrand op de kam
+    vec3 ob3 = amb*0.7 + objAlb*warm*licht*0.52;
+    vec3 k = mix(g, ob3, ob.r*step(grond, 0.5) + ob.r*grond*0.0);
+    k = mix(k, ob3, ob.r*(1.-grond));
+    // kaarslicht op de voorgrond
+    vec2 dk = (P - uKaars.xy)/vec2(0.16,0.07);
+    k += vec3(1.0,0.62,0.28)*uKaars.z*exp(-dot(dk,dk))*(0.4+0.8*tx)*step(4.5,float(i))*0.05;
+    k += vec3(1.0,0.66,0.30)*ob.b*uEm[i]*1.9;                                    // warm licht van binnenuit
+    col = mix(col, k, dek);
+  }
+  // nevel die achter de volgende heuvelrug hangt
+  if(i < 5){
+    vec2 Pn = laagP(i+1, P);
+    float dn = Pn.y - rug(i+1, Pn.x);
+    float nv = c.w*exp(-max(dn,0.)/0.028)*(0.45+0.8*fbm(vec2(Pi.x*4.+uT*0.012*float(i+1), dn*16.+float(i)*5.), 3));
+    vec3 nk = nevelK + gloedK*c.x + vec3(1.0,0.74,0.44)*(ray*0.62*c.y + 0.10*uPool.z*c.z*exp(-pow((Pi.x-uPool.x)/uPool.y,2.)));
+    col = mix(col, nk, clamp(nv,0.,0.8));
+  }
+  return col;
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
+
+void main(){
+  vec2 P = wereld(vUv);
+  vec3 col = texture(uSky, vUv).rgb;
+  // stralen: meerdere bundels van verschillende sterkte, zacht, sterker naar beneden
+  vec2 dv = (vUv - uSuv)*uRes/uU;
+  float hoek = atan(dv.x, -dv.y);
+  float bundels = 0.30 + 1.05*vn(vec2(hoek*5.2+uT*0.016, 2.3)) + 0.42*vn(vec2(hoek*14.0-uT*0.011, 7.9)) + 0.18*vn(vec2(hoek*33.0+uT*0.02, 4.4));
+  float omlaag = mix(0.03, 1.0, smoothstep(-0.15, 0.60, -dv.y/(length(dv)+1e-4)));
+  vec2 tp = 1.0/vec2(textureSize(uRays,0));
+  float rayRuw = 0.; for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) rayRuw += texture(uRays, vUv + vec2(float(a),float(b))*tp*2.2).r; rayRuw /= 9.;
+  float ray = 1.0 - exp(-rayRuw*bundels*omlaag*3.0);
+  float halo = (1.0-exp(-rayRuw*1.5))*(0.20+0.3*omlaag);
+  vec3 rayK = mix(vec3(1.0,0.56,0.24), vec3(1.0,0.82,0.55), ray);
+  float lucht = smoothstep(-0.02, 0.05, P.y);
+  col += rayK*(ray*0.34 + halo*0.10)*lucht;
+
+  vec3 gloedK = vec3(0.26,0.16,0.095)*uI*uOpen*exp(-pow((P.x-uPool.x)/(0.22+0.25*uOpen),2.));
+  vec3 nevelK = vec3(0.016,0.017,0.044) + uDawn*(vec3(0.20,0.10,0.045)*exp(-pow((P.x+0.36)/0.4,2.)) + vec3(0.014,0.009,0.012));
+  col = laag(col, 0, uO1, P, ray, nevelK, gloedK);
+  col = laag(col, 1, uO1, P, ray, nevelK, gloedK);
+  col = laag(col, 2, uO2, P, ray, nevelK, gloedK);
+  col = laag(col, 3, uO3, P, ray, nevelK, gloedK);
+  col = laag(col, 4, uO4, P, ray, nevelK, gloedK);
+  // lichtbundels en stofjes in de lucht vóór het verre land
+  col += rayK*ray*0.30*(1.-lucht)*smoothstep(-0.40,-0.02,P.y);
+  // minuscule lichtdeeltjes, alleen zichtbaar waar licht valt
+  { vec2 g = P*26.0 + vec2(uT*0.05, uT*0.11); vec2 id = floor(g), fr = fract(g)-.5;
+    vec4 rnd = textureLod(uNoise,(id+.5)/256.,0.);
+    vec2 off = (rnd.gb-.5)*0.7; float sz = 0.035+0.05*rnd.a;
+    float p = smoothstep(sz, 0., length(fr-off))*step(0.62, rnd.r)*(0.5+0.5*sin(uT*0.9+rnd.g*40.));
+    col += vec3(1.0,0.86,0.62)*p*ray*0.42*smoothstep(-0.34,-0.05,P.y)*smoothstep(0.32,0.02,P.y); }
+  col = laag(col, 5, uO5, P, ray, nevelK, gloedK);
+
+  // onderin rustig donker voor de tekst
+  col *= mix(vec3(1.0), vec3(0.34,0.36,0.46), uDonker*smoothstep(-0.36, -0.58, P.y));
+  // afwerking
+  col = aces(col*1.25);
+  col = pow(col, vec3(1./2.2));
+  vec2 vv = vUv-.5; col *= 1.0 - 0.42*smoothstep(0.35, 0.95, length(vv*vec2(1.0,0.82)));
+  col = mix(col, col*vec3(0.96,0.97,1.06), 0.35*(1.-smoothstep(0.0,0.35,dot(col,vec3(.33)))));   // koele schaduwen
+  float korrel = textureLod(uNoise, gl_FragCoord.xy/256., 0.).g - .5;
+  col += korrel*(2.6/255.);
+  o = vec4(col,1.);
+}
+</script>
+
+<script>
+"use strict";
+// ---------- indeling (video 9:16 of plaat voor de site) ----------
+var Q = {}; location.hash.replace(/^#/, "").split("&").forEach(function (kv) { var a = kv.split("="); if (a[0]) Q[a[0]] = decodeURIComponent(a[1] || ""); });
+var VORM = Q.vorm === "site"
+  ? { W: 1600, H: 960, U: 1010, hor: 610, tekst: false, zoomEind: 0, vast: true, kaars: [0.50, -0.268], kaarsSchaal: 1.0, basisCam: [0.0, 0.0], licht: { S: [0.05, 0.375], R0: [0.025, 0.365], hoek: -0.80 } }
+  : { W: 1080, H: 1920, U: 900, hor: 900, tekst: true, zoomEind: 0.07, kaars: [0.30, -0.388], kaarsSchaal: 1.0, basisCam: [0.0, 0.0] };
+var W = VORM.W, H = VORM.H, U = VORM.U, HOR = VORM.hor;
+var doek = document.getElementById("doek"); doek.style.width = W + "px"; doek.style.height = H + "px";
+
+// ---------- tijdlijn ----------
+function sleutel(t, k) { // monotone kubische interpolatie (vloeiend, zonder doorschieten)
+  var n = k.length; if (t <= k[0][0]) return k[0][1]; if (t >= k[n - 1][0]) return k[n - 1][1];
+  var i = 0; while (t > k[i + 1][0]) i++;
+  var d = [], m = []; for (var j = 0; j < n - 1; j++) d.push((k[j + 1][1] - k[j][1]) / (k[j + 1][0] - k[j][0]));
+  for (j = 0; j < n; j++) m.push(j === 0 || j === n - 1 ? 0 : (d[j - 1] * d[j] <= 0 ? 0 : 2 * d[j - 1] * d[j] / (d[j - 1] + d[j])));
+  var h = k[i + 1][0] - k[i][0], s = (t - k[i][0]) / h, s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * k[i][1] + (s3 - 2 * s2 + s) * h * m[i] + (-2 * s3 + 3 * s2) * k[i + 1][1] + (s3 - s2) * h * m[i + 1];
+}
+function zacht(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }
+var DUUR = 42;
+var MOMENTEN = [
+  { van: 0.8, tot: 5.7, kop: "Een donkere wereld", sub: "Het lijkt of God heel ver weg is.", ref: "Jesaja 63:15" },
+  { van: 6.4, tot: 11.7, kop: "Jesaja blijft roepen", sub: "Heere, U bent onze Vader. Kom toch!", ref: "Jesaja 63:16" },
+  { van: 12.4, tot: 17.7, kop: "Scheur de hemel open!", sub: "Och, dat U de hemel zou openscheuren, dat U zou neerdalen.", ref: "Jesaja 64:1" },
+  { van: 18.4, tot: 23.7, kop: "God komt naar ons toe", sub: "In Bethlehem werd de Heere Jezus geboren.", ref: "Lukas 2:11" },
+  { van: 24.4, tot: 29.7, kop: "Het kruis en het lege graf", sub: "Hij stierf voor onze zonden. Maar Hij leeft!", ref: "Mattheüs 28:6" },
+  { van: 30.4, tot: 35.6, kop: "Licht in een wereld met een scheur", sub: "Het donker heeft niet het laatste woord.", ref: "Johannes 1:5" },
+];
+function toestand(t) {
+  var open = sleutel(t, [[0, 0], [6.0, 0], [9, 0.030], [12, 0.085], [15, 0.24], [18, 0.42], [24, 0.52], [30, 0.61], [36, 0.70], [42, 0.72]]);
+  var s = {};
+  s.open = open;
+  s.W = 0.0042 * zacht(open / 0.03) + 0.078 * Math.pow(open, 1.15);
+  s.L = 0.045 + 0.29 * Math.pow(open, 0.62);
+  s.I = open > 0 ? 0.22 + 0.78 * zacht(open / 0.55) : 0; s.I *= zacht(open / 0.012);
+  s.dawn = sleutel(t, [[0, 0], [26.5, 0], [31, 0.45], [36.5, 1], [42, 1]]);
+  s.pool = [0.02, sleutel(t, [[0, 0.10], [12, 0.11], [18, 0.20], [24, 0.25], [30, 0.33], [36, 0.44], [42, 0.46]]), sleutel(t, [[0, 0], [12.5, 0], [18, 0.5], [24, 0.70], [30, 0.86], [36, 1.05], [42, 1.08]])];
+  s.spot = [
+    [0.235, 0.012, 0.075, 0.9 * sleutel(t, [[0, 0], [18.2, 0], [22.5, 1], [42, 1]])],     // Bethlehem
+    [-0.265, -0.035, 0.085, 0.95 * sleutel(t, [[0, 0], [24.2, 0], [27.2, 1], [42, 1]])],  // het kruis
+    [-0.20, -0.22, 0.11, 0.8 * sleutel(t, [[0, 0], [27.0, 0], [30.0, 1], [42, 1]])],      // het graf
+  ];
+  s.em = [0, sleutel(t, [[0, 0], [19, 0], [23, 1], [42, 1]]), 0, sleutel(t, [[0, 0], [31.5, 0], [35.5, 1], [42, 1]]), sleutel(t, [[0, 0], [27.2, 0], [30.2, 1], [42, 1]]), 0];
+  var z = zacht(t / 38);
+  s.cam = VORM.vast ? [0, 0, 1] : [VORM.basisCam[0] - 0.012 + 0.024 * z, VORM.basisCam[1] + 0.012 * z, 1 + VORM.zoomEind * z];
+  return s;
+}
+
+// ---------- landschap: heuvelruggen (zelfde formule als in de shader) ----------
+var LAGEN = [
+  // basis, amp, freq, fase | bultX, bultA, bultB, parallax | diepte, straalwinst, poel, nevel
+  { a: [0.050, 0.020, 2.1, 0.7], b: [0.55, 0.035, 0.22, 0.18], c: [1.00, 0.55, 0.05, 0.75] },
+  { a: [0.004, 0.016, 3.3, 2.4], b: [0.235, 0.020, 0.13, 0.30], c: [0.80, 0.70, 0.16, 0.70] },
+  { a: [-0.062, 0.020, 2.7, 4.1], b: [-0.265, 0.052, 0.12, 0.45], c: [0.58, 0.85, 0.42, 0.62] },
+  { a: [-0.135, 0.022, 3.1, 1.2], b: [0.07, 0.030, 0.20, 0.62], c: [0.38, 1.00, 0.85, 0.55] },
+  { a: [-0.245, 0.024, 2.3, 5.3], b: [-0.22, 0.028, 0.17, 0.80], c: [0.18, 1.00, 1.00, 0.40] },
+  { a: [-0.400, 0.014, 2.9, 3.6], b: [0.34, 0.022, 0.22, 1.00], c: [0.00, 0.55, 0.30, 0.0] },
+];
+function rug(i, X) { var a = LAGEN[i].a, b = LAGEN[i].b; return a[0] + a[1] * (0.6 * Math.sin(X * a[2] + a[3]) + 0.28 * Math.sin(X * a[2] * 2.3 + a[3] * 1.7) + 0.12 * Math.sin(X * a[2] * 5.1 + a[3] * 0.6)) + b[1] * Math.exp(-Math.pow((X - b[0]) / b[2], 2)); }
+
+var OBJ = { XR: 1.0, Yt: 0.30, Yb: -0.70, S: 1300 };  // objecttextuur: wereldvenster en pixels per eenheid
+function rng(z) { var s = z >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function maakObjecten(i) {
+  var cv = document.createElement("canvas"); cv.width = Math.round(2 * OBJ.XR * OBJ.S); cv.height = Math.round((OBJ.Yt - OBJ.Yb) * OBJ.S);
+  var x = cv.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, cv.width, cv.height);
+  var px = function (X) { return (X + OBJ.XR) * OBJ.S; }, py = function (Y) { return (OBJ.Yt - Y) * OBJ.S; }, S = OBJ.S, r = rng(100 + i * 17);
+  var kl = function (alfa, g, b) { return "rgb(" + Math.round(alfa * 255) + "," + Math.round(g * 255) + "," + Math.round((b || 0) * 255) + ")"; };
+  function blok(X, w, h, g, top) { // gebouw op de rug; top: 0 plat, 1 gebroken, 2 koepel
+    var y0 = py(rug(i, X)) + 5, bx = px(X) - w / 2, by = y0 - h;
+    var gr = x.createLinearGradient(bx, 0, bx + w, 0); var links = X < 0.03; gr.addColorStop(0, kl(1, links ? g * 0.55 : g)); gr.addColorStop(1, kl(1, links ? g : g * 0.55));
+    x.fillStyle = gr; x.beginPath();
+    if (top === 1) { x.moveTo(bx, y0); x.lineTo(bx, by + h * 0.18); x.lineTo(bx + w * 0.22, by + h * 0.05); x.lineTo(bx + w * 0.38, by + h * 0.3); x.lineTo(bx + w * 0.55, by); x.lineTo(bx + w * 0.8, by + h * 0.22); x.lineTo(bx + w, by + h * 0.12); x.lineTo(bx + w, y0); }
+    else { x.rect(bx, by, w, h + 2); }
+    x.fill();
+    if (top === 2) { x.beginPath(); x.ellipse(bx + w / 2, by, w * 0.36, w * 0.3, 0, Math.PI, 0); x.fill(); }
+    if (top === 0 && w > 14) { x.fillRect(bx - 1, by - 2, w + 2, 3); }
+    return { x: bx, y: by, w: w, h: h };
+  }
+  function raam(b, fx, fy, w, h) { x.fillStyle = kl(1, 0.9, 1); x.beginPath(); x.roundRect(b.x + b.w * fx, b.y + b.h * fy, w, h, w * 0.3); x.fill(); }
+  function gloed(cx, cy, rad, sterk) { var g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, "rgba(0,0,255," + sterk + ")"); g.addColorStop(1, "rgba(0,0,255,0)"); x.globalCompositeOperation = "lighter"; x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); x.globalCompositeOperation = "source-over"; }
+  function cipres(X, h, g) { var y0 = py(rug(i, X)) + 4, cx = px(X), w = h * 0.2; x.fillStyle = kl(1, g || 0.16); x.beginPath(); x.moveTo(cx, y0 - h); x.bezierCurveTo(cx + w * 0.9, y0 - h * 0.62, cx + w, y0 - h * 0.2, cx + w * 0.35, y0); x.lineTo(cx - w * 0.35, y0); x.bezierCurveTo(cx - w, y0 - h * 0.2, cx - w * 0.9, y0 - h * 0.62, cx, y0 - h); x.fill(); }
+  function olijf(X, h, g) { // grillige stam en een losse, wolkige kruin
+    var y0 = py(rug(i, X)) + 4, cx = px(X); x.fillStyle = kl(1, g || 0.14); x.strokeStyle = kl(1, g || 0.14); x.lineCap = "round";
+    x.lineWidth = h * 0.075; x.beginPath(); x.moveTo(cx, y0); x.quadraticCurveTo(cx - h * 0.08, y0 - h * 0.3, cx + h * 0.05, y0 - h * 0.52); x.stroke();
+    x.lineWidth = h * 0.04; x.beginPath(); x.moveTo(cx, y0 - h * 0.34); x.quadraticCurveTo(cx - h * 0.2, y0 - h * 0.5, cx - h * 0.26, y0 - h * 0.66); x.moveTo(cx + h * 0.03, y0 - h * 0.45); x.quadraticCurveTo(cx + h * 0.22, y0 - h * 0.55, cx + h * 0.3, y0 - h * 0.7); x.stroke();
+    for (var k = 0; k < 16; k++) { var a = r() * 6.283, d = Math.sqrt(r()) * h * 0.36; x.beginPath(); x.ellipse(cx + Math.cos(a) * d * 1.25, y0 - h * 0.74 + Math.sin(a) * d * 0.55, h * (0.09 + r() * 0.09), h * (0.07 + r() * 0.06), 0, 0, 6.283); x.fill(); }
+  }
+  function struik(X, h, g) { var y0 = py(rug(i, X)) + 3, cx = px(X); x.fillStyle = kl(1, g || 0.12); for (var k = 0; k < 6; k++) { x.beginPath(); x.ellipse(cx + (r() - .5) * h * 1.6, y0 - h * 0.3 * r(), h * (0.35 + r() * 0.3), h * (0.25 + r() * 0.25), 0, 0, 6.283); x.fill(); } }
+
+  if (i === 1) { // Bethlehem: een klein dorp in de verte, één warm licht
+    var bx0 = 0.235; [[-0.066, 20, 13, 0], [-0.046, 16, 18, 0], [-0.027, 22, 15, 2], [-0.004, 18, 22, 0], [0.018, 24, 14, 0], [0.040, 15, 19, 0], [0.058, 20, 12, 0], [0.078, 14, 15, 0]].forEach(function (h) { blok(bx0 + h[0], h[1] * 1.45, h[2] * 1.45, 0.55 + r() * 0.3, h[3]); });
+    var st = blok(bx0 - 0.004, 26, 32, 0.8, 0); raam(st, 0.34, 0.42, 8, 12);
+    gloed(st.x + st.w * 0.5, st.y + st.h * 0.6, 30, 0.26);
+    cipres(bx0 - 0.092, 38); cipres(bx0 + 0.098, 32); olijf(bx0 + 0.125, 28); cipres(0.02, 22); olijf(-0.33, 22); cipres(-0.36, 26); olijf(0.52, 24); cipres(-0.62, 26); olijf(0.74, 26);
+  }
+  if (i === 2) { // de heuvel met het kruis
+    var kx = -0.265, y0 = py(rug(2, kx)) + 4, cx = px(kx), kh = 84;
+    x.fillStyle = kl(1, 0.10); x.fillRect(cx - 3.6, y0 - kh, 7.2, kh); x.fillRect(cx - 22, y0 - kh * 0.74, 44, 6.4);
+    olijf(-0.05, 40); cipres(-0.02, 46); cipres(0.012, 38); olijf(0.36, 44); cipres(0.40, 52); struik(-0.42, 16); olijf(-0.53, 40); cipres(0.60, 44); olijf(0.78, 40); cipres(-0.80, 48);
+  }
+  if (i === 3) { // Jeruzalem: muren in puin en huizen die later weer licht krijgen
+    var jx = 0.075; var huizen = [[-0.125, 34, 30, 1], [-0.098, 30, 48, 1], [-0.070, 36, 38, 0], [-0.043, 28, 62, 1], [-0.018, 40, 44, 2], [0.012, 30, 70, 1], [0.040, 38, 50, 0], [0.068, 28, 40, 1], [0.092, 34, 54, 1], [0.118, 30, 30, 1]];
+    var bs = huizen.map(function (h) { return blok(jx + h[0], h[1] * 1.15, h[2] * 1.15, 0.5 + r() * 0.35, h[3]); });
+    [[2, 0.3, 0.4], [4, 0.55, 0.45], [6, 0.3, 0.35], [8, 0.5, 0.5], [5, 0.35, 0.6], [1, 0.5, 0.55]].forEach(function (w) { raam(bs[w[0]], w[1], w[2], 5.5, 9); });
+    // stadsmuur met gaten
+    x.fillStyle = kl(1, 0.42); var m0 = px(jx - 0.165), m1 = px(jx + 0.15);
+    x.beginPath(); x.moveTo(m0, py(rug(3, jx - 0.165)) + 8);
+    for (var mx = m0; mx <= m1; mx += 9) { var X = (mx / S) - OBJ.XR, gat = (Math.sin(mx * 0.071) + Math.sin(mx * 0.19 + 1)) > 1.15; x.lineTo(mx, py(rug(3, X)) - (gat ? 2 : 15 + 5 * Math.sin(mx * 0.5)) + 4); }
+    x.lineTo(m1, py(rug(3, jx + 0.15)) + 8); x.fill();
+    olijf(-0.20, 54); cipres(-0.235, 70); cipres(0.275, 64); olijf(0.31, 50); struik(-0.36, 20); olijf(-0.47, 52); cipres(0.50, 66); olijf(0.66, 56); cipres(-0.70, 68); olijf(-0.86, 56);
+  }
+  if (i === 4) { // dichtbij: het pad, het graf in de helling, bomen
+    // pad (alleen 'grondhelderheid', geen silhouet)
+    x.filter = "blur(4px)"; x.fillStyle = kl(0, 1); x.beginPath();
+    var pts = [], n = 60; for (var k = 0; k <= n; k++) { var f = k / n, Y = -0.70 + f * (rug(4, 0.06) + 0.004 + 0.70), Xc = 0.045 + 0.075 * Math.sin(f * 5.2 + 0.4) * (1 - f * 0.55) - 0.06 * (1 - f), w = 0.052 * Math.pow(1 - f, 1.25) + 0.006; pts.push([Xc, Y, w]); }
+    pts.forEach(function (p, k) { var X = px(p[0] - p[2]), Y = py(p[1]); if (k) x.lineTo(X, Y); else x.moveTo(X, Y); });
+    for (k = n; k >= 0; k--) x.lineTo(px(pts[k][0] + pts[k][2]), py(pts[k][1])); x.fill(); x.filter = "none";
+    // het graf: een donkere opening in de helling, de steen ernaast
+    var gx = -0.205, gy = rug(4, gx) + 0.010, cxg = px(gx), cyg = py(gy);
+    x.fillStyle = kl(1, 0.07); x.beginPath(); x.moveTo(cxg - 86, cyg + 14); x.bezierCurveTo(cxg - 80, cyg - 30, cxg - 52, cyg - 62, cxg - 14, cyg - 66); x.bezierCurveTo(cxg + 22, cyg - 72, cxg + 60, cyg - 50, cxg + 74, cyg - 20); x.bezierCurveTo(cxg + 84, cyg - 4, cxg + 92, cyg + 6, cxg + 96, cyg + 14); x.closePath(); x.fill();   // rotswand
+    var og = x.createRadialGradient(cxg, cyg + 6, 2, cxg, cyg - 4, 34); og.addColorStop(0, "rgb(255,10,255)"); og.addColorStop(1, "rgb(255,10,120)");
+    x.fillStyle = og; x.beginPath(); x.ellipse(cxg, cyg + 8, 20, 30, 0, Math.PI, 0); x.rect(cxg - 20, cyg + 7, 40, 6); x.fill();   // de opening (licht van binnen)
+    x.fillStyle = kl(1, 0.16); x.beginPath(); x.ellipse(cxg + 44, cyg - 12, 25, 27, 0, 0, 6.283); x.fill();                                   // de weggerolde steen
+    gloed(cxg, cyg + 8, 40, 0.16);
+    olijf(-0.36, 92, 0.13); cipres(-0.415, 118, 0.13); struik(-0.29, 22); olijf(0.33, 96, 0.13); cipres(0.39, 124, 0.13); cipres(0.425, 96, 0.13); struik(0.22, 24); olijf(-0.60, 96, 0.13); cipres(0.62, 110, 0.13); olijf(0.80, 100, 0.13); cipres(-0.84, 120, 0.13);
+  }
+  if (i === 5) { // voorgrond: gras en een oude olijfboom aan de rand
+    x.fillStyle = kl(1, 0.10); for (var gx2 = -OBJ.XR; gx2 < OBJ.XR; gx2 += 0.0045) { var hh = 6 + r() * 16, bxx = px(gx2), byy = py(rug(5, gx2)) + 3, sch = (r() - .5) * 9; x.beginPath(); x.moveTo(bxx - 1.6, byy); x.quadraticCurveTo(bxx + sch * 0.3, byy - hh * 0.6, bxx + sch, byy - hh); x.quadraticCurveTo(bxx + sch * 0.5, byy - hh * 0.5, bxx + 1.8, byy); x.fill(); }
+    [-0.50, 0.92, -0.95].forEach(function (bxp, n) {
+      var by0 = py(rug(5, bxp)) + 6, bcx = px(bxp), hb = n === 0 ? 330 : 300; x.fillStyle = kl(1, 0.08); x.strokeStyle = kl(1, 0.08); x.lineCap = "round";
+      x.lineWidth = 28; x.beginPath(); x.moveTo(bcx, by0 + 10); x.bezierCurveTo(bcx - 24, by0 - hb * 0.25, bcx + 30, by0 - hb * 0.35, bcx + 8, by0 - hb * 0.55); x.stroke();
+      x.lineWidth = 15; x.beginPath(); x.moveTo(bcx + 4, by0 - hb * 0.4); x.bezierCurveTo(bcx - 50, by0 - hb * 0.5, bcx - 70, by0 - hb * 0.6, bcx - 96, by0 - hb * 0.78); x.moveTo(bcx + 8, by0 - hb * 0.5); x.bezierCurveTo(bcx + 50, by0 - hb * 0.6, bcx + 72, by0 - hb * 0.7, bcx + 104, by0 - hb * 0.86); x.moveTo(bcx + 6, by0 - hb * 0.52); x.bezierCurveTo(bcx + 2, by0 - hb * 0.7, bcx - 12, by0 - hb * 0.8, bcx - 6, by0 - hb * 0.95); x.stroke();
+      for (var k = 0; k < 64; k++) { var a = r() * 6.283, d = Math.sqrt(r()) * 150; x.beginPath(); x.ellipse(bcx + Math.cos(a) * d * 1.15, by0 - hb * 0.86 + Math.sin(a) * d * 0.52, 20 + r() * 34, 13 + r() * 20, (r() - .5), 0, 6.283); x.fill(); }
+    });
+  }
+  return cv;
+}
+
+// ---------- WebGL ----------
+var cnv = document.getElementById("gl"); cnv.width = W; cnv.height = H; cnv.style.width = W + "px"; cnv.style.height = H + "px";
+var gl = cnv.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false, alpha: false });
+gl.getExtension("EXT_color_buffer_float"); gl.getExtension("OES_texture_float_linear");
+function prog(fsId) {
+  var gem = document.getElementById("gemeen").textContent, vs = gl.createShader(gl.VERTEX_SHADER), fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(vs, document.getElementById("vs").textContent.trim()); gl.compileShader(vs);
+  gl.shaderSource(fs, gem.trim() + "\n" + document.getElementById(fsId).textContent); gl.compileShader(fs);
+  if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) throw new Error(fsId + ": " + gl.getShaderInfoLog(fs));
+  var p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, fs); gl.bindAttribLocation(p, 0, "aP"); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(fsId + ": " + gl.getProgramInfoLog(p));
+  var u = {}; var nU = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (var i = 0; i < nU; i++) { var inf = gl.getActiveUniform(p, i), nm = inf.name.replace(/\[0\]$/, ""); u[nm] = gl.getUniformLocation(p, inf.name); }
+  return { p: p, u: u };
+}
+var pL = prog("fsLucht"), pS = prog("fsStralen"), pB = prog("fsBeeld");
+var vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+function tex(unit, w, h, intern, fmt, type, data, filt, wrap) { var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, intern, w, h, 0, fmt, type, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return t; }
+(function ruis() { var r = rng(20261213), d = new Uint8Array(256 * 256 * 4); for (var i = 0; i < d.length; i++) d[i] = Math.floor(r() * 256); tex(0, 256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, d, gl.LINEAR, gl.REPEAT); })();
+var tLucht = tex(1, W, H, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, gl.LINEAR, gl.CLAMP_TO_EDGE);
+var RW = W >> 1, RH = H >> 1;
+var tStralen = tex(2, RW, RH, gl.R16F, gl.RED, gl.HALF_FLOAT, null, gl.LINEAR, gl.CLAMP_TO_EDGE);
+function fbo(t) { var f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return f; }
+var fLucht = fbo(tLucht), fStralen = fbo(tStralen);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+for (var li = 1; li <= 5; li++) { var cvs = maakObjecten(li); gl.activeTexture(gl.TEXTURE0 + 2 + li); var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cvs); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+
+var LICHT = VORM.licht || { S: [0.045, 0.565], R0: [0.02, 0.555], hoek: -1.02 };
+function gemeen(pr, t) { gl.useProgram(pr.p); gl.uniform1i(pr.u.uNoise, 0); gl.uniform2f(pr.u.uRes, W, H); gl.uniform1f(pr.u.uU, U); gl.uniform1f(pr.u.uHor, HOR); gl.uniform1f(pr.u.uT, t); }
+function vlak(v) { return [].concat.apply([], v); }
+
+window.DUUR = DUUR;
+window.frame = function (t, opt) {
+  opt = opt || {};
+  var s = toestand(opt.staat != null ? opt.staat : t);
+  var camL = [s.cam[0] * 0.12, s.cam[1] * 0.12, 1 + (s.cam[2] - 1) * 0.22];
+  // schermpositie van de lichtbron (voor de stralen)
+  var Sx = (LICHT.S[0] - camL[0]) * camL[2], Sy = (LICHT.S[1] - camL[1]) * camL[2];
+  var Suv = [0.5 + Sx * U / W, 1 - (HOR - Sy * U) / H];
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fLucht); gl.viewport(0, 0, W, H); gemeen(pL, t);
+  gl.uniform3fv(pL.u.uCamL, camL); gl.uniform2fv(pL.u.uS, LICHT.S); gl.uniform2fv(pL.u.uR0, LICHT.R0); gl.uniform1f(pL.u.uAng, LICHT.hoek);
+  gl.uniform1f(pL.u.uW, s.W); gl.uniform1f(pL.u.uL, s.L); gl.uniform1f(pL.u.uI, s.I); gl.uniform1f(pL.u.uOpen, s.open); gl.uniform1f(pL.u.uDawn, s.dawn);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fStralen); gl.viewport(0, 0, RW, RH); gemeen(pS, t);
+  gl.uniform1i(pS.u.uSky, 1); gl.uniform2fv(pS.u.uSuv, Suv); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gemeen(pB, t);
+  gl.uniform1i(pB.u.uSky, 1); gl.uniform1i(pB.u.uRays, 2); for (var i = 1; i <= 5; i++) gl.uniform1i(pB.u["uO" + i], 2 + i);
+  gl.uniform3fv(pB.u.uCam, s.cam); gl.uniform2fv(pB.u.uSuv, Suv); gl.uniform2fv(pB.u.uS, LICHT.S);
+  gl.uniform4fv(pB.u.uLa, vlak(LAGEN.map(function (l) { return l.a; }))); gl.uniform4fv(pB.u.uLb, vlak(LAGEN.map(function (l) { return l.b; }))); gl.uniform4fv(pB.u.uLc, vlak(LAGEN.map(function (l) { return l.c; })));
+  gl.uniform1fv(pB.u.uEm, s.em); gl.uniform4fv(pB.u.uSpot, vlak(s.spot)); gl.uniform4f(pB.u.uPool, s.pool[0], s.pool[1], s.pool[2], 0);
+  gl.uniform4f(pB.u.uKaars, VORM.kaars[0], VORM.kaars[1], VORM.tekst ? 1 : 0, 0); gl.uniform4f(pB.u.uObj, OBJ.XR, OBJ.Yt, OBJ.Yb, 0);
+  gl.uniform1f(pB.u.uOpen, s.open); gl.uniform1f(pB.u.uDawn, s.dawn); gl.uniform1f(pB.u.uI, s.I); gl.uniform1f(pB.u.uDonker, VORM.tekst ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.finish();
+  if (VORM.tekst) kaarsen(t); else kEl.style.display = "none";
+  if (VORM.tekst && !opt.zonderTekst) teksten(t); else tekstEls.forEach(function (d) { d.style.opacity = 0; });
+};
+
+// ---------- adventskaarsen (drie branden) ----------
+var kEl = document.getElementById("kaarsen"); kEl.setAttribute("viewBox", "0 0 " + W + " " + H); kEl.style.width = W + "px"; kEl.style.height = H + "px";
+(function () {
+  var kx = W / 2 + VORM.kaars[0] * U, ky = HOR - VORM.kaars[1] * U, sc = VORM.kaarsSchaal, o = "<defs>" +
+    '<linearGradient id="kA" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3f1f5e"/><stop offset=".4" stop-color="#7d4aa6"/><stop offset=".62" stop-color="#6a3a93"/><stop offset="1" stop-color="#2c1445"/></linearGradient>' +
+    '<linearGradient id="kU" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#231538"/><stop offset=".45" stop-color="#3a2757"/><stop offset="1" stop-color="#1b102c"/></linearGradient>' +
+    '<linearGradient id="kTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".55"/><stop offset=".35" stop-color="#ffd9a0" stop-opacity="0"/></linearGradient>' +
+    '<radialGradient id="kG"><stop offset="0" stop-color="#ffdf9a" stop-opacity=".55"/><stop offset=".35" stop-color="#ffb65a" stop-opacity=".16"/><stop offset="1" stop-color="#ffb65a" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="kV" cx=".5" cy=".72" r=".6"><stop offset="0" stop-color="#fffbe9"/><stop offset=".45" stop-color="#ffd768"/><stop offset="1" stop-color="#ff9a2e" stop-opacity=".85"/></radialGradient>' +
+    '<filter id="kB" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.1"/></filter></defs>';
+  o += '<g transform="translate(' + kx + " " + ky + ") scale(" + sc + ')">';
+  o += '<ellipse cx="0" cy="8" rx="150" ry="15" fill="#04030a" opacity=".6"/>';
+  var takken = ""; var r = rng(5);
+  for (var i = 0; i < 46; i++) { var tx = -140 + r() * 280, len = 16 + r() * 22, a = -90 + (r() - .5) * 130; takken += '<path d="M' + tx.toFixed(1) + " 6 l" + (Math.cos(a * Math.PI / 180) * len).toFixed(1) + " " + (Math.sin(a * Math.PI / 180) * len * 0.55).toFixed(1) + '" stroke="' + (r() > .5 ? "#12301f" : "#0d2417") + '" stroke-width="' + (3 + r() * 3).toFixed(1) + '" stroke-linecap="round"/>'; }
+  o += takken;
+  [[-93, 96], [-31, 78], [31, 104], [93, 84]].forEach(function (k, i) {
+    var aan = i < 3, w = 27, x0 = k[0] - w / 2;
+    o += '<rect x="' + x0 + '" y="' + (-k[1]) + '" width="' + w + '" height="' + (k[1] + 4) + '" rx="5" fill="url(#' + (aan ? "kA" : "kU") + ')"/>';
+    if (aan) o += '<rect x="' + x0 + '" y="' + (-k[1]) + '" width="' + w + '" height="' + k[1] + '" rx="5" fill="url(#kTop)"/>';
+    o += '<rect x="' + (k[0] - 1.2) + '" y="' + (-k[1] - 8) + '" width="2.4" height="9" fill="#120c18"/>';
+    if (aan) o += '<circle class="kg" data-i="' + i + '" cx="' + k[0] + '" cy="' + (-k[1] - 22) + '" r="78" fill="url(#kG)"/><g class="kv" data-i="' + i + '" data-x="' + k[0] + '" data-y="' + (-k[1] - 6) + '" filter="url(#kB)"><path d="M0 -36 C8 -22 10 -12 0 0 C-10 -12 -8 -22 0 -36Z" fill="url(#kV)"/></g>';
+  });
+  o += "</g>"; kEl.innerHTML = o;
+})();
+var kv = [].slice.call(document.querySelectorAll(".kv")), kg = [].slice.call(document.querySelectorAll(".kg"));
+function kaarsen(t) {
+  kv.forEach(function (g) { var i = +g.dataset.i, f = 1 + 0.06 * Math.sin(t * 2.1 + i * 2.1) + 0.025 * Math.sin(t * 4.7 + i); g.setAttribute("transform", "translate(" + g.dataset.x + " " + g.dataset.y + ") skewX(" + (2.2 * Math.sin(t * 1.3 + i * 1.7)).toFixed(2) + ") scale(" + (2 - f).toFixed(3) + " " + f.toFixed(3) + ")"); });
+  kg.forEach(function (c) { var i = +c.dataset.i; c.setAttribute("opacity", (0.84 + 0.12 * Math.sin(t * 2.1 + i * 2.1)).toFixed(3)); });
+}
+
+// ---------- tekst ----------
+var tEl = document.getElementById("teksten");
+MOMENTEN.forEach(function (m, i) { tEl.insertAdjacentHTML("beforeend", '<div class="tekst" data-i="' + i + '"><h1 class="kop">' + m.kop + '</h1><p class="sub">' + m.sub + '</p><p class="ref">' + m.ref + "</p></div>"); });
+tEl.insertAdjacentHTML("beforeend", '<div class="tekst slot" data-i="6"><h1 class="kop">Ja, kom, Heere Jezus!</h1><p class="sub">Zijn licht schijnt al in onze wereld.</p><p class="kicker">Derde Advent · Sionkerk Houten</p><p class="adres">bijbelreis.nl/sionkerk</p></div>');
+var tekstEls = [].slice.call(document.querySelectorAll(".tekst"));
+function teksten(t) {
+  tekstEls.forEach(function (d) {
+    var i = +d.dataset.i, van = i < 6 ? MOMENTEN[i].van : 36.6, tot = i < 6 ? MOMENTEN[i].tot : 99;
+    var op = zacht((t - van) / 1.3) * (1 - zacht((t - (tot - 0.9)) / 0.9));
+    d.style.opacity = op.toFixed(3); d.style.transform = "translateY(" + ((1 - zacht((t - van) / 1.8)) * 14).toFixed(1) + "px)";
+  });
+}
+window.klaar = document.fonts.ready.then(function () { window.frame(0); return true; });
+</script>
+</body>
+</html>
