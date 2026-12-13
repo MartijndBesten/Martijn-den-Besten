@@ -39,6 +39,10 @@ export const HSV: Record<string, string> = {
   "Jesaja 40:9": "Klim op een hoge berg, Sion, verkondigster van een goede boodschap; verhef uw stem met kracht, Jeruzalem, verkondigster van een goede boodschap. Verhef die, wees niet bevreesd. Zeg tegen de steden van Juda: Zie, uw God!",
   "Jesaja 40:10": "Zie, de Heere HEERE zal komen tegen de sterke, en Zijn arm zal heersen. Zie, Zijn loon heeft Hij bij Zich, Zijn arbeidsloon gaat voor Hem uit.",
   "Jesaja 40:11": "Als een herder zal Hij Zijn kudde weiden: Hij zal de lammetjes in Zijn armen bijeenbrengen en in Zijn schoot dragen; de zogenden zal Hij zachtjes leiden.",
+  // Jesaja 64:1-3: overgenomen uit de HSV (schermafbeelding van Martijn, 13-12-2026).
+  "Jesaja 64:1": "Och, dat U de hemel zou openscheuren, dat U zou neerdalen, dat de bergen voor Uw aangezicht zouden wegsmelten,",
+  "Jesaja 64:2": "zoals vuur kreupelhout aansteekt, en vuur het water laat opborrelen, om Uw Naam aan Uw tegenstanders bekend te maken! Laat zo de heidenvolken voor Uw aangezicht sidderen.",
+  "Jesaja 64:3": "Toen U ontzagwekkende dingen deed, die wij niet verwachtten, daalde U neer; voor Uw aangezicht smolten de bergen weg.",
   "Mattheüs 3:1": "In die dagen trad Johannes de Doper op en hij predikte in de woestijn van Judea,",
   "Mattheüs 3:2": "en zei: Bekeer u, want het Koninkrijk der hemelen is nabijgekomen.",
   "Mattheüs 3:3": "Want deze is het over wie gesproken werd door de profeet Jesaja toen hij zei: De stem van iemand die roept in de woestijn: Maak de weg van de Heere gereed, maak Zijn paden recht.",
