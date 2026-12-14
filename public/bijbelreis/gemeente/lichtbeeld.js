@@ -85,7 +85,7 @@
       knoppen.appendChild(deel);
     }
     knoppen.appendChild(el("a", { klas: "knop knop-zacht knop-klein lb-film-download", href: FILM.src, download: FILM.naam, tekst: "Download (" + (FILM.kb / 1024).toFixed(1).replace(".", ",") + " MB)" }));
-    return el("div", { klas: "lb-film" }, [video, el("div", { klas: "lb-film-info" }, [el("h3", { klas: "lb-film-kop", tekst: "Ook als korte film" }), uitleg, knoppen])]);
+    return el("div", { klas: "lb-film" }, [video, el("div", { klas: "lb-film-info" }, [el("h3", { klas: "lb-film-kop", tekst: "Ook als korte film" }), knoppen, uitleg])]);
   }
 
   var LABEL = {

@@ -380,6 +380,9 @@ describe("lichtbeeld (lichtbeeld.js)", () => {
     const dl = s.querySelector(".lb-film-download");
     expect(dl.getAttribute("download")).toMatch(/\.mp4$/);
     expect(dl.textContent).toMatch(/Download \(1,5 MB\)/);
+    // de knoppen staan bovenaan, direct onder de kop en vóór de uitleg
+    const info = [...s.querySelector(".lb-film-info").children].map((c: any) => c.className);
+    expect(info).toEqual(["lb-film-kop", "lb-film-knoppen", "lb-film-tekst"]);
   });
   it("toont bij jonge kinderen de eenvoudige tekst en markeert drie adventskaarsen", () => {
     const s = w.GM.lichtbeeld(lb, { jong: true, adventsweek: 3 });
